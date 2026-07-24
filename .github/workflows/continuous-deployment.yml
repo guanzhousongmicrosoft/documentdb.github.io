@@ -27,12 +27,15 @@ jobs:
         run: |
           until sudo apt-get update; do sleep 1; done
           sudo apt-get install -y createrepo-c dpkg-dev dpkg-sig gnupg2 python3
+      # Fail-closed: the published apt/yum repositories advertise gpgcheck=1
+      # and signed-by keyrings, so deploying UNSIGNED metadata/packages would
+      # break every existing consumer (and silently drop the trust story for
+      # new ones). If the key cannot be imported, the deploy must not happen.
       - name: Setup GPG
         id: import_gpg
         uses: crazy-max/ghaction-import-gpg@v6
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-        continue-on-error: true
       - name: Set GPG fingerprint and version config
         run: |
           # Configure GPG signing
@@ -43,8 +46,8 @@ jobs:
             echo "   Key ID: ${{ steps.import_gpg.outputs.keyid }}"
             echo "   User ID: ${{ steps.import_gpg.outputs.name }} <${{ steps.import_gpg.outputs.email }}>"
           else
-            echo "⚠️ No GPG key configured - packages will not be signed"
-            echo "   To enable signing, add GPG_PRIVATE_KEY to repository secrets"
+            echo "::error::No GPG key available - refusing to build an unsigned package repository. Configure the GPG_PRIVATE_KEY repository secret."
+            exit 1
           fi
           
           # Configure DocumentDB version (can be overridden by repository variables)
@@ -150,3 +153,52 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # Post-publish verification: install from the LIVE documentdb.io repository
+  # exactly the way the docs tell users to. This is the only check that
+  # exercises what users actually consume — Pages content, repo metadata,
+  # GPG chain (apt signed-by / dnf gpgcheck=1 verify signatures as part of
+  # the install), and dependency resolution against live PGDG/EPEL/CRB.
+  # Paved-road extension install today; extend to `apt install documentdb`
+  # + documentdb-setup once the four-package families are published.
+  verify-live-repo:
+    name: Verify repository-backed install (live)
+    runs-on: ubuntu-24.04
+    needs:
+      - deploy
+    timeout-minutes: 30
+    steps:
+      - name: APT install from documentdb.io (Ubuntu 24.04, PG 18)
+        run: |
+          docker run --rm ubuntu:24.04 bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq curl ca-certificates gnupg lsb-release >/dev/null
+            curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor --yes -o /usr/share/keyrings/postgresql.gpg
+            echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" > /etc/apt/sources.list.d/pgdg.list
+            curl -fsSL https://documentdb.io/documentdb-archive-keyring.gpg | gpg --dearmor --yes -o /usr/share/keyrings/documentdb-archive-keyring.gpg
+            echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/documentdb-archive-keyring.gpg] https://documentdb.io/deb stable ubuntu24" > /etc/apt/sources.list.d/documentdb.list
+            apt-get update -qq
+            apt-get install -y postgresql-18-documentdb
+            echo "APT repository-backed install OK:"
+            dpkg -s postgresql-18-documentdb | grep -E "^(Package|Version):"'
+
+      - name: DNF install from documentdb.io (RHEL-compatible 9, PG 18)
+        run: |
+          docker run --rm rockylinux:9 bash -ec '
+            dnf install -y -q https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+            dnf install -y -q https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-$(uname -m)/pgdg-redhat-repo-latest.noarch.rpm
+            dnf -qy module disable postgresql
+            dnf install -y -q dnf-plugins-core
+            dnf config-manager --set-enabled crb
+            rpm --import https://documentdb.io/documentdb-archive-keyring.gpg
+            printf "%s\n" \
+              "[documentdb]" \
+              "name=DocumentDB Repository" \
+              "baseurl=https://documentdb.io/rpm/rhel9" \
+              "enabled=1" \
+              "gpgcheck=1" \
+              "gpgkey=https://documentdb.io/documentdb-archive-keyring.gpg" > /etc/yum.repos.d/documentdb.repo
+            dnf install -y postgresql18-documentdb
+            echo "YUM repository-backed install OK:"
+            rpm -q postgresql18-documentdb'

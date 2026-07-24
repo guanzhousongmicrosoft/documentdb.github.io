@@ -15,15 +15,33 @@ sign_deb_package() {
   if [ -n "$GPG_FINGERPRINT" ] && [ -f "$package_file" ]; then
     echo "    Signing DEB package: $(basename "$package_file")"
     if command -v dpkg-sig >/dev/null 2>&1; then
-      dpkg-sig --sign builder --gpg-options "--default-key $GPG_FINGERPRINT" "$package_file" || echo "    Warning: Could not sign $(basename "$package_file")"
+      # Hard-fail: publishing a repo where some packages are signed and some
+      # silently are not is worse than failing the deploy.
+      dpkg-sig --sign builder --gpg-options "--default-key $GPG_FINGERPRINT" "$package_file" || {
+        echo "    ERROR: Could not sign $(basename "$package_file")" >&2
+        exit 1
+      }
     else
-      echo "    Warning: dpkg-sig not available, skipping DEB package signing"
+      echo "    ERROR: dpkg-sig not available but GPG signing is configured" >&2
+      exit 1
     fi
   fi
 }
 
 GOT_DEB=0
 GOT_RPM=0
+
+# One regex per package FAMILY, shared by every distro branch below. The
+# release now ships the full four-package shape (packaging-design.md §4):
+# the per-major extension, the gateway runtime, documentdb-postgresql-tools,
+# documentdb-common, the per-major documentdb-N stand-alone, and the
+# documentdb meta package. DEB filenames are '<os>-<name>_<version>_<arch>.deb';
+# the trailing '_' keeps the bare meta name from swallowing the others.
+DEB_FAMILY_RE='(postgresql-[0-9]+-documentdb|documentdb-gateway|documentdb-postgresql-tools|documentdb-common|documentdb-[0-9]+|documentdb)_'
+# RPM: noarch extras (tools/common/stand-alone/meta) carry no distro tag —
+# they are distro-neutral and land in every YUM pool. The gateway RPM routes
+# by its .el8/.el9 dist tag; the extension keeps its rhelN- filename prefix.
+RPM_NOARCH_RE='^documentdb(-postgresql-tools|-common|-[0-9]+)?-[0-9][^ ]*\.noarch\.rpm$'
 DEB_POOL="out/deb/pool/${COMPONENTS}"
 # Debian/Ubuntu pools
 DEB_POOL_DEB11="out/deb/pool/deb11"
@@ -105,43 +123,54 @@ for asset in data.get('assets', []):
     fi
     
     if [[ "$filename" == *.deb ]]; then
+      # Debug-symbol packages are not published through the repository.
+      if [[ "$filename" == *dbgsym* || "$filename" == *-dbg_* ]]; then
+        echo "  Skipping debug-symbol package: $filename"
+        continue
+      fi
       wget -q -P out/packages "$download_url"
-      
-      if [[ "$filename" =~ ^deb11-postgresql-[0-9]+-documentdb.*\.deb$ ]]; then
+
+      if [[ "$filename" =~ ^deb11-${DEB_FAMILY_RE}.*\.deb$ ]]; then
         GOT_DEB=1
         mkdir -p "$DEB_POOL_DEB11"
         clean_name=$(echo "$filename" | sed 's/^deb11-//')
         cp "out/packages/$filename" "$DEB_POOL_DEB11/$clean_name"
         sign_deb_package "$DEB_POOL_DEB11/$clean_name"
-      elif [[ "$filename" =~ ^deb12-postgresql-[0-9]+-documentdb.*\.deb$ ]]; then
+      elif [[ "$filename" =~ ^deb12-${DEB_FAMILY_RE}.*\.deb$ ]]; then
         GOT_DEB=1
         mkdir -p "$DEB_POOL_DEB12"
         clean_name=$(echo "$filename" | sed 's/^deb12-//')
         cp "out/packages/$filename" "$DEB_POOL_DEB12/$clean_name"
         sign_deb_package "$DEB_POOL_DEB12/$clean_name"
-      elif [[ "$filename" =~ ^deb13-postgresql-[0-9]+-documentdb.*\.deb$ ]]; then
+      elif [[ "$filename" =~ ^deb13-${DEB_FAMILY_RE}.*\.deb$ ]]; then
         GOT_DEB=1
         mkdir -p "$DEB_POOL_DEB13"
         clean_name=$(echo "$filename" | sed 's/^deb13-//')
         cp "out/packages/$filename" "$DEB_POOL_DEB13/$clean_name"
         sign_deb_package "$DEB_POOL_DEB13/$clean_name"
-      elif [[ "$filename" =~ ^ubuntu22\.04-postgresql-[0-9]+-documentdb.*\.deb$ ]]; then
+      elif [[ "$filename" =~ ^ubuntu22\.04-${DEB_FAMILY_RE}.*\.deb$ ]]; then
         GOT_DEB=1
         mkdir -p "$DEB_POOL_UBUNTU22"
         clean_name=$(echo "$filename" | sed 's/^ubuntu22\.04-//')
         cp "out/packages/$filename" "$DEB_POOL_UBUNTU22/$clean_name"
         sign_deb_package "$DEB_POOL_UBUNTU22/$clean_name"
-      elif [[ "$filename" =~ ^ubuntu24\.04-postgresql-[0-9]+-documentdb.*\.deb$ ]]; then
+      elif [[ "$filename" =~ ^ubuntu24\.04-${DEB_FAMILY_RE}.*\.deb$ ]]; then
         GOT_DEB=1
         mkdir -p "$DEB_POOL_UBUNTU24"
         clean_name=$(echo "$filename" | sed 's/^ubuntu24\.04-//')
         cp "out/packages/$filename" "$DEB_POOL_UBUNTU24/$clean_name"
         sign_deb_package "$DEB_POOL_UBUNTU24/$clean_name"
+      else
+        echo "  Skipping DEB (does not match patterns): $filename"
       fi
     elif [[ "$filename" == *.rpm ]]; then
       echo "Processing RPM: $filename"
+      if [[ "$filename" == *debuginfo* || "$filename" == *debugsource* ]]; then
+        echo "  Skipping debug-symbol package: $filename"
+        continue
+      fi
       wget -q -P out/packages "$download_url"
-      
+
       if [[ "$filename" =~ ^rhel8-postgresql[0-9]+-documentdb.*\.rpm$ ]]; then
         GOT_RPM=1
         mkdir -p "$RPM_POOL_RHEL8"
@@ -154,6 +183,33 @@ for asset in data.get('assets', []):
         clean_name=$(echo "$filename" | sed 's/^rhel9-//')
         echo "  Adding to RHEL 9: $filename -> $clean_name"
         cp "out/packages/$filename" "$RPM_POOL_RHEL9/$clean_name"
+      elif [[ "$filename" =~ ^documentdb-gateway-.*\.el8\..*\.rpm$ ]]; then
+        GOT_RPM=1
+        mkdir -p "$RPM_POOL_RHEL8"
+        echo "  Adding gateway to RHEL 8: $filename"
+        cp "out/packages/$filename" "$RPM_POOL_RHEL8/$filename"
+      elif [[ "$filename" =~ ^documentdb-gateway-.*\.el9\..*\.rpm$ ]]; then
+        GOT_RPM=1
+        mkdir -p "$RPM_POOL_RHEL9"
+        echo "  Adding gateway to RHEL 9: $filename"
+        cp "out/packages/$filename" "$RPM_POOL_RHEL9/$filename"
+      elif [[ "$filename" =~ $RPM_NOARCH_RE ]]; then
+        # Distro-neutral noarch packages (tools / common / stand-alone /
+        # meta): publish into every YUM pool that exists for this release.
+        GOT_RPM=1
+        mkdir -p "$RPM_POOL_RHEL9"
+        echo "  Adding noarch to RHEL 9: $filename"
+        cp "out/packages/$filename" "$RPM_POOL_RHEL9/$filename"
+        # Only mirror into the RHEL 8 pool when this release also ships
+        # RHEL 8 arch packages; a noarch-only rhel8 component would
+        # advertise an uninstallable stack (no extension/gateway). Check the
+        # release's asset LIST, not downloaded files — assets stream through
+        # this loop in arbitrary order.
+        if grep -q '^rhel8-.*\.rpm|' "$ASSETS_FILE" || grep -Eq '^documentdb-gateway-[^|]*\.el8\.[^|]*\.rpm\|' "$ASSETS_FILE"; then
+          mkdir -p "$RPM_POOL_RHEL8"
+          echo "  Adding noarch to RHEL 8: $filename"
+          cp "out/packages/$filename" "$RPM_POOL_RHEL8/$filename"
+        fi
       else
         echo "  Skipping RPM (does not match patterns): $filename"
       fi
@@ -392,7 +448,12 @@ if [ "$GOT_RPM" = "1" ]; then
       
       if [ -n "$GPG_FINGERPRINT" ]; then
         for rpm_file in *.rpm; do
-          rpm --define "%_signature gpg" --define "%_gpg_name ${GPG_FINGERPRINT}" --addsign "$rpm_file" 2>/dev/null || true
+          # Hard-fail: the .repo file advertises gpgcheck=1, so an unsigned
+          # RPM slipping through means dnf refuses the install for every user.
+          rpm --define "%_signature gpg" --define "%_gpg_name ${GPG_FINGERPRINT}" --addsign "$rpm_file" || {
+            echo "ERROR: Could not sign $rpm_file" >&2
+            exit 1
+          }
         done
       fi
       
@@ -405,7 +466,10 @@ if [ "$GOT_RPM" = "1" ]; then
       fi
       
       if [ -n "$GPG_FINGERPRINT" ] && [ -f repodata/repomd.xml ]; then
-        gpg --default-key "$GPG_FINGERPRINT" --detach-sign --armor repodata/repomd.xml 2>/dev/null || true
+        gpg --default-key "$GPG_FINGERPRINT" --detach-sign --armor repodata/repomd.xml || {
+          echo "ERROR: Could not sign repodata/repomd.xml in $(pwd)" >&2
+          exit 1
+        }
       fi
       
       popd >/dev/null
