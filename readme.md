@@ -196,6 +196,8 @@ The two optional halves are controlled independently:
 | `DOCUMENTDB_VERSION` | Variable | `latest` | Release tag the `stable` channel mirrors |
 | `DOCUMENTDB_LATEST_VERSION` | Variable | `latest` | Release tag the `latest` channel mirrors |
 
+Pages serves a fork from `https://<owner>.github.io/<repository>/`, and the workflow builds it for that address. If your fork has a domain of its own, set the variable `SITE_BASE_PATH` to `/`.
+
 Set `BUILD_PACKAGES` to `true` in your fork if you specifically want to test the packaging path; signing is then skipped unless you also add your own `GPG_PRIVATE_KEY`.
 
 > [!IMPORTANT]
