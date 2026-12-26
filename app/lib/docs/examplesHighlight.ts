@@ -1,5 +1,5 @@
 import { highlightQuery, highlightSql, split, type Token, type TokenKind } from "../playground/print";
-import { highlightCommand } from "../quickStart";
+import { highlightCommand, toLines, wordsOf } from "../quickStart";
 
 // Colors the code blocks of the documentation while the site is built. The
 // result is HTML, because a page with many blocks would otherwise send every
@@ -35,13 +35,28 @@ const highlighters: Record<string, (text: string) => Token[]> = {
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+const color = (kind: TokenKind, html: string) => (kind === "mark" || kind === "space" ? html : `<span class="tok-${kind}">${html}</span>`);
+
+/** Whether long lines go on in the next one: commands and addresses do. Other code scrolls, because its indentation means something. */
+export const wraps = (code: string, language: string) =>
+  highlighters[language] === highlightCommand || (language === "text" && !code.includes(" "));
+
+/** Each line is a block of its own. What does not fit goes on two characters in, so that it does not read as a new line. */
+const printLines = (tokens: Token[]) => toLines(tokens).map((line, index, lines) => {
+  const start = line.indent + 2;
+  const words = wordsOf(line).map(({ parts, whole, joint }) => {
+    const word = parts.map(({ kind, text }) => color(kind, escape(text))).join("");
+    return (joint ? "<wbr>" : "") + (whole ? `<span class="inline-block max-w-full indent-0">${word}</span>` : word);
+  });
+  return `<span class="block whitespace-pre-wrap [overflow-wrap:anywhere]" style="padding-left:min(${start}ch,50%);text-indent:max(-${start}ch,-50%)">${
+    words.join("")}${index < lines.length - 1 ? "\n" : ""}</span>`;
+}).join("");
+
 /** The code as HTML with the classes of our own highlighting. Signs and spaces take the color of the block. */
 export function highlightBlock(code: string, language: string): string {
   const looksLikeJson = (language === "output" || language === "text") && /^\s*[[{]/.test(code);
   const tokens = (highlighters[looksLikeJson ? "json" : language] ?? plain)(code);
-  return tokens
-    .map(({ kind, text }) => (kind === "mark" || kind === "space" ? escape(text) : `<span class="tok-${kind}">${escape(text)}</span>`))
-    .join("");
+  return wraps(code, language) ? printLines(tokens) : tokens.map(({ kind, text }) => color(kind, escape(text))).join("");
 }
 
 const names: Record<string, string> = {

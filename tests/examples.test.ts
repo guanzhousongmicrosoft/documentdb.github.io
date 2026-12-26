@@ -126,6 +126,8 @@ describe("highlighting", () => {
     ["javascript", 'db.stores.find({ "a<b": { $gt: 1 } }) // <none> & more'],
     ["json", '{ "name": "A & <b>", "n": -1.5, "ok": true }'],
     ["bash", "docker run -p 10260:10260 \\\n  --name db 'x<y'"],
+    ["powershell", "docker run `\n  --name db\n\nmongosh"],
+    ["text", "mongodb://localhost:27017/shop\nmongodb://a:b@localhost:10260/?tls=true&x=<y>"],
     ["python", "client = MongoClient('a', tls=True)  # <x>"],
     ["sql", "SELECT 1 FROM t WHERE a < 'b';"],
     ["output", "<html> & text"],
@@ -133,7 +135,12 @@ describe("highlighting", () => {
   ])("keeps the text of %s as it is", (language, code) => {
     const html = highlightBlock(code, language);
     expect(text(html)).toBe(code);
-    expect(html.replace(/<\/?span[^>]*>/g, "")).not.toMatch(/[<>]/);
+    expect(html.replace(/<\/?span[^>]*>|<wbr>/g, "")).not.toMatch(/[<>]/);
+  });
+
+  it("breaks long names where their parts meet, and keeps the mark at the end with the last part", () => {
+    const [, image] = highlightBlock("docker run \\\n  ghcr.io/documentdb/documentdb/documentdb-local:latest \\\n  --init-data true", "bash").split("\n");
+    expect(text(image.replace(/<wbr>/g, "|"))).toBe("  ghcr.io/|documentdb/|documentdb/|documentdb-local:|latest \\");
   });
 
   it("tells the names in JSON from the values", () => {

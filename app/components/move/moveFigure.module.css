@@ -1,0 +1,197 @@
+.figure {
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
+.app {
+  position: relative;
+  padding: 0.875rem 1.125rem 1rem;
+  border: 2.25px solid var(--ink);
+  border-radius: 0.875rem;
+  background: var(--paper);
+  font-family: var(--font-mono);
+  font-size: clamp(0.8125rem, 0.72rem + 0.4vw, 0.9375rem);
+  line-height: 1.75;
+  color: var(--ink-2);
+}
+.app b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The one line that changes. Both versions stand in the same place. */
+.address {
+  display: grid;
+  margin: 0.375rem -0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.address > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.25s, translate 0.35s;
+}
+.address b {
+  color: var(--accent);
+}
+.figure[data-connected="old"] .newAddress {
+  opacity: 0;
+  translate: 0 0.9em;
+}
+.figure[data-connected="new"] .oldAddress {
+  opacity: 0;
+  translate: 0 -0.9em;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  white-space: nowrap;
+}
+.tick {
+  transition: opacity 0.2s, scale 0.3s;
+  transition-delay: calc(var(--index) * 110ms);
+}
+.figure[data-checked="false"] .tick {
+  opacity: 0;
+  scale: 0.4;
+  transition-delay: 0s;
+}
+
+.drawing {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.trace {
+  fill: none;
+  stroke: var(--control);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+.cable {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1.1;
+  transition: stroke-dashoffset 0.35s ease-in, stroke 0.2s;
+}
+.toNew {
+  stroke: var(--accent);
+}
+/* The cable leaves one database before it reaches the other */
+.figure[data-connected="old"] .toNew,
+.figure[data-connected="new"] .toOld {
+  stroke-dashoffset: 1.05;
+}
+.figure[data-connected="old"] .toOld,
+.figure[data-connected="new"] .toNew {
+  transition: stroke-dashoffset 0.45s 0.3s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.copies {
+  fill: var(--accent);
+}
+.figure[data-copied="false"] .copies {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: 41.667% 41.667%;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+  text-align: center;
+}
+.names b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+}
+.names span {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .figure[data-copied="true"] .across {
+    animation: across 0.7s var(--delay) cubic-bezier(0.45, 0.05, 0.55, 0.95) backwards;
+  }
+  .figure[data-copied="true"] .up {
+    animation: up 0.7s var(--delay) backwards;
+  }
+  /* The opening: the app stays with the old database until its documents have arrived */
+  .figure[data-opening="true"] .toOld {
+    animation: leave 0.25s 0.8s ease-in backwards;
+  }
+  .figure[data-opening="true"] .toNew {
+    animation: arrive 0.4s 1s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
+  .figure[data-opening="true"] .oldAddress {
+    animation: goUp 0.3s 0.95s backwards;
+  }
+  .figure[data-opening="true"] .newAddress {
+    animation: comeUp 0.3s 0.95s backwards;
+  }
+  /* Once is enough for a visit */
+  :global(:root[data-move-seen]) .figure[data-opening="true"] *,
+  .figure[data-opening="true"][data-seen="true"] * {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .figure * {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+@keyframes leave {
+  from {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+}
+@keyframes goUp {
+  from {
+    opacity: 1;
+    translate: none;
+  }
+}
+@keyframes comeUp {
+  from {
+    opacity: 0;
+    translate: 0 0.9em;
+  }
+}
+@keyframes across {
+  from {
+    transform: translateX(var(--way));
+  }
+}
+@keyframes up {
+  from {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(var(--rise));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+}

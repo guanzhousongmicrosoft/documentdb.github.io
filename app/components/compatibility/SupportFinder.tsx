@@ -104,7 +104,7 @@ function Everything({ entries }: { entries: Answer[] }) {
       )}
       <h2 id={anchors.works} className="t-heading mt-20">What works</h2>
       <p className="mb-6 mt-2 max-w-[62ch] text-ink-2">
-        {works.length} names, linked to their page in the reference where there is one.
+        {works.length} names, linked to the page about them where there is one.
         {noted.length > 0 && " Those with a star have a note."}
       </p>
       <Directory id="works" entries={works} />

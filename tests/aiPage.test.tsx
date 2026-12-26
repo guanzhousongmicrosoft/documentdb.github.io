@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import AIPage from '../app/ai/page';
 import { samples } from '../app/data/samples';
 import { answerLines, askStep, choicesFor, runCommand, scriptFile, startStep, storeStep } from '../app/lib/ai/script';
-import storeMap from '../app/lib/ai/storeMap.json';
+import { getSupport } from '../app/lib/support/support';
 
 describe('AI page', () => {
   const html = renderToStaticMarkup(createElement(AIPage));
@@ -17,16 +17,13 @@ describe('AI page', () => {
     }
   });
 
-  // A sample renamed or removed in the gallery registry would otherwise drop its link silently
-  it('links the RAG, search, and agent memory use cases to their samples', () => {
-    expect(html.match(/>Sample: /g)).toHaveLength(3);
-  });
-
-  it('answers the first question without JavaScript', () => {
-    expect(html.match(/h0/g)!.length).toBeGreaterThan(1000);
-    for (const { store } of storeMap.questions[0].answers) {
-      expect(html).toContain((storeMap.stores as unknown as Record<string, [string]>)[store][0]);
-    }
+  it('tells people from Atlas what the checks found: the query stays, the index changes', () => {
+    const state = (name: string) => getSupport().entries.find((entry) => entry.name === name)?.state;
+    expect(state('$vectorSearch')).toBe('works');
+    expect(state('createSearchIndexes')).toBe('no');
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain('The query stays');
+    expect(text.indexOf('createSearchIndex(')).toBeLessThan(text.indexOf('cosmosSearchOptions'));
   });
 
   it('ships placeholders, and never a password that works', () => {
@@ -41,7 +38,7 @@ describe('AI page', () => {
     expect(startStep(choices)).toContain("-p 127.0.0.1:10260:10260");
     expect(startStep(choices)).toContain("USERNAME='admin'");
     expect(startStep(choices)).toContain("PASSWORD='k7mpx2qa9rtw4hzd'");
-    expect(storeStep(choices)).toContain('mongodb://admin:k7mpx2qa9rtw4hzd@localhost:10260/');
+    expect(storeStep(choices)).toContain('mongodb://admin:k7mpx2qa9rtw4hzd@localhost:10260');
   });
 
   it('names the file, the command that runs it, and what it prints', () => {

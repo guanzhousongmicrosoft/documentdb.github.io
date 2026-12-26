@@ -19,6 +19,8 @@ export type SupportEntry = {
   state: SupportState;
   /** One plain sentence: a limit, the setting to change, or what to use instead */
   note?: string;
+  /** It works, and the note says where an app can still notice the change of database: another result, or a part that is refused */
+  differs?: boolean;
   /** The answer of the server, word for word, and its code */
   message?: string;
   code?: number;

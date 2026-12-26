@@ -69,7 +69,20 @@ describe('site navigation', () => {
     const { default: Navbar } = await import('../app/components/Navbar');
     const html = renderToStaticMarkup(createElement(Navbar));
     const marked = [...html.matchAll(/<button[^>]*data-current="true"[^>]*>([^<]*)/g)].map(([, label]) => label);
-    expect(marked).toEqual(['Learn']);
+    expect(marked).toEqual(['More']);
+  });
+
+  it('marks only the closest link, because the guide on moving lies under the docs', async () => {
+    const { default: Navbar } = await import('../app/components/Navbar');
+    for (const [pathname, label] of [
+      ['/docs/getting-started/move-from-mongodb/', 'Migrate'],
+      ['/docs/getting-started/docker/', 'Docs'],
+      ['/compatibility/', 'Compatibility'],
+    ]) {
+      pathnameMock.mockReturnValue(pathname);
+      const html = renderToStaticMarkup(createElement(Navbar));
+      expect([...html.matchAll(/<a[^>]*aria-current="page"[^>]*>([^<]*)/g)].map(([, text]) => text), pathname).toEqual([label]);
+    }
   });
 });
 
@@ -85,7 +98,7 @@ describe('local document database article', () => {
     expect(body).toContain('Start with the application, keep deployment choices open');
     expect(body).not.toContain('Get started with DocumentDB');
     const cta = html.match(/<\/article>\s*<aside\b[^>]*aria-labelledby="try-documentdb"[\s\S]*?<\/aside>/)?.[0];
-    expect(cta).toContain('href="/docs/getting-started"');
+    expect(cta).toContain('href="/docs/getting-started/move-from-mongodb"');
     expect(cta).toContain('href="/packages"');
   });
 
@@ -118,8 +131,9 @@ describe('local document database article', () => {
     expect(toc?.index).toBeGreaterThan(definition);
     const fragments = [...(toc?.[0] ?? '').matchAll(/href="#([^"]+)"/g)].map(([, fragment]) => fragment);
     expect(fragments.length).toBeGreaterThan(0);
-    // The figure, then every section of the text
-    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length + 1);
+    // Before the article, the page answers why somebody who runs MongoDB would move
+    expect(html.indexOf('Why move to DocumentDB?')).toBeLessThan(html.indexOf('<article'));
+    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length);
     for (const fragment of fragments) {
       expect(body).toContain(`id="${fragment}"`);
     }

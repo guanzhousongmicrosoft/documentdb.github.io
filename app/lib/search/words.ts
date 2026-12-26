@@ -34,3 +34,10 @@ export function isOneTypoApart(a: string, b: string): boolean {
   if (restA.length <= 1 && restB.length <= 1) return true;
   return restA.length === 2 && restB.length === 2 && restA[0] === restB[1] && restA[1] === restB[0];
 }
+
+const ending = /^(?:e?s|e?d|ing|by|ers?|ion)$/;
+
+/** Whether `long` is `word` with an ending: "indexes" for index, "groupby" for group, but not "backup" for back */
+export function isFormOf(long: string, word: string): boolean {
+  return word.length >= 4 && long.startsWith(word) && ending.test(long.slice(word.length));
+}

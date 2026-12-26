@@ -1,5 +1,5 @@
 import type { Term } from "./score";
-import { isOneTypoApart } from "./words";
+import { isFormOf, isOneTypoApart } from "./words";
 
 export type Piece = { text: string; match: boolean };
 type Range = [start: number, end: number];
@@ -15,7 +15,7 @@ function matchedRanges(text: string, terms: Term[]): Range[] {
       if (at === 0 || (at > 0 && term.text.length >= 4)) {
         ranges.push([found.index + at, found.index + at + term.text.length]);
       } else if (
-        (word.length >= 4 && term.text.startsWith(word) && term.text.length - word.length <= 3)
+        isFormOf(term.text, word)
         || (term.typo && [word.length, term.text.length - 1, term.text.length, term.text.length + 1].some((length) => isOneTypoApart(term.text, word.slice(0, length))))
       ) {
         ranges.push([found.index, found.index + word.length]);

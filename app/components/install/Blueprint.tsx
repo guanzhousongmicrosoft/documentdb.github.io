@@ -172,11 +172,11 @@ function Wall({ id, top, height, children }: { id: string; top: number; height: 
 }
 
 /** Grey dots on the front of the drum that holds the documents */
-function Documents({ width, wall, shown }: { width: number; wall: number; shown: boolean }) {
+function Documents({ width, wall }: { width: number; wall: number }) {
   const rows = Math.floor(wall / 12) - 1;
   const lid = (width * LID) / 2;
   return (
-    <g className={`stroke-none transition-opacity duration-300 motion-reduce:transition-none ${shown ? "" : "opacity-0"}`} style={{ fill: "var(--dot)" }}>
+    <g className="stroke-none" style={{ fill: "var(--dot)" }}>
       {Array.from({ length: rows * 14 }, (_, index) => {
         const row = Math.floor(index / 14);
         const angle = (((index % 14) + 0.5) / 14 - 0.5) * 0.9 * Math.PI;
@@ -203,7 +203,7 @@ function Machine({ box, labelAt = 18, children }: { box: Box; labelAt?: number; 
   );
 }
 
-type Props = { place: Place; pg: AptPgVersion; samples: boolean };
+type Props = { place: Place; pg: AptPgVersion };
 
 const servers: Partial<Record<Place, string>> = {
   packages: "Your Linux server",
@@ -212,13 +212,12 @@ const servers: Partial<Record<Place, string>> = {
 };
 const clients: Partial<Record<Place, string>> = { vscode: "VS Code", postgresql: "SQL client" };
 
-function Drawing({ layout, place, pg, samples }: Props & { layout: "wide" | "tall" }) {
+function Drawing({ layout, place, pg }: Props & { layout: "wide" | "tall" }) {
   const id = useId();
   const { width, height, scenes, ...sizes } = layouts[layout];
   const scene = scenes[place];
   const home = scenes.docker;
   const wide = layout === "wide";
-  const hasDocuments = place === "vscode" || (place === "docker" && samples);
   const stands = (part: Part, rest: Spot = home[part] ?? scenes.packages[part] ?? scenes.kubernetes[part]!) => ({ spot: scene[part], rest });
   const main = home.database!;
 
@@ -268,7 +267,7 @@ function Drawing({ layout, place, pg, samples }: Props & { layout: "wide" | "tal
 
       <At {...stands("data")}>
         <Drum x={0} y={0} width={sizes.data.width} wall={sizes.data.wall} />
-        <Documents {...sizes.data} shown={hasDocuments} />
+        <Documents {...sizes.data} />
         <text y={sizes.data.wall + sizes.data.width * LID + 22} textAnchor="middle" className={label}>
           {place === "docker" || place === "vscode" ? "Volume" : "Data directory"}
         </text>
@@ -296,22 +295,22 @@ function Drawing({ layout, place, pg, samples }: Props & { layout: "wide" | "tal
 }
 
 const captions: Record<Place, (props: Props) => ReactNode> = {
-  docker: ({ samples }) => (
-    <>One container that holds the whole stack. Only this computer can reach its port, 10260. The documents
-      are in a Docker volume{samples ? ", which starts with the sample stores" : ", which starts empty"}.</>
+  docker: () => (
+    <>One container that holds the whole stack. Only this computer can reach its port, 10260. Your documents
+      are in a Docker volume.</>
   ),
   vscode: () => (
     <>The same container, with a connection already saved in VS Code. It listens on port 10260, or the next
-      free one. The documents are in a Docker volume, which starts with the sample stores.</>
+      free one. Your documents are in a Docker volume.</>
   ),
   packages: ({ pg }) => (
     <>System services for the gateway and a PostgreSQL {pg} of its own. Other machines can reach port 10260
-      unless your firewall stops them. The documents are
+      unless your firewall stops them. Your documents are
       in <code className="font-mono text-[0.92em] text-ink [overflow-wrap:anywhere]">/var/lib/documentdb-local/{pg}/data</code>.</>
   ),
   postgresql: () => (
     <>Your server gains the extension and nothing else. There is no gateway, so SQL works
-      and MongoDB drivers do not. Documents live beside your tables.</>
+      and MongoDB drivers do not. Your documents live beside your tables.</>
   ),
   kubernetes: () => (
     <>A database that the operator creates from one resource. Add copies of it, and the operator

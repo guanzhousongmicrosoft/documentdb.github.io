@@ -140,7 +140,7 @@ export function linesOf(tokens: Token[]): Token[][] {
 export const textOf = (tokens: Token[]) => tokens.map(({ text }) => text).join("");
 
 const SHELL = /(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"(?=\s*:)|'(?:\\.|[^'\\\n])*'(?=\s*:))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\/(?![/*\s])(?:\\.|\[[^\]\n]*\]|[^/\\\n])+\/[a-z]*)|(\$[A-Za-z]+)|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b|([A-Za-z_][\w$]*)(?=\s*\()|([A-Za-z_][\w$]*)(?=\s*:)|([A-Za-z_][\w$]*)(?=\.)/g;
-const SQL = /(--[^\n]*)|('(?:''|[^'])*'?)|\b(SELECT|FROM|WHERE|LIMIT|ORDER BY|GROUP BY|AS|AND|OR)\b|(-?\b\d+(?:\.\d+)?\b)|([a-z_][\w.]*)(?=\s*\()/g;
+const SQL = /(--[^\n]*)|('(?:''|[^'])*'?)|\b(SELECT|FROM|JOIN|ON|WHERE|LIMIT|ORDER BY|GROUP BY|AS|AND|OR)\b|(-?\b\d+(?:\.\d+)?\b)|([a-z_][\w.]*)(?=\s*\()/g;
 const JSON_IN_SQL = /("\$[A-Za-z]+"(?=\s*:))|("(?:\\.|[^"\\])*"(?=\s*:))|("(?:\\.|[^"\\])*"?)|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b/g;
 
 /** Cuts a text into tokens: `kinds` names the groups of `pattern` in their order */

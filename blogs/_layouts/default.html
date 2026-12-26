@@ -88,11 +88,10 @@
     {% assign logo_href = '/images/documentdb-logo-128.png' | relative_url %}
     {% assign current_section = page.section | default: 'blogs' %}
 
-    {% assign release_page_href = '/v1/' | relative_url %}
     <a class="skip-link" href="#content">Skip to content</a>
     <aside aria-label="Announcement">
-      <a class="release-bar" href="{{ release_page_href }}">
-        <span class="wrap">DocumentDB 1.0 is here. <span class="link">See what's new</span></span>
+      <a class="release-bar" href="{{ '/#check' | relative_url }}">
+        <span class="wrap">Moving from MongoDB? <span class="link">Check your app first</span></span>
       </a>
     </aside>
     <header class="site-header">
@@ -120,7 +119,8 @@
         </div>
         <form class="site-search" action="{{ '/search/' | relative_url }}" role="search">
           <button type="submit" aria-label="Search docs">{% include nav-icon.html name='search' %}</button>
-          <input name="q" type="search" placeholder="Search docs, errors" aria-label="Search docs, errors, operators" aria-keyshortcuts="/ Meta+K Control+K" autocomplete="off">
+          <input name="q" type="search" placeholder=" " aria-label="Search docs, errors, operators" aria-keyshortcuts="/ Meta+K Control+K" autocomplete="off">
+          <span class="site-search__hint" aria-hidden="true">Search<span> docs, errors, operators</span></span>
           <kbd aria-hidden="true">/</kbd>
         </form>
         <div class="site-nav__icons">

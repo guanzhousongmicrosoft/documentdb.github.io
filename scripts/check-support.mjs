@@ -208,8 +208,8 @@ for (const check of wanted) {
     if (before.has(id)) entries.push(before.get(id));
     continue;
   }
-  const { name, kind, note, aliases, example } = check;
-  entries.push({ name, kind, state, note, ...(refused && !check.quiet ? refusalOf(answer) : {}), aliases, example });
+  const { name, kind, note, differs, aliases, example } = check;
+  entries.push({ name, kind, state, note, differs, ...(refused && !check.quiet ? refusalOf(answer) : {}), aliases, example });
 }
 
 const order = ['command', 'stage', 'query', 'expression', 'accumulator', 'update', 'option'];

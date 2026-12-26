@@ -1,3 +1,4 @@
+import Link from "next/link";
 import SupportFinder from "../components/compatibility/SupportFinder";
 import NavAnchor from "../components/NavAnchor";
 import { getSupport } from "../lib/support/support";
@@ -31,17 +32,32 @@ export default function CompatibilityPage() {
     <main className="wrap pb-24 pt-10 sm:pt-14">
       <h1 className="t-title">What works with DocumentDB</h1>
       <p className="t-lead mt-4 max-w-[56rem]">
-        Look up a MongoDB name or paste a query. Every name in the list was run on DocumentDB {version}.
-        Below it are the <a href="#drivers" className="link">tested drivers and frameworks</a>.
+        Look up a MongoDB name or paste a query. Every name in the list was run on DocumentDB {version}. To check a whole
+        project at once, <Link href="/#check" className="link">drop its folder on the home page</Link>.
+      </p>
+      <p className="mt-3 max-w-[62ch] text-ink-2">
+        The drivers for Node.js, Python, Java, Go, C#, Ruby and PHP{" "}
+        <a href="#drivers" className="link">were tested too</a>.
       </p>
       <div className="mt-8">
         <SupportFinder entries={answers} version={version} examples={examples} />
       </div>
+      <p className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <span className="t-subheading">Nothing in your way?</span>
+        <Link href="/docs/getting-started/move-from-mongodb#copy-the-data" className="btn">Copy your data</Link>
+      </p>
 
       <section aria-labelledby="drivers" className="mt-28 border-t border-control pt-10">
         <h2 id="drivers" className="t-heading">Tested drivers and frameworks</h2>
         <p className="mt-2 max-w-[62ch] text-ink-2">
-          Each one is tested against DocumentDB releases. A result holds only for the versions, runtime and tests shown.
+          One program ran on MongoDB 8.0.40 and on DocumentDB 1.3.0, with only the connection string changed. It reads and
+          writes, joins, makes indexes, uses a transaction and stores a file in GridFS. The results were the same in all
+          seven languages: Node.js (driver 8.0.0), Python (4.20.3), Java (5.1.4), Go (2.11.0), C# (3.14.2), Ruby (2.26.2)
+          and PHP (2.6.0).
+        </p>
+        <p className="mt-4 max-w-[62ch] text-ink-2">
+          Those below are tested again with new releases of DocumentDB. A result holds only for the versions, runtime and
+          tests shown.
         </p>
         <div className="mt-6">
           <CompatibilityDashboard />

@@ -9,6 +9,8 @@ import SearchField from "../search/SearchField";
 
 const links: SiteLink[] = [
   { label: "Home", href: "/" },
+  { label: "Move from MongoDB", href: "/docs/getting-started/move-from-mongodb" },
+  { label: "What works with DocumentDB", href: "/compatibility/" },
   { label: "Documentation", href: "/docs" },
   { label: "Install DocumentDB", href: "/packages" },
   { label: "Report a broken link", href: "https://github.com/documentdb/documentdb.github.io/issues" },
@@ -45,7 +47,7 @@ function meantPage(path: string, pages: { title: string; url: string }[]): SiteL
   return best && { label: best.page.title, href: best.page.url };
 }
 
-/** The body of the 404 page: the address as a query that finds nothing, and ways to find something */
+/** The body of the 404 page: which address it was, and ways to find something */
 export default function PageNotFound() {
   // The same file answers every missing address, so the path is known only in the browser
   const path = useSyncExternalStore(noChanges, () => decoded(window.location.pathname), () => "…");
@@ -66,22 +68,9 @@ export default function PageNotFound() {
   return (
     <>
       <h1 className="t-title">Page not found</h1>
-      <pre className="mt-8 whitespace-pre-wrap font-mono text-[clamp(1rem,0.8rem+0.9vw,1.5rem)] leading-relaxed [overflow-wrap:anywhere]">
-        <code>
-          <span className="tok-name">db.pages.</span>
-          <span className="tok-operator">findOne</span>
-          <span className="tok-mark">{"({\n"}</span>
-          {"  "}
-          <span className="tok-key">path</span>
-          <span className="tok-mark">: </span>
-          <span className="tok-string">{JSON.stringify(path)}</span>
-          <span className="tok-mark">{"\n})"}</span>
-          {"\n"}
-          <span className="tok-constant">null</span>
-        </code>
-      </pre>
-      <p className="t-lead mt-6 max-w-[40rem]" role="status">
-        {meant ? <>Did you mean <NavAnchor link={meant} className="link font-semibold" />?</> : "The page may have moved, or the address may have a typo."}
+      <p className="t-lead mt-5 max-w-[40rem]" role="status">
+        There is no page at <span className="font-mono text-[0.94em] text-ink [overflow-wrap:anywhere]">{path}</span>.{" "}
+        {meant ? <>Did you mean <NavAnchor link={meant} className="link font-semibold" />?</> : "It may have moved, or the address may have a typo."}
       </p>
       <div className="mt-6 max-w-[40rem]">
         <SearchField />

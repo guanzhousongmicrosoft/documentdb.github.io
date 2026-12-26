@@ -3,12 +3,11 @@
 import type { Token, TokenKind } from "./playground/print";
 
 export type Terminal = "sh" | "powershell";
-export type Choice = "user" | "password" | "samples" | "telemetry";
+export type Choice = "user" | "password" | "telemetry" | "database";
 
 export type Choices = {
   user: string;
   password: string;
-  samples: boolean;
   telemetry: boolean;
   terminal: Terminal;
 };
@@ -16,19 +15,19 @@ export type Choices = {
 /** `places` says which part of the text came from which choice */
 export type Place = { choice: Choice; start: number; end: number };
 export type Command = { text: string; places: Place[] };
-type Piece = string | { choice: Choice; text: string };
+export type Piece = string | { choice: Choice; text: string };
 
 export const IMAGE = "ghcr.io/documentdb/documentdb/documentdb-local:latest";
 export const PORT = 10260;
 export const CONTAINER = "documentdb";
-export const SAMPLE_STORES = 41505;
+/** Its data outlives the container, so another one can take over with a newer image or other choices */
+export const VOLUME = "documentdb-data";
 export const USER_PLACEHOLDER = "<YOUR_USERNAME>";
 export const PASSWORD_PLACEHOLDER = "<YOUR_PASSWORD>";
 
 export const defaultChoices: Choices = {
   user: "admin",
   password: "",
-  samples: true,
   telemetry: true,
   terminal: "sh",
 };
@@ -40,7 +39,7 @@ export const staticChoices: Choices = {
   password: PASSWORD_PLACEHOLDER,
 };
 
-function compose(pieces: Piece[]): Command {
+export function compose(pieces: Piece[]): Command {
   const command: Command = { text: "", places: [] };
   for (const piece of pieces) {
     if (typeof piece === "string") {
@@ -78,23 +77,18 @@ export function startCommand(choices: Choices): Command {
     `docker run -dt --pull always --name ${CONTAINER}`,
     // Loopback only: a bare port number would publish the database to the network
     next, `-p 127.0.0.1:${PORT}:${PORT}`,
+    next, `-v ${VOLUME}:/data`,
     next, "-e USERNAME=", user,
     next, "-e PASSWORD=", password,
     ...(choices.telemetry ? [] : [next, { choice: "telemetry" as const, text: "-e DOCUMENTDB_USAGE_TELEMETRY=false" }]),
     next, IMAGE,
-    ...(choices.samples ? [next, { choice: "samples" as const, text: "--init-data true" }] : []),
   ]);
 }
 
 export function shellCommand(choices: Choices): Command {
   const { user, password } = credentials(choices);
   const next = newLine(choices.terminal);
-  return compose([
-    `docker exec -it ${CONTAINER} mongosh localhost:${PORT}`,
-    next, "-u ", user, " -p ", password,
-    next, "--authenticationMechanism SCRAM-SHA-256",
-    next, "--tls --tlsAllowInvalidCertificates",
-  ]);
+  return compose([`docker exec -it ${CONTAINER} mongosh localhost:${PORT}`, next, "-u ", user, " -p ", password]);
 }
 
 // encodeURIComponent throws on half an emoji, and leaves quotes that would end the string in code
@@ -102,34 +96,30 @@ const encode = (value: string) =>
   encodeURIComponent(value.replace(/\p{Surrogate}/gu, "\ufffd"))
     .replace(/[!'()*]/g, (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`);
 
-export function connectionString({ user, password }: Choices): Command {
+/** Every address of the local database starts with this. A path can follow. */
+export function address({ user, password }: Choices): Piece[] {
   // The placeholders stay readable; their brackets are not part of a real name
   const part = (value: string, placeholder: string) =>
     !value || value === placeholder ? placeholder : encode(value);
-  return compose([
+  return [
     "mongodb://",
     { choice: "user", text: part(user, USER_PLACEHOLDER) },
     ":",
     { choice: "password", text: part(password, PASSWORD_PLACEHOLDER) },
-    `@localhost:${PORT}/?authSource=admin&tls=true&tlsAllowInvalidCertificates=true&directConnection=true`,
-  ]);
+    `@localhost:${PORT}`,
+  ];
 }
 
-// Without -v the container's anonymous data volume would stay behind on the disk
-export const removeCommand = `docker rm -fv ${CONTAINER}`;
+/**
+ * Without TLS, as for a MongoDB on the same computer. The container takes plain connections, and only this
+ * computer reaches its port. Every driver understands this address. For the certificate that the container
+ * makes for itself, most drivers need tlsInsecure=true, and Java takes no option at all.
+ */
+export const connectionString = (choices: Choices): Command => compose(address(choices));
 
-// Pasted into mongosh, a line that starts with a dot is read as a shell command
-// (".find" fails with "Invalid REPL keyword"), so the dot moves to the line before.
-const LEADING_DOT = /([ \t]+\/\/[^\n]*)?\s*\n(\s*)\.(?=[A-Za-z_$])/g;
-
-export function questionCommand(query: string) {
-  const pasteable = query.trim().replace(LEADING_DOT, (_match, comment = "", indent) => `.${comment}\n${indent}`);
-  return `use StoreData\n${pasteable}`;
-}
-
-export const firstDocumentCommand = `use quickstart
-db.orders.insertOne({ item: "widget", qty: 5 })
-db.orders.find({ item: "widget" })`;
+export const replaceCommand = `docker rm -f ${CONTAINER}`;
+// Two lines, because older versions of PowerShell do not know &&
+export const removeCommand = `${replaceCommand}\ndocker volume rm ${VOLUME}`;
 
 // The image refuses to start with these names (documentdb_validate_username.sh in the image)
 const RESERVED_NAMES = new Set([
@@ -175,7 +165,6 @@ const COMMAND_PARTS =
   /((?<=^|\s)#[^\n]*)|('(?:[^']|'')*'|"(?:\\.|[^"\\])*")|((?<=^|\s)--?[A-Za-z][\w-]*)|([\\`](?=\n|$))|((?<=^|\n)[a-z][\w.-]*(?: [a-z]+)?(?= ))/g;
 const PART_KINDS: TokenKind[] = ["comment", "string", "operator", "comment", "name"];
 
-/** Enough structure to scan a command: what it runs, its flags, and the values in quotes */
 const PASSWORD_KEY = "quickstart-password";
 
 // The container keeps the password it was started with, so a reload, or another
@@ -198,6 +187,7 @@ export function firstPassword() {
   }
 }
 
+/** Enough structure to scan a command: what it runs, its flags, and the values in quotes */
 export function highlightCommand(text: string): Token[] {
   const tokens: Token[] = [];
   let position = 0;
@@ -240,4 +230,45 @@ export function toLines(tokens: Token[], marks: { start: number; end: number }[]
     line.indent = /^ */.exec(line.parts.map(({ text }) => text).join(""))![0].length;
   }
   return lines;
+}
+
+export type Word = {
+  parts: CommandLine["parts"];
+  /** Stays on one line */
+  whole: boolean;
+  /** The line may break before it, although there is no space */
+  joint: boolean;
+};
+
+const LONGEST_WHOLE_WORD = 32;
+const isWhole = (word: string) => word.includes("-") && word.length <= LONGEST_WHOLE_WORD;
+
+/** Where a long word may break: after --name=, and where the parts of an address meet */
+const JOINTS = /(?<=^--[\w-]+=|[^/]\/|[?@:]|[^&]&)(?![/&])/;
+
+/**
+ * Where a line of a command may break. Browsers break it after any hyphen, which splits "--name" on a phone.
+ * Here, words with a hyphen stay whole, and long addresses break where their parts meet.
+ */
+export function wordsOf({ parts }: CommandLine): Word[] {
+  const text = parts.map((part) => part.text).join("");
+  const mark = /(?<=\S) +[\\`]$/.exec(text)?.[0] ?? "";
+  let position = 0;
+  const cut = (length: number) => {
+    const [from, to] = [position, position + length];
+    position = to;
+    let start = 0;
+    return parts.flatMap((part) => {
+      const piece = part.text.slice(Math.max(0, from - start), Math.max(0, to - start));
+      start += part.text.length;
+      return piece ? [{ ...part, text: piece }] : [];
+    });
+  };
+  const pieces = text.slice(0, text.length - mark.length).split(/(\s+)/).filter(Boolean).flatMap((word) =>
+    (isWhole(word) ? [word] : word.split(JOINTS)).map((piece, index) => ({ piece, joint: index > 0 })));
+  return pieces.map(({ piece, joint }, index) => {
+    // The mark at the end of a line that goes on belongs to the word before it, or it could stand on a line of its own
+    const isLast = mark !== "" && index === pieces.length - 1;
+    return { parts: cut(piece.length + (isLast ? mark.length : 0)), whole: isLast || isWhole(piece), joint };
+  });
 }

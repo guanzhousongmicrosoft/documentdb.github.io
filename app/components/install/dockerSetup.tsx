@@ -20,6 +20,8 @@ export const note = "text-[0.9375rem] leading-normal text-ink-2 text-pretty";
 
 export const link = (label: string, href: string) => <NavAnchor className="link" link={{ label, href }} />;
 
+export const databaseTools = link("MongoDB Database Tools", "https://www.mongodb.com/try/download/database-tools");
+
 /** The visitor's choices for the Docker commands, and the commands with those choices marked */
 export function useDockerSetup() {
   // Null until the page has loaded, when the static placeholders give way to working values
@@ -72,9 +74,7 @@ type FormProps = {
 };
 
 /** Everything but the terminal, which is less a setting than a fact about the reader */
-export function ChoiceFields({ samplesNote, inPairs = false, choices, ready, onChange, onFocusChange }: FormProps & {
-  /** What the sample stores are, in the words of the page */
-  samplesNote: ReactNode;
+export function ChoiceFields({ inPairs = false, choices, ready, onChange, onFocusChange }: FormProps & {
   /** Two fields next to each other where there is room */
   inPairs?: boolean;
 }) {
@@ -130,15 +130,7 @@ export function ChoiceFields({ samplesNote, inPairs = false, choices, ready, onC
         <div id={`${id}-password-note`}>{fieldNote(secretProblem, "Made in your browser. It is not sent anywhere.")}</div>
       </div>
 
-      <div className={`grid gap-x-10 gap-y-4 ${inPairs ? "md:col-span-2 md:grid-cols-subgrid md:items-start" : "mt-1"}`}>
-        <Checkbox
-          label="Load the sample stores"
-          checked={choices.samples}
-          onChange={(samples) => onChange({ samples })}
-          {...pointsAt("samples")}
-        >
-          {samplesNote}
-        </Checkbox>
+      <div className={inPairs ? "md:col-span-2" : "mt-1"}>
         <Checkbox
           label="Send usage telemetry"
           checked={choices.telemetry}
@@ -179,12 +171,12 @@ export function TerminalChoice({ choices, ready, onChange }: FormProps) {
 }
 
 /** All of it in one column, for a page that has the settings open beside the steps */
-export function ChoicesForm({ samplesNote, ...form }: FormProps & { samplesNote: ReactNode }) {
+export function ChoicesForm(form: FormProps) {
   return (
     <fieldset disabled={!form.ready} className="min-w-0 noscript:hidden lg:[@media(min-height:50rem)]:sticky lg:[@media(min-height:50rem)]:top-24">
       <legend className="t-heading">Your settings</legend>
       <p className="mt-1.5 mb-7 text-pretty text-ink-2">The commands work as they are. Change something here, and they follow.</p>
-      <ChoiceFields {...form} samplesNote={samplesNote} />
+      <ChoiceFields {...form} />
       <div className="mt-6"><TerminalChoice {...form} /></div>
     </fieldset>
   );

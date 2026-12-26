@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Answer } from "../../lib/docs/examplesRuntime";
+import { copySelection } from "../copySelection";
 import Icon from "../Icon";
 
 type Session = typeof import("./ExampleSession");
@@ -12,6 +13,8 @@ type Props = {
   html: string;
   /** What the block holds, as in "stores.find example" */
   name: string;
+  /** Long lines go on in the next one */
+  wrapped: boolean;
   scrolls: boolean;
   /** Statements that prepare the data. Undefined when the code does not run here. */
   setup?: string;
@@ -62,17 +65,16 @@ function CopyButton({ name, read, say }: { name: string; read: () => string; say
       onClick={copy}
       aria-label={`Copy the ${name}`}
       title={`Copy the ${name}`}
-      className="group absolute top-1 right-1.5 grid size-11 place-items-center rounded-lg text-ink-2 hover:text-ink noscript:hidden print:hidden"
+      className="absolute top-1 right-1 flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-[0.9375rem] font-semibold text-accent hover:bg-sunken active:bg-sunken @xl:min-w-28 noscript:hidden print:hidden"
     >
-      <span className="grid size-8 place-items-center rounded-md group-hover:bg-raised group-active:bg-raised">
-        <Icon name={copied ? "check" : "copy"} className={copied ? "h-5 w-5 text-ok" : "h-5 w-5"} />
-      </span>
+      <Icon name={copied ? "check" : "copy"} />
+      <span className="hidden @xl:inline">{copied ? "Copied" : "Copy"}</span>
     </button>
   );
 }
 
 /** A block of code. One that runs on the sample data gets a Run button, and its answer in the same frame. */
-export default function Example({ html, name, scrolls, setup }: Props) {
+export default function Example({ html, name, wrapped, scrolls, setup }: Props) {
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -153,7 +155,7 @@ export default function Example({ html, name, scrolls, setup }: Props) {
 
   const toggle = text === null ? "Change it" : "Back to the original";
   return (
-    <div ref={frame} className="example relative scroll-mt-20 my-6 min-w-0 rounded-[14px] bg-sunken text-ink has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent forced-colors:border [:is(h2,h3,h4)+&]:mt-0">
+    <div ref={frame} className="example @container relative scroll-mt-20 my-6 min-w-0 rounded-xl border border-rule bg-raised text-ink has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent [:is(h2,h3,h4)+&]:mt-0">
       {session && text !== null ? (
         <session.Editor
           value={text}
@@ -162,22 +164,24 @@ export default function Example({ html, name, scrolls, setup }: Props) {
           label={`Your version of the ${name}`}
           problemId={`${id}-problem`}
           problem={problem}
-          padding={`${PADDING} pr-14 leading-[1.6] sm:pr-14`}
+          padding={`${PADDING} pr-14 leading-[1.6] sm:pr-14 @xl:pr-32`}
         />
       ) : (
         <pre
+          onCopy={copySelection}
           {...(scrolls ? { tabIndex: 0, role: "group", "aria-label": name } : {})}
-          className={`code tok-mark m-0 overflow-x-auto rounded-[14px] bg-transparent text-[0.875rem] sm:text-[0.9375rem] print:whitespace-pre-wrap ${PADDING} ${
+          className={`code tok-mark m-0 border-0 overflow-x-auto rounded-xl bg-transparent text-[0.875rem] sm:text-[0.9375rem] print:whitespace-pre-wrap ${PADDING} ${
             folded ? "max-h-[calc(1rem+19.2em)] overflow-y-hidden mask-b-from-[calc(100%-4rem)] print:max-h-none print:mask-none noscript:max-h-none noscript:mask-none" : ""}`}
         >
-          {/* The space at the end lets the longest line scroll clear of the button */}
-          <code ref={code} className="inline-block min-w-full pr-12 text-[length:inherit] print:block" dangerouslySetInnerHTML={{ __html: html }} />
+          {/* Wrapped lines go around the button. The others have space at the end, so that the longest one scrolls clear of it. */}
+          {wrapped && <span aria-hidden="true" className="float-right h-[1lh] w-11 @xl:w-28 noscript:hidden print:hidden" />}
+          <code ref={code} className={`text-[length:inherit] print:block ${wrapped ? "block" : "inline-block min-w-full pr-12 @xl:pr-30"}`} dangerouslySetInnerHTML={{ __html: html }} />
         </pre>
       )}
       {/* Code that runs under the button fades out before it, and does not come back on its other side */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 h-[2.4375rem] w-19 rounded-tr-[14px] bg-sunken mask-l-from-[calc(100%-1.5rem)] noscript:hidden print:hidden"
+        className="pointer-events-none absolute top-0 right-0 h-[2.4375rem] w-19 rounded-tr-xl bg-raised mask-l-from-[calc(100%-1.5rem)] @xl:w-36 noscript:hidden print:hidden"
       />
       <CopyButton name={name} read={read} say={say} />
 
@@ -227,7 +231,7 @@ export default function Example({ html, name, scrolls, setup }: Props) {
 
       {session && problem && <session.Message id={`${id}-problem`} problem={problem} />}
       {session && result && !problem && (
-        <session.Result key={result.run} answer={result.answer} code={result.code} run={result.run} />
+        <session.Result key={result.run} answer={result.answer} code={result.code} />
       )}
     </div>
   );

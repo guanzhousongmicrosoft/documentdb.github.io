@@ -7,8 +7,8 @@ export const sitePages: SearchPage[] = [
     url: "/",
     group: "Guides",
     path: "DocumentDB",
-    description: "Ask a collection of 1,000 sample stores questions in the browser, and see how DocumentDB works.",
-    aliases: ["DocumentDB home", "playground", "try queries"],
+    description: "Check your MongoDB app, copy its data, change the connection string, and go back if you have to.",
+    aliases: ["DocumentDB home", "check my app"],
   },
   {
     title: "Documentation",
@@ -31,8 +31,8 @@ export const sitePages: SearchPage[] = [
     url: "/ai/",
     group: "Guides",
     path: "AI",
-    description: "Store text with its embedding, search it by meaning, and use the results for retrieval-augmented generation.",
-    aliases: ["embeddings", "RAG", "semantic search"],
+    description: "Coming from Atlas Vector Search, the query stays and the index changes. Also a vector search to run on your own machine.",
+    aliases: ["atlas vector search", "embeddings", "RAG", "semantic search"],
   },
   {
     title: "DocumentDB on Kubernetes",
@@ -51,11 +51,12 @@ export const sitePages: SearchPage[] = [
     aliases: ["MongoDB compatibility", "compatibility report", "supported operators", "supported commands", "unsupported", "drivers", "frameworks"],
   },
   {
-    title: "Why document databases?",
+    title: "Why move to DocumentDB?",
     url: "/why-document-databases/",
     group: "Guides",
     path: "Learn",
-    description: "When document databases fit, how DocumentDB builds on PostgreSQL, and how APIs, licensing, and hosting shape your choices.",
+    description: "What changes when you move from MongoDB: the license, the cost, who runs it, and PostgreSQL underneath.",
+    aliases: ["license", "SSPL", "cost", "pricing", "price", "managed service", "why document databases"],
   },
   {
     title: "Samples gallery",
@@ -94,9 +95,13 @@ export const unlistedRoutes = ["/campaigns/landing/", "/search/"];
 
 /** What people call a page when they do not know its name here, by address or by reference name */
 export const otherNames: Record<string, string[]> = {
+  "/docs/getting-started/move-from-mongodb/": [
+    "migrate", "migration", "migrating", "moving", "switch from mongodb", "replace mongodb", "import", "mongodump", "mongorestore",
+    "atlas", "mongodb atlas", "downtime", "cutover", "roll back",
+  ],
   "/docs/getting-started/docker/": ["container"],
-  "/docs/getting-started/nodejs-setup/": ["nodejs", "JavaScript", "TypeScript"],
-  "/docs/getting-started/python-setup/": ["PyMongo"],
+  "/docs/getting-started/nodejs-setup/": ["nodejs", "JavaScript", "TypeScript", "mongoose"],
+  "/docs/getting-started/python-setup/": ["PyMongo", "Beanie"],
   "/docs/getting-started/mongo-shell-quickstart/": ["mongosh"],
   "/docs/getting-started/vscode-quickstart/": ["vscode", "VS Code"],
   "/docs/getting-started/packages/": ["Ubuntu", "Rocky", "RHEL", "apt", "dnf", "rpm", "deb"],

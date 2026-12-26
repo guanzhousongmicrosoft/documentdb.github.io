@@ -30,11 +30,15 @@ const menuRow =
 const groupId = (label: string) => `nav-${label.toLowerCase()}`;
 const trim = (path: string) => path.replace(/\/+$/, "") || "/";
 
-function isCurrent(pathname: string | null, href: string) {
-  if (!pathname || isExternal(href)) return false;
-  const here = trim(pathname);
-  const target = trim(href);
-  return here === target || here.startsWith(`${target}/`);
+const addresses = links.flatMap((item) => ("items" in item ? item.items : [item]))
+  .flatMap(({ href }) => (isExternal(href) ? [] : [trim(href)]));
+
+/** The link that leads closest to a page. The guide on moving lies under /docs, but it has a link of its own. */
+function currentLink(pathname: string | null) {
+  const here = trim(pathname ?? "");
+  return addresses
+    .filter((address) => here === address || here.startsWith(`${address}/`))
+    .reduce((longest, address) => (address.length > longest.length ? address : longest), "");
 }
 
 // The banner above the sticky bar varies in height, so fit the open menu to the screen space actually left
@@ -50,6 +54,8 @@ function fitToViewport(menu: HTMLDivElement | null) {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const current = currentLink(pathname);
+  const isCurrent = ({ href }: SiteLink) => trim(href) === current;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuPathname, setMenuPathname] = useState(pathname);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -121,11 +127,11 @@ export default function Navbar() {
         <div ref={barLinks} className="hidden items-center lg:flex">
           {links.map((item) => {
             if (!("items" in item)) {
-              return <NavAnchor key={item.label} link={item} className={barLink} current={isCurrent(pathname, item.href)} />;
+              return <NavAnchor key={item.label} link={item} className={barLink} current={isCurrent(item)} />;
             }
             const id = groupId(item.label);
             const isOpen = openGroup === item.label;
-            const holdsCurrent = item.items.some((link) => isCurrent(pathname, link.href));
+            const holdsCurrent = item.items.some(isCurrent);
             return (
               <div
                 key={item.label}
@@ -156,7 +162,7 @@ export default function Navbar() {
                   className="absolute left-0 top-full z-50 mt-2 w-60 rounded-xl border border-rule bg-raised p-1.5 shadow-menu"
                 >
                   {item.items.map((link) => (
-                    <NavAnchor key={link.label} link={link} className={menuRow} onClick={closeGroup} current={isCurrent(pathname, link.href)}>
+                    <NavAnchor key={link.label} link={link} className={menuRow} onClick={closeGroup} current={isCurrent(link)}>
                       {link.label}
                       {isExternal(link.href) ? <Icon name="external" className="h-4 w-4 text-ink-3" /> : null}
                     </NavAnchor>
@@ -200,7 +206,7 @@ export default function Navbar() {
               <div key={group.label || "main"} className="py-1.5">
                 {group.label ? <p className="px-3 pb-1 pt-2 font-display text-[1.0625rem] font-bold">{group.label}</p> : null}
                 {group.items.map((link) => (
-                  <NavAnchor key={link.label} link={link} className={menuRow} onClick={closeMenu} current={isCurrent(pathname, link.href)}>
+                  <NavAnchor key={link.label} link={link} className={menuRow} onClick={closeMenu} current={isCurrent(link)}>
                     {link.label}
                     {isExternal(link.href) ? <Icon name="external" className="h-4 w-4 text-ink-3" /> : null}
                   </NavAnchor>

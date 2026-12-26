@@ -57,7 +57,8 @@ export function nameHeadline(typed: string, exact: SupportEntry[], similar: Supp
     const { name, kind, state } = best[0];
     if (best.some((entry) => entry.state !== state)) return { name, text: "has more than one use, and not all of them work" };
     // "Capped collections" and "Indexes with a collation" are plural, "Collation" is not
-    return { name, text: says(state, kind === "option" && /^\w+s\b|s$/.test(name) ? 2 : 1), isWords: kind === "option" };
+    const answer = says(state, kind === "option" && /^\w+s\b|s$/.test(name) ? 2 : 1);
+    return { name, text: best.some((entry) => entry.differs) ? `${answer}, with a difference` : answer, isWords: kind === "option" };
   }
   if (similar.length === 0) return { text: `“${typed}” has not been checked` };
   if (similar.length === 1) return { text: `1 name contains “${typed}”` };
@@ -70,19 +71,24 @@ export function queryHeadline(findings: Finding<SupportEntry>[]): Headline {
   const count = { works: 0, setting: 0, ignored: 0, no: 0, unknown: 0 };
   for (const { entries } of findings) count[worst(entries) ?? "unknown"] += 1;
 
+  // A name can work and still give another result than on MongoDB. The headline must not hide that.
+  const differs = findings.filter(({ entries }) => worst(entries) === "works" && entries.some((entry) => entry.differs)).length;
   const unknown = count.unknown > 0 ? `${count.unknown} ${count.unknown === 1 ? "has" : "have"} not been checked` : "";
   const problems = (["no", "setting", "ignored"] as const).filter((state) => count[state] > 0);
   if (all === 1) {
     const state = worst(findings[0].entries);
-    return { name: findings[0].name, text: state ? says(state, 1) : "has not been checked" };
+    return { name: findings[0].name, text: state ? `${says(state, 1)}${differs ? ", with a difference" : ""}` : "has not been checked" };
   }
+  const other = differs > 0 ? `${differs} ${says("works", differs)} with a difference` : "";
   if (problems.length === 0) {
-    return unknown
-      ? { text: `${count.works} of ${all} names in this text ${says("works", count.works)}`, more: `${unknown}.` }
-      : { text: `All ${all} names in this text work` };
+    const more = [other, unknown].filter(Boolean).join(", ");
+    return {
+      text: unknown ? `${count.works} of ${all} names in this text ${says("works", count.works)}` : `All ${all} names in this text work`,
+      more: more ? `${more}.` : undefined,
+    };
   }
   const [first, ...rest] = problems;
-  const others = [...rest.map((state) => `${count[state]} more ${says(state, count[state])}`), unknown].filter(Boolean);
+  const others = [...rest.map((state) => `${count[state]} more ${says(state, count[state])}`), other, unknown].filter(Boolean);
   return {
     text: `${count[first]} of ${all} names in this text ${says(first, count[first])}`,
     more: others.length > 0 ? `${others.join(", ")}.` : undefined,

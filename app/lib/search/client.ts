@@ -13,14 +13,25 @@ async function load<T>(file: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+let answers: Promise<AnswerFile> | null = null;
+
+/** The names that were tried on a real DocumentDB, and the errors that people meet */
+export function loadAnswers(): Promise<AnswerFile> {
+  answers ??= load<AnswerFile>("/search-answers.json").catch((error: unknown) => {
+    answers = null;
+    throw error;
+  });
+  return answers;
+}
+
 /** Fetches the index and the answers once per visit. A failed attempt is forgotten, so the next call tries again. */
 export function loadSearch(): Promise<SearchData> {
   pending ??= Promise.all([
     load<SearchPage[]>("/search-index.json"),
     // Finding pages still works without the answers
-    load<AnswerFile>("/search-answers.json").catch((): AnswerFile => ({ version: "", names: [], errors: [] })),
+    loadAnswers().catch((): AnswerFile => ({ version: "", names: [], errors: [] })),
   ])
-    .then(([pages, answers]) => ({ index: prepareIndex(pages), answers: prepareAnswers(answers) }))
+    .then(([pages, file]) => ({ index: prepareIndex(pages), answers: prepareAnswers(file) }))
     .catch((error: unknown) => {
       pending = null;
       throw error;

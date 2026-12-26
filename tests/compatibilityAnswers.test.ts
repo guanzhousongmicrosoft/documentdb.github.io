@@ -15,6 +15,7 @@ const entries = [
   entry("Capped collections", "option", "no", ["capped"]),
   entry("Collation", "option", "setting"),
   entry("planCacheClear", "command", "ignored"),
+  { ...entry("distinct", "command", "works"), differs: true },
 ];
 const line = ({ name, text, more }: { name?: string; text: string; more?: string }) => [name, text, more && `(${more})`].filter(Boolean).join(" ");
 
@@ -33,6 +34,7 @@ describe("the answer in one line", () => {
     expect(forName("collation")).toBe("Collation needs setup");
     expect(forName("planCacheClear")).toBe("planCacheClear is accepted but does nothing");
     expect(forName("$natural")).toBe("$natural has more than one use, and not all of them work");
+    expect(forName("distinct")).toBe("distinct works, with a difference");
     expect(forName("wh")).toBe("2 names match “wh”, and 1 of them works");
     expect(forName("nothing like it")).toBe("“nothing like it” has not been checked");
   });
@@ -42,11 +44,13 @@ describe("the answer in one line", () => {
     expect(forQuery("[{ $match: { $where: 1 } }, { $new: {} }]")).toBe("1 of 3 names in this text is not supported (1 has not been checked.)");
     expect(forQuery("[{ $match: {} }, { $new: {} }]")).toBe("1 of 2 names in this text works (1 has not been checked.)");
     expect(forQuery("{ $where: 1 }")).toBe("$where is not supported");
+    expect(forQuery("db.orders.distinct('state')")).toBe("distinct works, with a difference");
+    expect(forQuery("db.runCommand({ distinct: 'orders', query: { $lookup: 1 } })")).toBe("All 2 names in this text work (1 works with a difference.)");
     expect(forQuery("{ a: 1 }")).toBe("No stage, operator or command found in this text");
   });
 
   it("counts each state once", () => {
-    expect(totals(entries)).toEqual({ works: 3, setting: 1, ignored: 1, no: 3 });
+    expect(totals(entries)).toEqual({ works: 4, setting: 1, ignored: 1, no: 3 });
   });
 });
 

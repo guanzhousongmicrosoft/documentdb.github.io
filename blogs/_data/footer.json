@@ -3,24 +3,24 @@
   "policies": "For web site terms of use, trademark policy and other project policies please see",
   "columns": [
     {
-      "title": "Start",
+      "title": "Move",
       "links": [
-        { "label": "Get started", "href": "/docs/getting-started" },
+        { "label": "Move from MongoDB", "href": "/docs/getting-started/move-from-mongodb" },
+        { "label": "Check your app", "href": "/#check" },
+        { "label": "Compatibility", "href": "/compatibility/" },
         { "label": "Install", "href": "/packages" },
         { "label": "Docker", "href": "/docs/getting-started/docker" },
-        { "label": "Linux packages", "href": "/docs/getting-started/packages" },
-        { "label": "VS Code", "href": "/docs/getting-started/vscode-quickstart" },
-        { "label": "DocumentDB 1.0", "href": "/v1/" }
+        { "label": "Linux packages", "href": "/docs/getting-started/packages" }
       ]
     },
     {
-      "title": "Build",
+      "title": "Connect",
       "links": [
         { "label": "Node.js", "href": "/docs/getting-started/nodejs-setup" },
         { "label": "Python", "href": "/docs/getting-started/python-setup" },
-        { "label": "AI and vector search", "href": "/ai" },
+        { "label": "VS Code", "href": "/docs/getting-started/vscode-quickstart" },
         { "label": "Kubernetes", "href": "/kubernetes-operator" },
-        { "label": "Compatibility", "href": "/compatibility/" },
+        { "label": "Vector search", "href": "/ai" },
         { "label": "Samples", "href": "/samples" }
       ]
     },
@@ -38,9 +38,10 @@
     {
       "title": "Learn",
       "links": [
-        { "label": "Why documents?", "href": "/why-document-databases" },
+        { "label": "Why DocumentDB?", "href": "/why-document-databases" },
         { "label": "Which DocumentDB?", "href": "/blogs/posts/documentdb-name-disambiguation/" },
         { "label": "Choosing a version", "href": "/blogs/posts/versioning/" },
+        { "label": "MIT license", "href": "/blogs/posts/documentdb-mit-license/" },
         { "label": "Blogs", "href": "/blogs/" }
       ]
     },
@@ -48,9 +49,9 @@
       "title": "Project",
       "links": [
         { "label": "Announcements", "href": "/announcements/" },
+        { "label": "DocumentDB 1.0", "href": "/v1/" },
         { "label": "RSS feed", "href": "/blogs/feed.xml" },
         { "label": "GitHub", "href": "https://github.com/documentdb/documentdb" },
-        { "label": "MIT license", "href": "/blogs/posts/documentdb-mit-license/" },
         { "label": "Linux Foundation policies", "href": "https://lfprojects.org" }
       ]
     },

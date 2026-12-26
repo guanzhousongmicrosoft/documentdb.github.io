@@ -3,6 +3,7 @@ import DocsPage from '../../../../../components/docs/DocsPage';
 import { headingsOf } from '../../../../../components/docs/headings';
 import { categoryTitle, editUrl, neighboursOf, referenceCrumbs, referenceFile, referenceTypes } from '../../../../../components/docs/library';
 import Markdown from '../../../../../components/Markdown';
+import SupportLines from '../../../../../components/compatibility/SupportLines';
 import { getAllReferenceParams, getReferenceByPath } from '../../../../../services/referenceService';
 import { getMetadata, getModifiedTime } from "../../../../../services/metadataService";
 import StructuredData, { articleStructuredData } from "../../../../../components/StructuredData";
@@ -79,6 +80,7 @@ export default async function ReferencePage({ params }: { params: Promise<{ type
         content={data.content}
         sourcePath={`/docs/reference/${type}/${category}/${decodedName}.md`}
         linkHeadings
+        underTitle={<SupportLines url={`/docs/reference/${type}/${category}/${decodedName}/`} />}
       />
     </DocsPage>
   );

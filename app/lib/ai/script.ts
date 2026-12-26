@@ -11,7 +11,7 @@ export const runCommand = `python ${scriptFile}`;
 
 /** Null stands for the static page, which shows placeholders */
 export function choicesFor(settings: { password: string; terminal: Terminal } | null): Choices {
-  return { ...(settings ? { ...defaultChoices, ...settings } : staticChoices), samples: false };
+  return settings ? { ...defaultChoices, ...settings } : staticChoices;
 }
 
 export const startStep = (choices: Choices) => startCommand(choices).text;

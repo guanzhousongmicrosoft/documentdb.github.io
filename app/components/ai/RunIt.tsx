@@ -87,8 +87,7 @@ export default function RunIt() {
         </p>
         <p className="mt-6 text-[0.9375rem] leading-normal text-ink-2 text-pretty">
           More detail: the {link("Docker quick start", "/docs/getting-started/docker")} and
-          the {link("Python setup", "/docs/getting-started/python-setup")}. The certificate check is off
-          in <code className={mono}>tlsAllowInvalidCertificates</code> because the container signs its own. Do that only on your own computer.
+          the {link("Python setup", "/docs/getting-started/python-setup")}.
         </p>
       </Step>
     </ol>

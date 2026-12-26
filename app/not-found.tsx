@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="wrap min-h-[70vh] pb-24 pt-12 sm:pt-20">
+    <main className="wrap min-h-[70vh] pb-24 pt-10 sm:pt-14">
       <PageNotFound />
     </main>
   );

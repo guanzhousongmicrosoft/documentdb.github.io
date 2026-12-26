@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { questions } from '../app/lib/playground/questions';
 import {
   connectionString,
   defaultChoices,
@@ -8,7 +7,6 @@ import {
   IMAGE,
   makePassword,
   passwordProblem,
-  questionCommand,
   quote,
   shellCommand,
   startCommand,
@@ -30,18 +28,16 @@ describe('start command', () => {
   it('works with the defaults', () => {
     expect(startCommand(choices).text).toBe(`docker run -dt --pull always --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
+  -v documentdb-data:/data \\
   -e USERNAME='admin' \\
   -e PASSWORD='k7mpx2qa9rtw4hzd' \\
-  ghcr.io/documentdb/documentdb/documentdb-local:latest \\
-  --init-data true`);
+  ghcr.io/documentdb/documentdb/documentdb-local:latest`);
   });
 
-  it('puts the telemetry option before the image and the sample option after it', () => {
+  it('starts empty, and puts the telemetry option before the image', () => {
     const args = argumentsOf(startCommand({ ...choices, telemetry: false }).text);
-    const image = args.indexOf(IMAGE);
-    expect(args.slice(image + 1)).toEqual(['--init-data', 'true']);
-    expect(args.indexOf('DOCUMENTDB_USAGE_TELEMETRY=false')).toBeLessThan(image);
-    expect(startCommand({ ...choices, samples: false }).text.endsWith(IMAGE)).toBe(true);
+    expect(args.at(-1)).toBe(IMAGE);
+    expect(args).toContain('DOCUMENTDB_USAGE_TELEMETRY=false');
     expect(startCommand(choices).text).not.toContain('TELEMETRY');
   });
 
@@ -73,7 +69,6 @@ describe('start command', () => {
       ['user', "'admin'"],
       ['password', "'k7mpx2qa9rtw4hzd'"],
       ['telemetry', '-e DOCUMENTDB_USAGE_TELEMETRY=false'],
-      ['samples', '--init-data true'],
     ]);
   });
 });
@@ -81,31 +76,14 @@ describe('start command', () => {
 describe('connection string', () => {
   it('encodes the user name and password', () => {
     const { text } = connectionString({ ...choices, user: "o'brien", password: 'a/b@c:d?e#f%' });
-    expect(text).toContain('mongodb://o%27brien:a%2Fb%40c%3Ad%3Fe%23f%25@localhost:10260/?');
+    expect(text).toContain('mongodb://o%27brien:a%2Fb%40c%3Ad%3Fe%23f%25@localhost:10260');
     const url = new URL(text);
     expect(decodeURIComponent(url.password)).toBe('a/b@c:d?e#f%');
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      authSource: 'admin', tls: 'true', tlsAllowInvalidCertificates: 'true', directConnection: 'true',
-    });
+    expect(url.search).toBe('');
   });
 
   it('survives half an emoji', () => {
     expect(() => connectionString({ ...choices, password: 'a\ud83d' })).not.toThrow();
-  });
-});
-
-describe('question for the shell', () => {
-  it('starts no line with a dot, which mongosh would read as a shell command', () => {
-    for (const { query } of questions) {
-      const command = questionCommand(query);
-      expect(command.startsWith('use StoreData\ndb.stores')).toBe(true);
-      expect(command).not.toMatch(/^\s*\./m);
-      expect(command.replace(/\s/g, '')).toBe(`useStoreData${query.replace(/\s/g, '')}`);
-    }
-  });
-
-  it('moves the dot in front of a comment', () => {
-    expect(questionCommand('db.stores // all\n  .find()')).toBe('use StoreData\ndb.stores. // all\n  find()');
   });
 });
 
@@ -137,6 +115,6 @@ describe('highlighting', () => {
     const lines = toLines(highlightCommand(text), places);
     expect(lines.map(({ parts }) => parts.map((part) => part.text).join('')).join('\n')).toBe(text);
     expect(lines.flatMap(({ parts }) => parts).filter(({ marked }) => marked).map((part) => part.text).join('|'))
-      .toContain('--init-data| true');
+      .toContain('-e| DOCUMENTDB_USAGE_TELEMETRY=false');
   });
 });

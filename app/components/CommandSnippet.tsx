@@ -2,7 +2,8 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Token } from "../lib/playground/print";
-import { highlightCommand, toLines } from "../lib/quickStart";
+import { highlightCommand, toLines, wordsOf, type CommandLine } from "../lib/quickStart";
+import { copySelection } from "./copySelection";
 import Icon from "./Icon";
 
 type CommandSnippetProps = {
@@ -17,24 +18,17 @@ type CommandSnippetProps = {
   marks?: { start: number; end: number }[];
 };
 
-const LONGEST_WHOLE_WORD = 32;
-
-/**
- * Browsers break a line after any hyphen, which splits "--name" on a phone. Words
- * with a hyphen stay whole, and long addresses break where their parts meet.
- */
-function breakable(text: string) {
-  const isWhole = (part: string) => part.includes("-") && part.length <= LONGEST_WHOLE_WORD;
-  return text.split(/(\s+)/).map((word, index) => {
-    const pieces = isWhole(word) ? [word] : word.split(/(?<=[^/]\/|[?@:]|[^&]&)(?![/&])/);
-    return pieces.map((piece, position) => (
-      <Fragment key={`${index}-${position}`}>
-        {position > 0 && <wbr />}
-        {isWhole(piece) ? <span className="inline-block max-w-full indent-0">{piece}</span> : piece}
-      </Fragment>
-    ));
-  });
-}
+const printLine = (line: CommandLine) => wordsOf(line).map(({ parts, whole, joint }, index) => {
+  const words = parts.map(({ kind, marked, text }, position) => (
+    <span key={position} className={`tok-${kind} ${marked ? "bg-soft py-[0.2em]" : ""}`}>{text}</span>
+  ));
+  return (
+    <Fragment key={index}>
+      {joint && <wbr />}
+      {whole ? <span className="inline-block max-w-full indent-0">{words}</span> : words}
+    </Fragment>
+  );
+});
 
 export default function CommandSnippet({
   command, label = "Command", prominent = false, tokens, marks,
@@ -42,7 +36,11 @@ export default function CommandSnippet({
   const [feedback, setFeedback] = useState<{ command: string; error: boolean } | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const code = useRef<HTMLElement>(null);
-  const lines = useMemo(() => toLines(tokens ?? highlightCommand(command), marks), [command, tokens, marks]);
+  const lines = useMemo(() => {
+    // <USER> waits for something that only the reader knows
+    const open = Array.from(command.matchAll(/<[A-Z][A-Z_]*>/g), ({ 0: text, index }) => ({ start: index, end: index + text.length }));
+    return toLines(tokens ?? highlightCommand(command), [...(marks ?? []), ...open]);
+  }, [command, tokens, marks]);
 
   useEffect(() => () => {
     if (timeout.current !== null) clearTimeout(timeout.current);
@@ -59,16 +57,6 @@ export default function CommandSnippet({
       setFeedback({ command, error: true });
     }
   };
-  // Each line is a block that also ends in a line break, and browsers may count
-  // both. An extra empty line would cut a command in two, so take the text itself.
-  const copySelection = (event: React.ClipboardEvent<HTMLPreElement>) => {
-    const selection = window.getSelection();
-    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-    if (!range || range.collapsed || !event.currentTarget.contains(range.commonAncestorContainer)) return;
-    event.clipboardData.setData("text/plain", range.cloneContents().textContent ?? "");
-    event.preventDefault();
-  };
-
   // Feedback about an earlier version of the command no longer applies
   const current = feedback?.command === command ? feedback : null;
   const copied = current !== null && !current.error;
@@ -86,14 +74,7 @@ export default function CommandSnippet({
                 // Very large text on a phone keeps some of the width for the words.
                 style={{ paddingLeft: `min(${line.indent + 2}ch, 50%)`, textIndent: `max(-${line.indent + 2}ch, -50%)` }}
               >
-                {line.parts.map((part, position) => (
-                  <span
-                    key={position}
-                    className={`tok-${part.kind} ${part.marked ? "bg-soft py-[0.2em]" : ""}`}
-                  >
-                    {breakable(part.text)}
-                  </span>
-                ))}
+                {printLine(line)}
                 {index < lines.length - 1 && "\n"}
               </span>
             ))}

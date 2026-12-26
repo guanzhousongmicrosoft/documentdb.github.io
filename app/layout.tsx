@@ -3,6 +3,7 @@ import "./globals.css";
 import { codeFont, headlineFont, textFont } from "./fonts";
 import AnnouncementBar from "./components/AnnouncementBar";
 import Navbar from "./components/Navbar";
+import SectionHistory from "./components/SectionHistory";
 import SiteFooter from "./components/SiteFooter";
 import { getMetadata } from "./services/metadataService";
 import StructuredData, { projectStructuredData } from "./components/StructuredData";
@@ -18,7 +19,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${headlineFont.variable} ${textFont.variable} ${codeFont.variable}`}>
+    // The home page notes on this element that its opening has played, before React is there
+    <html lang="en" className={`${headlineFont.variable} ${textFont.variable} ${codeFont.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <StructuredData data={projectStructuredData} />
         <a href="#content" className="skip-link">Skip to content</a>
@@ -26,6 +28,7 @@ export default function RootLayout({
         <Navbar />
         <div id="content" tabIndex={-1}>{children}</div>
         <SiteFooter />
+        <SectionHistory />
       </body>
     </html>
   );

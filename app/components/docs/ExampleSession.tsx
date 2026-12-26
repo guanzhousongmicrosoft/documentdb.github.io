@@ -7,8 +7,8 @@ import type { Change } from "../../lib/docs/examplesChanges";
 import { pathsIn, print } from "../../lib/playground/print";
 import NavAnchor from "../NavAnchor";
 import Icon from "../Icon";
-import { QueryField, Tokens, useIsApple } from "../playground/QueryEditor";
-import Results, { LIST_IN_TEXT, QUIET, Row } from "../playground/Results";
+import { QueryField, Tokens, useIsApple } from "./QueryField";
+import Results, { LIST, QUIET, Row } from "./Results";
 import type { Problem } from "./Example";
 
 // Everything an example needs once someone runs it: the engine, the editor and
@@ -143,7 +143,7 @@ function Changes({ changes }: { changes: Change[] }) {
   );
 }
 
-export function Result({ answer, code, run }: { answer: Answer; code: string; run: number }) {
+export function Result({ answer, code }: { answer: Answer; code: string }) {
   const { outcome, before, after, changes, field, first } = answer;
   const data = currentPage();
   const resets = useSyncExternalStore(data.subscribe, () => data.resets);
@@ -157,7 +157,7 @@ export function Result({ answer, code, run }: { answer: Answer; code: string; ru
           {before.map((summary, index) => <li key={index} className="m-0 p-0">{summary}</li>)}
         </ol>
       )}
-      <Results playground={{ outcome, answered: code, runId: run }} embedded />
+      <Results outcome={outcome} answered={code} />
       {changes.length > 0 && <Changes changes={changes} />}
       {after.length > 0 && (
         <>
@@ -166,7 +166,7 @@ export function Result({ answer, code, run }: { answer: Answer; code: string; ru
               ? "The document after this change"
               : after.length < outcome.returned.length ? `The first ${after.length} of these documents after this change` : "These documents after this change"}
           </p>
-          <ul className={LIST_IN_TEXT}>
+          <ul className={LIST}>
             {after.map((document, index) => (
               <li key={String(document._id)} className="m-0 p-0">
                 <Row value={document} position={index + 1} only={false} paths={pathsIn(code)} />
@@ -177,7 +177,7 @@ export function Result({ answer, code, run }: { answer: Answer; code: string; ru
       )}
       <p className="m-0 mt-4 max-w-[68ch] text-[0.9375rem] text-ink-2">
         {first && "This ran in your browser, on 1,117 of the 41,505 sample stores, so numbers can differ from the text. "}
-        <NavAnchor link={{ label: "Run it on your own database", href: "/#run-with-docker" }} className="link" />
+        <NavAnchor link={{ label: "Run it on your own database", href: "/packages/" }} className="link" />
       </p>
     </div>
   );

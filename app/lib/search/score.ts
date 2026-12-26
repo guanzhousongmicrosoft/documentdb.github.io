@@ -1,5 +1,5 @@
 import { searchGroups, type SearchGroup, type SearchPage, type SearchSection } from "./types";
-import { isOneTypoApart, splitCamel, squash, words } from "./words";
+import { isFormOf, isOneTypoApart, splitCamel, squash, words } from "./words";
 
 /** One word of the query. `typo` is set when no page has the word as typed. */
 export type Term = { text: string; typo: boolean };
@@ -78,8 +78,7 @@ function matcherFor(text: string, vocabulary: Set<string>): Matcher {
     } else if (word.startsWith(text)) {
       quality.set(word, 0.6 + (0.3 * text.length) / word.length);
       found = true;
-    } else if (word.length >= 4 && text.startsWith(word) && text.length - word.length <= 3) {
-      // "indexes" for index, "groupby" for group
+    } else if (isFormOf(text, word)) {
       quality.set(word, 0.6);
       found = true;
     } else if (text.length >= 4 && word.includes(text)) {

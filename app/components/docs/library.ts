@@ -2,7 +2,7 @@ import { sentenceCase } from "change-case";
 import { cache } from "react";
 import config from "../../../content.config.json";
 import { plainText } from "../../lib/search/buildIndex";
-import { getAllSections, getArticleNavigation } from "../../services/articleService";
+import { getAllSections, getArticleNavigation, moveGuidePath } from "../../services/articleService";
 import { getReferencesGroupedByTypeAndCategory, type ReferencePage } from "../../services/referenceService";
 
 export type DocsPageLink = { title: string; href: string };
@@ -122,6 +122,9 @@ const writtenHere = new Set([
 
 /** Where the source of a page can be edited, given its path in this checkout, such as "articles/postgres-api/functions" */
 export function editUrl(file: string): string {
+  if (file === "articles/getting-started/move-from-mongodb") {
+    return `https://github.com/documentdb/documentdb.github.io/edit/main/${moveGuidePath}`;
+  }
   if (writtenHere.has(file.replace(/^articles\//, ""))) {
     return "https://github.com/documentdb/documentdb.github.io/edit/main/app/services/articleService.ts";
   }

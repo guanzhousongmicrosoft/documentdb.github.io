@@ -7,11 +7,13 @@ import CommandSnippet from "../components/CommandSnippet";
 import StaticInstallGuides from "../components/StaticInstallGuides";
 import Blueprint from "../components/install/Blueprint";
 import DockerSteps from "../components/install/DockerSteps";
-import { note, setupColumns, Step, useDockerSetup } from "../components/install/dockerSetup";
+import { databaseTools, note, setupColumns, Step, useDockerSetup } from "../components/install/dockerSetup";
 import FirstClients from "../components/install/FirstClients";
 import { KubernetesSteps, PostgresSteps, VsCodeSteps } from "../components/install/OtherPlaces";
 import PlaceList from "../components/install/PlaceList";
 import { readAddress, type Place } from "../components/install/places";
+import CopyDatabase from "../components/move/CopyDatabase";
+import { useKept } from "../components/move/useKept";
 import {
   aptTargetLabels,
   aptTargetPgVersions,
@@ -30,8 +32,7 @@ import {
   selectInstallTarget,
   type SelectionResult,
 } from "../lib/installSelection";
-import { firstDocumentCommand } from "../lib/quickStart";
-import { highlightQuery } from "../lib/playground/print";
+import { staticChoices } from "../lib/quickStart";
 import { useReleaseInfo, type ReleaseChannel } from "../lib/releaseInfo";
 import styles from "./packages.module.css";
 
@@ -44,6 +45,9 @@ const dockerCommand = `docker run -dt --pull always --name documentdb \\
 const shellCommand = `mongosh localhost:10260 -u admin -p \\
   --authenticationMechanism SCRAM-SHA-256 \\
   --tls --tlsAllowInvalidCertificates`;
+
+/** The setup wizard makes this user, and asks for its password */
+const onServer = { ...staticChoices, user: "admin" };
 
 const packageRoles = [
   { name: "documentdb-N", role: "The complete stack for PostgreSQL major N. Owns that instance's service lifecycle." },
@@ -83,6 +87,7 @@ export default function PackagesPage() {
   const latest = useReleaseInfo("latest");
   const stable = useReleaseInfo("stable");
   const [state, setState] = useState<State>(start);
+  const [database, setDatabase] = useKept("database", "");
   const setup = useDockerSetup();
   const page = useRef<HTMLElement>(null);
   const early = useRef<Place | null>(null);
@@ -166,7 +171,7 @@ export default function PackagesPage() {
 
       <div className={`wrap mt-12 lg:mt-6 lg:mb-8 ${styles.drawing}`}>
         <h2 className="t-heading mb-5 lg:hidden">What you get</h2>
-        <Blueprint place={place} pg={packages.pg} samples={setup.shown.samples} />
+        <Blueprint place={place} pg={packages.pg} />
       </div>
 
       <div className="wrap chapter space-y-20 lg:space-y-28">
@@ -291,20 +296,26 @@ export default function PackagesPage() {
           >
             {!missing && <CommandSnippet command={buildSetupCommand(pg)} label="the setup command" />}
             <p className={`mt-4 max-w-[42rem] ${note}`}>
-              Want sample data? Add <code>--load-sample-data</code> to seed the{" "}
-              <code>StoreData</code> database; it needs one extra tool, covered in the{" "}
-              <Link href="/docs/getting-started/packages#set-up-and-connect" className="link">Linux quickstart</Link>.
               Automating? Use <Link href="/docs/linux-packages#unattended-setup" className="link">unattended setup</Link>.
             </p>
           </Step>
 
           <Step
-            title="3. Ask it something"
+            title="3. Copy a database into it"
+            text={<>Run this on the server, with the admin password that you set. The {databaseTools} only read from your MongoDB.</>}
+          >
+            <CopyDatabase choices={onServer} setup={setup} database={database} onDatabase={setDatabase} />
+            <p className={`mt-4 max-w-[42rem] ${note}`}>
+              Some collections and indexes need a second step.{" "}
+              <Link href="/docs/getting-started/move-from-mongodb" className="link">Move from MongoDB</Link> lists them.
+            </p>
+          </Step>
+
+          <Step
+            title="4. Look inside"
             text={<>Open <a href="https://www.mongodb.com/docs/mongodb-shell/" className="link">mongosh</a> on the server and enter the admin password. Accept the self-signed certificate only on the machine itself.</>}
           >
             <CommandSnippet command={shellCommand} label="the command that opens a shell" />
-            <p className={`mt-6 mb-4 ${note}`}>Then insert a document and read it back.</p>
-            <CommandSnippet command={firstDocumentCommand} tokens={highlightQuery(firstDocumentCommand)} label="the first document" />
             <FirstClients />
           </Step>
           <p className={`max-w-[42rem] ${note}`}>

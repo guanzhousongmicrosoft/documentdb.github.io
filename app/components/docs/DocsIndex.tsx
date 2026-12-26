@@ -25,16 +25,18 @@ function firstNames({ href, items }: ReferenceCategory) {
 
 /** One line for each guide, shorter than the summaries that search engines get */
 const guideLines: Record<string, string> = {
-  "/docs/getting-started": "One command, then a first query",
+  "/docs/getting-started/move-from-mongodb": "Check, copy, switch, and go back if you have to",
+  "/docs/getting-started": "Run it on your computer",
   "/docs/getting-started/docker": "On Linux, macOS or Windows",
   "/docs/getting-started/packages": "With apt or dnf, on Ubuntu or EL9",
   "/docs/getting-started/vscode-quickstart": "Browse and query in the editor",
-  "/docs/getting-started/nodejs-setup": "Connect with the MongoDB driver",
-  "/docs/getting-started/python-setup": "Connect with PyMongo",
+  "/docs/getting-started/nodejs-setup": "The MongoDB driver and Mongoose",
+  "/docs/getting-started/python-setup": "PyMongo and Beanie",
   "/docs/getting-started/mongo-shell-quickstart": "Connect with mongosh",
 };
 
 const troubles: DocsPageLink[] = [
+  { title: "mongorestore stops or warns", href: "/docs/getting-started/move-from-mongodb#messages-you-may-see" },
   { title: "The container does not start or connect", href: "/docs/getting-started/docker#troubleshooting-and-debugging" },
   { title: "A Linux package install fails", href: "/docs/getting-started/packages#troubleshooting" },
   { title: "Known package-install issues", href: "/docs/linux-packages#known-package-install-issues" },

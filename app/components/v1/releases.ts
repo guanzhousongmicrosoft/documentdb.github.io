@@ -27,7 +27,7 @@ export const releases: Release[] = [
     day: "2026-10-19",
     title: "1.0 stays the same",
     text: [
-      "Choose it for something you want to run without surprises. It gets patches, such as 1.0-1, and no new features. Security fixes are always included, other fixes case by case.",
+      "Choose it if you want fixes and no new features. It gets patches, such as 1.0-1. Security fixes are always included, other fixes case by case. Read its known issues in the release notes first.",
       "Support ends three months after the next major version. The project aims for one of those each year.",
     ],
     notes: "/docs/getting-started/release-notes-1.0",

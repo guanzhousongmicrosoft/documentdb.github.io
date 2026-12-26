@@ -42,6 +42,7 @@ const knownIssuesUrl = `${releaseNotesUrl}#known-issues`;
 // Pinned rather than `latest` so this page keeps installing 1.0 after later releases.
 const dockerCommand = `docker run -dt --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
+  -v documentdb-data:/data \\
   -e USERNAME='<YOUR_USERNAME>' \\
   -e PASSWORD='<YOUR_PASSWORD>' \\
   ghcr.io/documentdb/documentdb/documentdb-local:pg17-1.0.0`;
@@ -82,10 +83,10 @@ const link = (label: string, href: string) => <NavAnchor className="link" link={
 export default function ReleasePage() {
   return (
     <main>
-      <div className="wrap pt-12 pb-16 sm:pt-16 lg:pb-24">
-        <div className="grid items-end gap-x-14 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-          <h1 className="t-display max-[11rem]:text-[13vw]">DocumentDB 1.0</h1>
-          <p className="t-lead max-w-[36rem] xl:pb-1.5">
+      <div className="wrap pt-10 pb-16 sm:pt-14 lg:pb-24">
+        <div className="grid gap-x-14 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+          <h1 className="t-title max-[11rem]:text-[13vw]">DocumentDB 1.0</h1>
+          <p className="t-lead max-w-[36rem] xl:pt-1.5">
             The first generally available version focuses on security, stability and correctness.
             Released <time dateTime="2026-10-19">October 19, 2026</time>.
           </p>
@@ -133,7 +134,7 @@ export default function ReleasePage() {
                 Needs Docker running and VS Code on the desktop. If you don&apos;t have it, {link("download it", "https://code.visualstudio.com/")} first.
               </p>
             </Way>
-            <Way title="In Kubernetes" intro={<>The DocumentDB Kubernetes Operator 1.0.0 is generally available alongside the engine.</>}
+            <Way title="In Kubernetes" intro={<>The DocumentDB Kubernetes Operator 1.1.1 runs DocumentDB 1.0.</>}
               more={link("About the operator", "/kubernetes-operator")}
             >
               <NavAnchor link={{ label: "Deploy on Kubernetes", href: documentdbKubernetesOperatorQuickStartUrl }} className="btn-quiet bg-paper" />
@@ -171,7 +172,11 @@ export default function ReleasePage() {
 
         <section aria-labelledby="moving">
           <h2 id="moving" className="t-title">Moving to 1.0</h2>
-          <dl className="mt-8 grid gap-x-16 gap-y-8 lg:mt-12 lg:grid-cols-3">
+          <dl className="mt-8 grid gap-x-16 gap-y-8 sm:grid-cols-2 lg:mt-12">
+            <div>
+              <dt className="t-subheading">From MongoDB</dt>
+              <dd className={`mt-1.5 ${text}`}>Check your app, copy your data, and change the connection string. {link("Move from MongoDB", "/docs/getting-started/move-from-mongodb")} shows each step.</dd>
+            </div>
             <div>
               <dt className="t-subheading">From packages, v0.116 or v0.117</dt>
               <dd className={`mt-1.5 ${text}`}>They upgrade in place. Upgrade the whole stack together, as the {link("upgrade steps", "/docs/linux-packages#upgrading")} describe.</dd>

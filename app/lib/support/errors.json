@@ -2,240 +2,555 @@
   {
     "id": "no-password",
     "title": "Error: no password was supplied",
-    "match": ["no password was supplied"],
+    "match": [
+      "no password was supplied"
+    ],
     "cause": "The container was started without a password, and the database does not start without one.",
     "fix": "Remove the stopped container, then start it again with a password.",
     "command": "docker rm documentdb\ndocker run -dt --name documentdb -p 127.0.0.1:10260:10260 \\\n  -e USERNAME='admin' -e PASSWORD='<YOUR_PASSWORD>' \\\n  ghcr.io/documentdb/documentdb/documentdb-local:latest",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#start-document-db" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#start-document-db"
+    }
   },
   {
     "id": "reserved-user-name",
     "title": "Error: username 'root' is reserved by PostgreSQL or DocumentDB",
-    "match": ["username '[^']*' is reserved by", "username '[^']*' uses reserved prefix"],
+    "match": [
+      "username '[^']*' is reserved by",
+      "username '[^']*' uses reserved prefix"
+    ],
     "cause": "PostgreSQL or DocumentDB keeps this name for itself. The same goes for root, and for names that start with pg, citus, documentdb or internal_role.",
     "fix": "Remove the stopped container, then start it again with another user name, for example admin.",
     "command": "docker rm documentdb\ndocker run -dt --name documentdb -p 127.0.0.1:10260:10260 \\\n  -e USERNAME='admin' -e PASSWORD='<YOUR_PASSWORD>' \\\n  ghcr.io/documentdb/documentdb/documentdb-local:latest",
-    "page": { "label": "DocumentDB Local", "url": "/docs/documentdb-local/#docker-commands" }
+    "page": {
+      "label": "DocumentDB Local",
+      "url": "/docs/documentdb-local/#docker-commands"
+    }
   },
   {
     "id": "port-in-use",
     "title": "port is already allocated",
-    "match": ["port is already allocated", "failed to bind host port\\b.*address already in use"],
+    "match": [
+      "port is already allocated",
+      "failed to bind host port\\b.*address already in use"
+    ],
     "cause": "Another container or program already uses this port on your computer.",
     "fix": "Remove the container that did not start, then publish the database on another port, for example 10261. Use that port in the connection string too.",
     "command": "docker rm documentdb\ndocker run -dt --name documentdb -p 127.0.0.1:10261:10260 \\\n  -e USERNAME='admin' -e PASSWORD='<YOUR_PASSWORD>' \\\n  ghcr.io/documentdb/documentdb/documentdb-local:latest",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#troubleshooting-and-debugging" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#troubleshooting-and-debugging"
+    }
   },
   {
     "id": "container-name-in-use",
     "title": "The container name \"/documentdb\" is already in use",
-    "match": ["container name \\S+ is already in use"],
+    "match": [
+      "container name \\S+ is already in use"
+    ],
     "cause": "An earlier container still has this name, even if it has stopped.",
     "fix": "Start the container that is already there. It keeps its data and its password. If it stops again at once, remove it with docker rm and repeat the docker run command.",
     "command": "docker start documentdb",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#stop-start-and-remove" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#stop-start-and-remove"
+    }
   },
   {
     "id": "connection-refused",
     "title": "connect ECONNREFUSED 127.0.0.1:10260",
-    "match": ["ECONNREFUSED", "connection refused"],
+    "match": [
+      "ECONNREFUSED",
+      "connection refused"
+    ],
     "cause": "Nothing listens at that address and port. The container has stopped, or it uses another port. Inside another container, localhost means that container.",
     "fix": "See whether the container runs and which port it uses. If it has stopped, start it with docker start.",
     "command": "docker ps -a --filter name=documentdb",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#troubleshooting-and-debugging" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#troubleshooting-and-debugging"
+    }
   },
   {
     "id": "still-starting",
     "title": "Client network socket disconnected before secure TLS connection was established",
-    "match": ["disconnected before secure TLS connection"],
+    "match": [
+      "disconnected before secure TLS connection"
+    ],
     "cause": "Docker has opened the port, but the database behind it does not answer yet. This happens in the first seconds after the container starts.",
     "fix": "Wait until the log says that DocumentDB is ready, then connect again.",
     "command": "docker logs documentdb 2>&1 | grep \"DocumentDB is ready\"",
-    "page": { "label": "DocumentDB Local", "url": "/docs/documentdb-local/#wait-for-the-container-to-be-ready" }
+    "page": {
+      "label": "DocumentDB Local",
+      "url": "/docs/documentdb-local/#wait-for-the-container-to-be-ready"
+    }
   },
   {
     "id": "tls-missing",
     "title": "connection <monitor> to 127.0.0.1:10260 closed",
-    "match": ["connection (?:<monitor>|\\d+) to \\S+ closed", "connection closed \\(configured timeouts", "read ECONNRESET"],
+    "match": [
+      "connection (?:<monitor>|\\d+) to \\S+ closed",
+      "connection closed \\(configured timeouts",
+      "read ECONNRESET"
+    ],
     "cause": "The server ended the connection before it answered. A server that requires TLS does this when the connection string has no tls=true. A container that is still starting does it too.",
-    "fix": "Add tls=true to the connection string. For the certificate that the container makes itself, add tlsAllowInvalidCertificates=true as well.",
-    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?tls=true&tlsAllowInvalidCertificates=true",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#verify-the-connection" }
+    "fix": "Add tls=true to the connection string. For the certificate that the container makes itself, add tlsInsecure=true as well.",
+    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?tls=true&tlsInsecure=true",
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#verify-the-connection"
+    }
   },
   {
     "id": "self-signed-certificate",
     "title": "self-signed certificate",
-    "match": ["self[- ]signed certificate"],
+    "match": [
+      "self[- ]signed certificate"
+    ],
     "cause": "The container makes its own certificate, and your computer has no reason to trust it yet.",
-    "fix": "On your own computer, add tlsAllowInvalidCertificates=true to the connection string. Anywhere else, copy the certificate and trust it with tlsCAFile.",
-    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?tls=true&tlsAllowInvalidCertificates=true",
-    "page": { "label": "Trust the certificate", "url": "/docs/documentdb-local/#installing-certificates" }
+    "fix": "On your own computer, leave tls=true out of the connection string. Anywhere else, copy the certificate and trust it with tlsCAFile.",
+    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260",
+    "page": {
+      "label": "Trust the certificate",
+      "url": "/docs/documentdb-local/#installing-certificates"
+    }
   },
   {
     "id": "authentication-failed",
     "title": "Authentication failed: either the user name doesn't exist, the password is invalid or the password expired",
-    "match": ["Authentication failed: either the user name", "^\\W*(?:code\\W*)?18\\W*$", "^\\W*AuthenticationFailed\\W*$"],
+    "match": [
+      "Authentication failed: either the user name",
+      "^\\W*(?:code\\W*)?18\\W*$",
+      "^\\W*AuthenticationFailed\\W*$"
+    ],
     "code": 18,
     "codeName": "AuthenticationFailed",
     "cause": "The server does not know this pair of user name and password. A container takes both from the command that started it.",
     "fix": "Compare them with the user name and password that the container was started with. This command prints both.",
     "command": "docker inspect documentdb --format '{{range .Config.Env}}{{println .}}{{end}}'",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#troubleshooting-and-debugging" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#troubleshooting-and-debugging"
+    }
   },
   {
     "id": "mechanism-not-supported",
     "title": "'SCRAM-SHA-1' is not a supported authentication scheme",
-    "match": ["is not a supported authentication scheme"],
+    "match": [
+      "is not a supported authentication scheme"
+    ],
     "code": 18,
     "codeName": "AuthenticationFailed",
     "cause": "The connection string or the client asks for a way to sign in that DocumentDB does not have. Passwords use SCRAM-SHA-256.",
     "fix": "Set authMechanism=SCRAM-SHA-256 in the connection string, or remove authMechanism from it.",
-    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?authMechanism=SCRAM-SHA-256&tls=true&tlsAllowInvalidCertificates=true",
-    "page": { "label": "DocumentDB Local", "url": "/docs/documentdb-local/#connect-with-mongosh" }
+    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?authMechanism=SCRAM-SHA-256",
+    "page": {
+      "label": "DocumentDB Local",
+      "url": "/docs/documentdb-local/#connect-with-mongosh"
+    }
   },
   {
     "id": "not-signed-in",
     "title": "Command aggregate is not allowed as the connection is not authenticated yet",
-    "match": ["connection is not authenticated yet"],
+    "match": [
+      "connection is not authenticated yet"
+    ],
     "code": 13,
     "codeName": "Unauthorized",
     "cause": "The client connected without a user name and password, and every command needs both.",
     "fix": "Put the user name and password in the connection string.",
-    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?tls=true&tlsAllowInvalidCertificates=true",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#verify-the-connection" }
+    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260",
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#verify-the-connection"
+    }
   },
   {
     "id": "server-selection-timeout",
     "title": "Server selection timed out after 30000 ms",
-    "match": ["Server selection timed out after", "No replica set members available for replica set"],
+    "match": [
+      "Server selection timed out after",
+      "No replica set members available for replica set",
+      "Type: ReplicaSetNoPrimary"
+    ],
     "cause": "The driver found no server that fits the connection string. This happens when the string names a replica set, and DocumentDB is not one.",
     "fix": "Remove replicaSet from the connection string.",
-    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/?tls=true&tlsAllowInvalidCertificates=true",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#verify-the-connection" }
+    "command": "mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260",
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#verify-the-connection"
+    }
   },
   {
     "id": "mongoose-buffering",
     "title": "Operation buffering timed out after 10000ms",
-    "match": ["buffering timed out after"],
+    "match": [
+      "buffering timed out after"
+    ],
     "cause": "Mongoose keeps an operation back until it is connected, and no connection came. The program did not wait for mongoose.connect(), or connecting failed.",
     "fix": "Wait for the connection before the first query. If connecting fails, this line shows the real error.",
-    "command": "await mongoose.connect(\"mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/<database>?authSource=admin&tls=true&tlsAllowInvalidCertificates=true\")",
-    "page": { "label": "Verify the connection", "url": "/docs/getting-started/docker/#verify-the-connection" }
+    "command": "await mongoose.connect(\"mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260/<database>\")",
+    "page": {
+      "label": "Verify the connection",
+      "url": "/docs/getting-started/docker/#verify-the-connection"
+    }
   },
   {
     "id": "host-not-found",
     "title": "getaddrinfo ENOTFOUND",
-    "match": ["getaddrinfo (?:ENOTFOUND|EAI_AGAIN)", "Name or service not known"],
+    "match": [
+      "getaddrinfo (?:ENOTFOUND|EAI_AGAIN)",
+      "Name or service not known"
+    ],
     "cause": "No computer has the host name in the connection string. A password with an @ causes this too, because the client reads what follows the @ as the host.",
     "fix": "Use localhost when the client runs on the same computer, and write an @ in the password as %40. From another container, put both containers on one Docker network and use the name of the database container.",
     "command": "docker network create documentdb-net\ndocker network connect documentdb-net documentdb",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#troubleshooting-and-debugging" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#troubleshooting-and-debugging"
+    }
   },
   {
     "id": "connection-string-invalid",
     "title": "Invalid connection string",
-    "match": ["MongoParseError: Invalid connection string", "URI malformed", "^\\W*Invalid connection string\\W*$", "must be escaped according to RFC 3986"],
+    "match": [
+      "MongoParseError: Invalid connection string",
+      "URI malformed",
+      "^\\W*Invalid connection string\\W*$",
+      "must be escaped according to RFC 3986"
+    ],
     "cause": "The user name or the password has a character with its own meaning in an address, such as @, /, : or %.",
     "fix": "Encode the password, then put the result in the connection string. This line prints it.",
     "command": "node -p \"encodeURIComponent('<YOUR_PASSWORD>')\"",
-    "page": { "label": "Docker quick start", "url": "/docs/getting-started/docker/#verify-the-connection" }
+    "page": {
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/#verify-the-connection"
+    }
+  },
+  {
+    "id": "restore-version-warning",
+    "title": "This archive came from MongoDB 8.0.40, but you are restoring to 7.0.0",
+    "match": [
+      "This archive came from MongoDB"
+    ],
+    "cause": "mongorestore prints this whenever the two servers report different versions. DocumentDB reports 7.0.0, whatever its own version is.",
+    "fix": "Let it finish. Then compare the number of documents in each collection on both sides.",
+    "command": "db.<collection>.countDocuments()",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
+    }
+  },
+  {
+    "id": "restore-stopped",
+    "title": "error creating collection mydb.log: error running create command",
+    "match": [
+      "error creating collection \\S+: error running create command"
+    ],
+    "cause": "mongorestore stops at the first collection that DocumentDB refuses: a capped, clustered or time series collection, or one with a collation or a word in its schema that DocumentDB does not know. The other collections are not copied either.",
+    "fix": "Leave that collection out and start the copy again. The guide says how to bring its documents.",
+    "command": "mongodump --uri '<old address>' --db <database> --excludeCollection '<collection>' --archive \\\n  | mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive --drop",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#before-you-start"
+    }
+  },
+  {
+    "id": "restore-indexes",
+    "title": "error creating indexes for mydb.people: createIndex error",
+    "match": [
+      "error creating indexes for \\S+ createIndex error(?!.*enableOrderedIndex)"
+    ],
+    "cause": "The documents have arrived. mongorestore makes the indexes last and stops at the first one that DocumentDB refuses, so other collections can be without theirs too.",
+    "fix": "Save the script indexes.js from the guide and run it. It makes the missing indexes, and prints those that DocumentDB refuses, with the reason.",
+    "command": "mongosh --quiet --nodb indexes.js",
+    "page": {
+      "label": "Make the indexes",
+      "url": "/docs/getting-started/move-from-mongodb/#make-the-indexes"
+    }
+  },
+  {
+    "id": "archive-corrupt",
+    "title": "Failed: corruption found in archive",
+    "match": [
+      "corruption found in archive"
+    ],
+    "cause": "PowerShell before version 7.4 changes the bytes that go from one program to the next. The data in MongoDB is fine.",
+    "fix": "Write the copy to a file first.",
+    "command": "mongodump --uri '<old address>' --db <database> --archive=copy.archive\nmongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive=copy.archive",
+    "page": {
+      "label": "In PowerShell",
+      "url": "/docs/getting-started/move-from-mongodb/#in-power-shell"
+    }
+  },
+  {
+    "id": "two-ids",
+    "title": "can't have multiple _id fields in one document",
+    "match": [
+      "multiple _id fields in one document"
+    ],
+    "cause": "You are copying back to MongoDB. DocumentDB stores the _id twice after an update with $replaceWith or $replaceRoot, and for a document with an empty timestamp.",
+    "fix": "Change every document of the collection in DocumentDB once. That writes the _id anew. Then copy again.",
+    "command": "db.<collection>.updateMany({}, { $set: { moved: 1 } })\ndb.<collection>.updateMany({}, { $unset: { moved: 1 } })",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
+    }
+  },
+  {
+    "id": "old-server-needs-user",
+    "title": "Command listCollections requires authentication",
+    "match": [
+      "command '?\\w+'? requires authentication"
+    ],
+    "code": 13,
+    "codeName": "Unauthorized",
+    "cause": "This comes from MongoDB. It has users, and the address names none.",
+    "fix": "Put your user name into the address of the old database. The tools then ask for the password.",
+    "command": "mongodump --uri 'mongodb://<YOUR_USERNAME>@localhost:27017/?authSource=admin' --db shop --archive \\\n  | mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#copy-the-data"
+    }
+  },
+  {
+    "id": "psql-too-early",
+    "title": "psql: error: connection to server on socket failed: No such file or directory",
+    "match": [
+      "connection to server on socket .*failed",
+      "\\.s\\.PGSQL\\.\\d+"
+    ],
+    "cause": "PostgreSQL in the container is still starting, or psql looks at the wrong port. It listens on 9712 there.",
+    "fix": "Wait until the log says that DocumentDB is ready, then run psql again.",
+    "command": "docker logs documentdb 2>&1 | grep \"DocumentDB is ready\"",
+    "page": {
+      "label": "Turn on collations",
+      "url": "/docs/getting-started/move-from-mongodb/#turn-on-collations"
+    }
+  },
+  {
+    "id": "restore-twice",
+    "title": "continuing through error: Duplicate key violation on the requested collection",
+    "match": [
+      "continuing through error: Duplicate key violation"
+    ],
+    "cause": "The collection holds these documents already, from an earlier copy. mongorestore adds documents, and never changes one that is there.",
+    "fix": "Add --drop. Then mongorestore deletes each collection in DocumentDB before it fills it.",
+    "command": "mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive --drop",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
+    }
+  },
+  {
+    "id": "tools-certificate",
+    "title": "WARNING: ignoring unsupported URI parameter tlsallowinvalidcertificates",
+    "match": [
+      "ignoring unsupported URI parameter \\W?tlsallowinvalidcertificates",
+      "tls: failed to verify certificate: x509"
+    ],
+    "cause": "mongodump and mongorestore have another name for this option. Without it they refuse the certificate that the container made for itself, and give up after 30 seconds.",
+    "fix": "On your own computer, leave tls=true out of the address. For another computer, write tlsInsecure=true.",
+    "command": "mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@<host>:10260/?tls=true&tlsInsecure=true' --archive",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
+    }
+  },
+  {
+    "id": "tools-login",
+    "title": "unable to authenticate using mechanism \"SCRAM-SHA-1\": (AuthenticationFailed) Authentication failed",
+    "match": [
+      "unable to authenticate using mechanism \\S+ \\(AuthenticationFailed\\) Authentication failed(?!:)"
+    ],
+    "cause": "Your MongoDB did not accept the user name and password. With --db, or with a database in the address, mongodump looks for the user in that database, and most users are kept in admin.",
+    "fix": "Add authSource=admin to the address of your MongoDB.",
+    "command": "mongodump --uri 'mongodb://<user>@<host>:27017/?authSource=admin' --db <database> --archive",
+    "page": {
+      "label": "Move from MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
+    }
+  },
+  {
+    "id": "indexes-back-to-mongodb",
+    "title": "'storageEngine.enableOrderedIndex' has to be an embedded document",
+    "match": [
+      "storageEngine\\.enableOrderedIndex"
+    ],
+    "cause": "You are copying to MongoDB, and MongoDB does not know this index option of DocumentDB. The documents have arrived, the indexes have not.",
+    "fix": "Add --noIndexRestore, then make the indexes in MongoDB yourself.",
+    "command": "mongorestore --uri '<address of your MongoDB>' --archive --noIndexRestore",
+    "page": {
+      "label": "Go back to MongoDB",
+      "url": "/docs/getting-started/move-from-mongodb/#go-back"
+    }
   },
   {
     "id": "unknown-stage",
     "title": "Pipeline stage name not recognized",
-    "match": ["Pipeline stage name not recognized", "Stage \\$(?!changeStream)\\w+ is not supported", "^\\W*(?:code\\W*)?40324\\W*$", "^\\W*UnrecognizedCommand\\W*$"],
+    "match": [
+      "Pipeline stage name not recognized",
+      "Stage \\$(?!changeStream)\\w+ is not supported",
+      "^\\W*(?:code\\W*)?40324\\W*$",
+      "^\\W*UnrecognizedCommand\\W*$"
+    ],
     "code": 40324,
     "codeName": "UnrecognizedCommand",
     "cause": "DocumentDB does not know a stage of this pipeline. The name has a typing error, or the stage is not supported.",
     "fix": "Compare the name with the list of stages. Capital letters count: $addFields, not $addfields.",
-    "page": { "label": "Aggregation stages", "url": "/docs/reference/operators/aggregation/" }
+    "page": {
+      "label": "Aggregation stages",
+      "url": "/docs/reference/operators/aggregation/"
+    }
   },
   {
     "id": "unknown-operator",
     "title": "Unrecognized operator specified",
-    "match": ["Unrecognized operator specified", "unknown top level operator"],
+    "match": [
+      "Unrecognized operator specified",
+      "unknown top level operator"
+    ],
     "code": 2,
     "codeName": "BadValue",
     "cause": "DocumentDB does not know this operator in a filter. The name has a typing error, the operator is not supported, or it stands outside a field.",
     "fix": "Put the operator inside the field that it tests, and check its spelling.",
     "command": "db.collection.find({ <field>: { $gt: 5 } })",
-    "page": { "label": "What works with DocumentDB", "url": "/compatibility/" }
+    "page": {
+      "label": "What works with DocumentDB",
+      "url": "/compatibility/"
+    }
   },
   {
     "id": "unknown-expression",
     "title": "Unrecognized expression format",
-    "match": ["Unrecognized expression format", "Unrecognized group operator", "Operator \\$\\w+ is currently not supported", "Unrecognized window function", "^\\W*(?:code\\W*)?31325\\W*$", "^\\W*Location31325\\W*$"],
+    "match": [
+      "Unrecognized expression format",
+      "Unrecognized group operator",
+      "Operator \\$\\w+ is currently not supported",
+      "Unrecognized window function",
+      "^\\W*(?:code\\W*)?31325\\W*$",
+      "^\\W*Location31325\\W*$"
+    ],
     "cause": "DocumentDB does not know this operator in an expression. The name has a typing error, the operator is not supported, or it belongs in another stage.",
     "fix": "Look up the name to see whether it is supported and in which place it works.",
-    "page": { "label": "What works with DocumentDB", "url": "/compatibility/" }
+    "page": {
+      "label": "What works with DocumentDB",
+      "url": "/compatibility/"
+    }
   },
   {
     "id": "group-needs-accumulator",
     "title": "The field is required to be an accumulator-type object",
-    "match": ["is required to be an accumulator-type object", "^\\W*(?:code\\W*)?40234\\W*$", "^\\W*Location40234\\W*$"],
+    "match": [
+      "is required to be an accumulator-type object",
+      "^\\W*(?:code\\W*)?40234\\W*$",
+      "^\\W*Location40234\\W*$"
+    ],
     "code": 40234,
     "cause": "Every field of $group except _id collects values from many documents, so it needs an accumulator such as $sum or $first.",
     "fix": "Put an accumulator around the field, or move the field into _id to group by it.",
     "command": "{ $group: { _id: \"$<field>\", <name>: { $first: \"$<other>\" } } }",
-    "page": { "label": "$group", "url": "/docs/reference/operators/aggregation/$group/" }
+    "page": {
+      "label": "$group",
+      "url": "/docs/reference/operators/aggregation/$group/"
+    }
   },
   {
     "id": "division-by-zero",
     "title": "$divide by zero is not allowed",
-    "match": ["\\$divide by zero"],
+    "match": [
+      "\\$divide by zero"
+    ],
     "code": 2,
     "codeName": "BadValue",
     "cause": "At least one document has 0 in the field that the pipeline divides by.",
     "fix": "Test for 0 before the division, and choose what those documents get, for example null.",
     "command": "{ $cond: [{ $eq: [\"$<divisor>\", 0] }, null, { $divide: [\"$<number>\", \"$<divisor>\"] }] }",
-    "page": { "label": "$divide", "url": "/docs/reference/operators/arithmetic-expression/$divide/" }
+    "page": {
+      "label": "$divide",
+      "url": "/docs/reference/operators/arithmetic-expression/$divide/"
+    }
   },
   {
     "id": "not-a-number",
     "title": "Can only process numeric or date types",
-    "match": ["can only process numeric", "\\$\\w+ (?:operator )?(?:only accepts|only supports|works exclusively with) numeric", "can't \\$subtract \\w+ from \\w+"],
+    "match": [
+      "can only process numeric",
+      "\\$\\w+ (?:operator )?(?:only accepts|only supports|works exclusively with) numeric",
+      "can't \\$subtract \\w+ from \\w+"
+    ],
     "code": 14,
     "codeName": "TypeMismatch",
     "cause": "The calculation reads a field that holds something else in some documents, often a number stored as text.",
     "fix": "Find the documents where the field is not a number.",
     "command": "db.collection.find({ <field>: { $exists: true, $not: { $type: \"number\" } } })",
-    "page": { "label": "$type", "url": "/docs/reference/operators/element-query/$type/" }
+    "page": {
+      "label": "$type",
+      "url": "/docs/reference/operators/element-query/$type/"
+    }
   },
   {
     "id": "text-index-missing",
     "title": "A text index is necessary to perform a $text query",
-    "match": ["text index is necessary"],
+    "match": [
+      "text index is necessary"
+    ],
     "code": 27,
     "codeName": "IndexNotFound",
     "cause": "$text searches a text index, and this collection does not have one.",
     "fix": "Create a text index on the field that you search.",
     "command": "db.collection.createIndex({ <field>: \"text\" })",
-    "page": { "label": "$text", "url": "/docs/reference/operators/evaluation-query/$text/" }
+    "page": {
+      "label": "$text",
+      "url": "/docs/reference/operators/evaluation-query/$text/"
+    }
   },
   {
     "id": "geo-index-missing",
     "title": "unable to find index for $geoNear query",
-    "match": ["unable to find index for \\$geoNear", "\\$geoNear operator needs either a 2d or 2dsphere index", "^\\W*(?:code\\W*)?291\\W*$", "^\\W*UnableToFindIndex\\W*$"],
+    "match": [
+      "unable to find index for \\$geoNear",
+      "\\$geoNear operator needs either a 2d or 2dsphere index",
+      "^\\W*(?:code\\W*)?291\\W*$",
+      "^\\W*UnableToFindIndex\\W*$"
+    ],
     "cause": "$near and $geoNear need an index on the location. Points written as GeoJSON need a 2dsphere index, and plain pairs such as [1, 2] need a 2d index.",
     "fix": "Create the index that fits how the query writes its point. For GeoJSON that is 2dsphere.",
     "command": "db.collection.createIndex({ <field>: \"2dsphere\" })",
-    "page": { "label": "$near", "url": "/docs/reference/operators/geospatial/$near/" }
+    "page": {
+      "label": "$near",
+      "url": "/docs/reference/operators/geospatial/$near/"
+    }
   },
   {
     "id": "time-limit",
     "title": "Query exceeded command timeout",
-    "match": ["Query exceeded command timeout", "^\\W*(?:code\\W*)?50\\W*$", "^\\W*ExceededTimeLimit\\W*$"],
+    "match": [
+      "Query exceeded command timeout",
+      "^\\W*(?:code\\W*)?50\\W*$",
+      "^\\W*ExceededTimeLimit\\W*$"
+    ],
     "code": 50,
     "codeName": "ExceededTimeLimit",
     "cause": "The query needed more time than it was given. Often it reads every document because no index fits its filter.",
     "fix": "See how many documents the query reads. When totalDocsExamined is much larger than nReturned, create an index on the fields in the filter.",
     "command": "db.collection.find({ <field>: <value> }).explain(\"executionStats\").executionStats",
-    "page": { "label": "explain", "url": "/docs/reference/commands/diagnostic/explain/" }
+    "page": {
+      "label": "explain",
+      "url": "/docs/reference/commands/diagnostic/explain/"
+    }
   },
   {
     "id": "cursor-not-found",
     "title": "Cursor could not be located",
-    "match": ["Cursor could not be located", "Cursor not found", "cursor id \\d+ not found", "^\\W*(?:code\\W*)?43\\W*$", "^\\W*CursorNotFound\\W*$"],
+    "match": [
+      "Cursor could not be located",
+      "Cursor not found",
+      "cursor id \\d+ not found",
+      "^\\W*(?:code\\W*)?43\\W*$",
+      "^\\W*CursorNotFound\\W*$"
+    ],
     "code": 43,
     "codeName": "CursorNotFound",
     "cause": "The program did not ask for more documents for over a minute, so the server closed the cursor. This happens when the work on one batch takes long.",
@@ -245,267 +560,443 @@
   {
     "id": "duplicate-key",
     "title": "Duplicate key violation on the requested collection",
-    "match": ["duplicate key (?:violation|error)", "\\bE?11000\\b", "^\\W*duplicate ?key(?:error)?\\W*$"],
+    "match": [
+      "(?<!continuing through error: )duplicate key (?:violation|error)",
+      "\\bE?11000\\b",
+      "^\\W*duplicate ?key(?:error)?\\W*$"
+    ],
     "code": 11000,
     "codeName": "DuplicateKey",
-    "cause": "Another document already has this value in a field with a unique index. The message names the index. The field _id always has one.",
+    "cause": "Another document already has this value in a field with a unique index. The field _id always has one. The message names the index, except after findOneAndUpdate and findOneAndReplace. Unlike MongoDB, the error has no keyValue and no keyPattern, so code that reads them fails.",
     "fix": "Find the document that has the value. Then change that document, or write yours with another value.",
     "command": "db.collection.find({ <field>: <value> })",
-    "page": { "label": "createIndexes", "url": "/docs/reference/commands/indexing/createIndexes/" }
+    "page": {
+      "label": "createIndexes",
+      "url": "/docs/reference/commands/indexing/createIndexes/"
+    }
   },
   {
     "id": "change-id",
     "title": "Updating the path '_id' is not allowed because it would change the immutable field '_id'",
-    "match": ["change the immutable field '_id'", "Cannot modify '_id' field", "^\\W*(?:code\\W*)?66\\W*$", "^\\W*ImmutableField\\W*$"],
+    "match": [
+      "change the immutable field '_id'",
+      "Cannot modify '_id' field",
+      "^\\W*(?:code\\W*)?66\\W*$",
+      "^\\W*ImmutableField\\W*$"
+    ],
     "code": 66,
     "codeName": "ImmutableField",
     "cause": "The _id of a document stays the same for as long as the document exists.",
     "fix": "Insert a copy with the new _id, then delete the old document.",
     "command": "const old = db.collection.findOne({ _id: <old> })\ndb.collection.insertOne({ ...old, _id: <new> })\ndb.collection.deleteOne({ _id: <old> })",
-    "page": { "label": "update", "url": "/docs/reference/commands/query-and-write/update/" }
+    "page": {
+      "label": "update",
+      "url": "/docs/reference/commands/query-and-write/update/"
+    }
   },
   {
     "id": "path-crosses-value",
     "title": "Failed to create the field 'name' within the element specified by",
-    "match": ["Failed to create the field '", "^\\W*(?:code\\W*)?28\\W*$", "^\\W*PathNotViable\\W*$"],
+    "match": [
+      "Failed to create the field '",
+      "^\\W*(?:code\\W*)?28\\W*$",
+      "^\\W*PathNotViable\\W*$"
+    ],
     "code": 28,
     "codeName": "PathNotViable",
     "cause": "The path goes through a field that already holds a plain value. For a path such as name.first, name has to be an object.",
     "fix": "Find the documents where that field is not an object, and turn it into one before the update.",
     "command": "db.collection.find({ <field>: { $exists: true, $not: { $type: \"object\" } } })",
-    "page": { "label": "$type", "url": "/docs/reference/operators/element-query/$type/" }
+    "page": {
+      "label": "$type",
+      "url": "/docs/reference/operators/element-query/$type/"
+    }
   },
   {
     "id": "increment-not-numeric",
     "title": "Operation $inc cannot be performed because the target value is not numeric",
-    "match": ["\\$inc cannot be performed because", "\\$mul operator on values that are not numeric"],
+    "match": [
+      "\\$inc cannot be performed because",
+      "\\$mul operator on values that are not numeric"
+    ],
     "code": 14,
     "codeName": "TypeMismatch",
     "cause": "$inc and $mul need a number, and the field holds something else in this document. The message names the field and its type.",
     "fix": "Turn numbers that are stored as text into real numbers, then run the update again. Text that is not a number stays as it is.",
     "command": "db.collection.updateMany(\n  { <field>: { $type: \"string\" } },\n  [{ $set: { <field>: { $convert: { input: \"$<field>\", to: \"double\", onError: \"$<field>\" } } } }]\n)",
-    "page": { "label": "$inc", "url": "/docs/reference/operators/field-update/$inc/" }
+    "page": {
+      "label": "$inc",
+      "url": "/docs/reference/operators/field-update/$inc/"
+    }
   },
   {
     "id": "array-operator-on-value",
     "title": "The field is required to be an array",
-    "match": ["The field (?:.{1,80} )?is required to be an array", "Expected 'array' type for \\$addToSet but field", "\\$pull cannot be used on values that are not arrays", "within \\$pop includes an element that is not of an array", "Unable to use \\$pullAll on a value that is not an array"],
+    "match": [
+      "The field (?:.{1,80} )?is required to be an array",
+      "Expected 'array' type for \\$addToSet but field",
+      "\\$pull cannot be used on values that are not arrays",
+      "within \\$pop includes an element that is not of an array",
+      "Unable to use \\$pullAll on a value that is not an array"
+    ],
     "code": 2,
     "codeName": "BadValue",
     "cause": "$push, $addToSet, $pull and $pop change arrays, and the field holds a single value in this document.",
     "fix": "Put the single values into arrays, then run the update again.",
     "command": "db.collection.updateMany(\n  { <field>: { $exists: true, $not: { $type: \"array\" } } },\n  [{ $set: { <field>: [\"$<field>\"] } }]\n)",
-    "page": { "label": "$push", "url": "/docs/reference/operators/array-update/$push/" }
+    "page": {
+      "label": "$push",
+      "url": "/docs/reference/operators/array-update/$push/"
+    }
   },
   {
     "id": "update-without-operator",
     "title": "Update document requires atomic operators",
-    "match": ["Update document requires atomic operators", "update only works with \\$ operators"],
+    "match": [
+      "Update document requires atomic operators",
+      "update only works with \\$ operators"
+    ],
     "cause": "The second argument has fields but no operator, so it does not say what should happen to the document.",
     "fix": "Put the fields inside $set.",
     "command": "db.collection.updateOne({ _id: <id> }, { $set: { <field>: <value> } })",
-    "page": { "label": "update", "url": "/docs/reference/commands/query-and-write/update/" }
+    "page": {
+      "label": "update",
+      "url": "/docs/reference/commands/query-and-write/update/"
+    }
   },
   {
     "id": "unknown-update-operator",
     "title": "Unknown modifier",
-    "match": ["Unknown modifier"],
+    "match": [
+      "Unknown modifier"
+    ],
     "code": 9,
     "codeName": "FailedToParse",
     "cause": "DocumentDB does not know this operator in an update. The name has a typing error, or the operator is not supported.",
     "fix": "Compare the name with the update operators. Capital letters count: $setOnInsert, not $setoninsert.",
-    "page": { "label": "Update operators", "url": "/docs/reference/operators/field-update/" }
+    "page": {
+      "label": "Update operators",
+      "url": "/docs/reference/operators/field-update/"
+    }
   },
   {
     "id": "document-too-large",
     "title": "Size 16777228 is larger than MaxDocumentSize 16777216",
-    "match": ["is larger than MaxDocumentSize", "document too large", "BSONObj size: \\d+ .*is invalid", "\"offset\" is out of range"],
+    "match": [
+      "is larger than MaxDocumentSize",
+      "document too large",
+      "BSONObj size: \\d+ .*is invalid",
+      "\"offset\" is out of range"
+    ],
     "cause": "One document can hold at most 16 MB. This limit also applies to a document that a pipeline builds, for example with $push over many documents.",
     "fix": "Move the largest field to documents of its own, or leave out fields that the pipeline does not need. This command finds the largest document that is already stored.",
     "command": "db.collection.aggregate([\n  { $project: { size: { $bsonSize: \"$$ROOT\" } } },\n  { $sort: { size: -1 } },\n  { $limit: 1 }\n])",
-    "page": { "label": "$bsonSize", "url": "/docs/reference/operators/data-size/$bsonsize/" }
+    "page": {
+      "label": "$bsonSize",
+      "url": "/docs/reference/operators/data-size/$bsonsize/"
+    }
   },
   {
     "id": "validation-failed",
     "title": "Document failed validation",
-    "match": ["Document failed validation", "^\\W*(?:code\\W*)?121\\W*$", "^\\W*DocumentFailedValidation\\W*$"],
+    "match": [
+      "Document failed validation",
+      "^\\W*(?:code\\W*)?121\\W*$",
+      "^\\W*DocumentFailedValidation\\W*$"
+    ],
     "code": 121,
     "codeName": "DocumentFailedValidation",
     "cause": "The collection has rules for its documents, and this one does not meet them.",
     "fix": "Read the rules of the collection, then change the document to match.",
     "command": "db.getCollectionInfos({ name: \"<collection>\" })[0].options.validator",
-    "page": { "label": "Schema validation", "url": "/docs/postgres-api/configuration/#schema-validation" }
+    "page": {
+      "label": "Schema validation",
+      "url": "/docs/postgres-api/configuration/#schema-validation"
+    }
   },
   {
     "id": "collection-exists",
     "title": "The collection is already present in the system",
-    "match": ["is already present in the system", "CollectionInvalid: collection \\S+ already exists", "Namespace \\S+ already exists but with different", "^\\W*(?:code\\W*)?48\\W*$", "^\\W*NamespaceExists\\W*$"],
+    "match": [
+      "is already present in the system",
+      "CollectionInvalid: collection \\S+ already exists",
+      "Namespace \\S+ already exists but with different",
+      "^\\W*(?:code\\W*)?48\\W*$",
+      "^\\W*NamespaceExists\\W*$"
+    ],
     "code": 48,
     "codeName": "NamespaceExists",
     "cause": "A collection with this name already exists in the database.",
     "fix": "List the collections, then choose a name that is not in use.",
     "command": "show collections",
-    "page": { "label": "renameCollection", "url": "/docs/reference/commands/administration/renameCollection/" }
+    "page": {
+      "label": "renameCollection",
+      "url": "/docs/reference/commands/administration/renameCollection/"
+    }
   },
   {
     "id": "collection-not-found",
     "title": "The specified namespace does not exist",
-    "match": ["specified namespace does not exist", "collection \\S+ does not exist", "Namespace \\S+ could not be located", "Namespace does not currently exist", "Collection \\[\\S+\\] not found", "cannot be validated because it does not exist", "^\\W*(?:code\\W*)?26\\W*$", "^\\W*NamespaceNotFound\\W*$"],
+    "match": [
+      "specified namespace does not exist",
+      "collection \\S+ does not exist",
+      "Namespace \\S+ could not be located",
+      "Namespace does not currently exist",
+      "Collection \\[\\S+\\] not found",
+      "cannot be validated because it does not exist",
+      "^\\W*(?:code\\W*)?26\\W*$",
+      "^\\W*NamespaceNotFound\\W*$"
+    ],
     "code": 26,
     "codeName": "NamespaceNotFound",
     "cause": "There is no collection with this name in the current database. Capital letters count.",
     "fix": "Switch to the right database and list its collections.",
     "command": "use <database>\nshow collections",
-    "page": { "label": "listCollections", "url": "/docs/reference/commands/administration/listCollections/" }
+    "page": {
+      "label": "listCollections",
+      "url": "/docs/reference/commands/administration/listCollections/"
+    }
   },
   {
     "id": "index-name-conflict",
     "title": "An existing index has the same name as the requested index",
-    "match": ["existing index has the same name", "^\\W*(?:code\\W*)?86\\W*$", "^\\W*IndexKeySpecsConflict\\W*$"],
+    "match": [
+      "existing index has the same name",
+      "^\\W*(?:code\\W*)?86\\W*$",
+      "^\\W*IndexKeySpecsConflict\\W*$"
+    ],
     "code": 86,
     "codeName": "IndexKeySpecsConflict",
-    "cause": "The collection has an index with this name and other fields or options. The message shows both.",
-    "fix": "Drop the existing index if you want to replace it, then create the new one.",
+    "cause": "The collection has an index with this name and other fields or options. The message shows both. After a copy from MongoDB it can be the same index: MongoDB writes out every part of a collation, and DocumentDB compares them word for word.",
+    "fix": "Delete the existing index, then let your app create the new one.",
     "command": "db.collection.dropIndex(\"<name>\")",
-    "page": { "label": "dropIndexes", "url": "/docs/reference/commands/indexing/dropIndexes/" }
+    "page": {
+      "label": "dropIndexes",
+      "url": "/docs/reference/commands/indexing/dropIndexes/"
+    }
   },
   {
     "id": "index-options-conflict",
     "title": "Index already exists with a different name",
-    "match": ["Index already exists with a different name", "equivalent index already exists with the same name", "^\\W*(?:code\\W*)?85\\W*$", "^\\W*IndexOptionsConflict\\W*$"],
+    "match": [
+      "Index already exists with a different name",
+      "equivalent index already exists with the same name",
+      "^\\W*(?:code\\W*)?85\\W*$",
+      "^\\W*IndexOptionsConflict\\W*$"
+    ],
     "code": 85,
     "codeName": "IndexOptionsConflict",
     "cause": "The collection already has an index on the same fields, with another name or other options. The message gives its name.",
     "fix": "Look at the existing indexes. If one of them does the job, no second one is needed. To change its options, drop it first.",
     "command": "db.collection.getIndexes()",
-    "page": { "label": "listIndexes", "url": "/docs/reference/commands/indexing/listIndexes/" }
+    "page": {
+      "label": "listIndexes",
+      "url": "/docs/reference/commands/indexing/listIndexes/"
+    }
   },
   {
     "id": "index-not-found",
     "title": "index not found with name",
-    "match": ["index not found with name", "Unable to locate index using the provided key", "cannot find index \\S+ for ns"],
+    "match": [
+      "index not found with name",
+      "Unable to locate index using the provided key",
+      "cannot find index \\S+ for ns"
+    ],
     "code": 27,
     "codeName": "IndexNotFound",
     "cause": "The collection has no index with this name.",
     "fix": "List the indexes and copy the name from there.",
     "command": "db.collection.getIndexes()",
-    "page": { "label": "listIndexes", "url": "/docs/reference/commands/indexing/listIndexes/" }
+    "page": {
+      "label": "listIndexes",
+      "url": "/docs/reference/commands/indexing/listIndexes/"
+    }
   },
   {
     "id": "drop-id-index",
     "title": "cannot drop _id index",
-    "match": ["cannot drop _id index"],
+    "match": [
+      "cannot drop _id index"
+    ],
     "code": 72,
     "codeName": "InvalidOptions",
     "cause": "Every collection keeps its index on _id.",
     "fix": "Leave this index in place, and drop the others by name.",
     "command": "db.collection.dropIndex(\"<name>\")",
-    "page": { "label": "dropIndexes", "url": "/docs/reference/commands/indexing/dropIndexes/" }
+    "page": {
+      "label": "dropIndexes",
+      "url": "/docs/reference/commands/indexing/dropIndexes/"
+    }
   },
   {
     "id": "capped-collection",
     "title": "Capped collections not supported yet",
-    "match": ["Capped collections not supported"],
+    "match": [
+      "(?<!error creating collection.*)Capped collections not supported"
+    ],
     "code": 115,
     "codeName": "CommandNotSupported",
     "cause": "DocumentDB has no collections with a fixed size.",
     "fix": "Create a normal collection, and let an index delete documents after a set time.",
     "command": "db.collection.createIndex({ <dateField>: 1 }, { expireAfterSeconds: 86400 })",
-    "page": { "label": "createIndexes", "url": "/docs/reference/commands/indexing/createIndexes/" }
+    "page": {
+      "label": "createIndexes",
+      "url": "/docs/reference/commands/indexing/createIndexes/"
+    }
   },
   {
     "id": "time-series",
     "title": "Time series data collections are currently not supported",
-    "match": ["Time series data collections are currently not supported"],
+    "match": [
+      "(?<!error creating collection.*)Time series data collections are currently not supported"
+    ],
     "code": 115,
     "codeName": "CommandNotSupported",
     "cause": "DocumentDB does not have the special collection type for time series.",
     "fix": "Create a normal collection with an index on the time field.",
     "command": "db.createCollection(\"<collection>\")\ndb.<collection>.createIndex({ <timeField>: 1 })",
-    "page": { "label": "create", "url": "/docs/reference/commands/administration/create/" }
+    "page": {
+      "label": "create",
+      "url": "/docs/reference/commands/administration/create/"
+    }
   },
   {
     "id": "change-stream",
     "title": "Stage $changeStream is not supported yet in native pipeline",
-    "match": ["\\$changeStream is not supported"],
+    "match": [
+      "\\$changeStream is not supported"
+    ],
     "code": 115,
     "codeName": "CommandNotSupported",
     "cause": "DocumentDB has no change streams, so watch() does not work.",
     "fix": "Ask for changed documents at intervals instead. This needs a field with the time of the last change, and an index on it.",
     "command": "db.collection.find({ <updatedAt>: { $gt: <lastSeen> } }).sort({ <updatedAt>: 1 })",
-    "page": { "label": "$changeStream", "url": "/docs/reference/operators/aggregation/$changestream/" }
+    "page": {
+      "label": "$changeStream",
+      "url": "/docs/reference/operators/aggregation/$changestream/"
+    }
   },
   {
     "id": "collation",
     "title": "collation is not supported in the find command yet",
-    "match": ["collation is not supported in the \\w+ command", "createIndex\\.collation is not implemented", "Collation is currently not supported", "\\.collation' is not yet supported", "findAndModify\\.collation is not implemented"],
+    "match": [
+      "collation is not supported in the \\w+ command",
+      "(?<!error creating indexes for.*)createIndex\\.collation is not implemented",
+      "Collation is currently not supported",
+      "\\.collation' is not yet supported",
+      "findAndModify\\.collation is not implemented"
+    ],
     "code": 115,
     "codeName": "CommandNotSupported",
-    "cause": "Collation is switched off in DocumentDB unless a setting allows it.",
-    "fix": "To find text whatever its case, use $regex with the option i.",
-    "command": "db.collection.find({ <field>: { $regex: \"^<value>$\", $options: \"i\" } })",
-    "page": { "label": "Collation settings", "url": "/docs/postgres-api/configuration/#collation" }
+    "cause": "DocumentDB has collations, but they are switched off.",
+    "fix": "Turn them on. This command does it for a container, without a restart.",
+    "command": "docker exec documentdb psql -p 9712 -U documentdb -d postgres \\\n  -c \"ALTER SYSTEM SET documentdb_core.enableCollation = on\" \\\n  -c \"ALTER SYSTEM SET documentdb.enable_collation_with_create_collection = on\" \\\n  -c \"ALTER SYSTEM SET documentdb.enableCollationWithNonUniqueOrderedIndexes = on\" \\\n  -c \"ALTER SYSTEM SET documentdb.enable_collated_unique_indexes = on\" \\\n  -c \"SELECT pg_reload_conf()\"",
+    "page": {
+      "label": "Turn on collations",
+      "url": "/docs/getting-started/move-from-mongodb/#turn-on-collations"
+    }
   },
   {
     "id": "command-not-supported",
     "title": "Command not supported",
-    "match": ["Command (?:'\\w+' )?not (?:supported|found)", "^\\W*(?:code\\W*)?(?:59|115)\\W*$", "^\\W*Command(?:NotSupported|NotFound)\\W*$"],
+    "match": [
+      "Command (?:'\\w+' )?not (?:supported|found)",
+      "^\\W*(?:code\\W*)?(?:59|115)\\W*$",
+      "^\\W*Command(?:NotSupported|NotFound)\\W*$"
+    ],
     "code": 115,
     "codeName": "CommandNotSupported",
     "cause": "DocumentDB does not carry out this command. If the answer is \"not found\", the name can also have a typing error.",
     "fix": "Look up the command to see what works in its place.",
-    "page": { "label": "What works with DocumentDB", "url": "/compatibility/" }
+    "page": {
+      "label": "What works with DocumentDB",
+      "url": "/compatibility/"
+    }
   },
   {
     "id": "write-conflict",
     "title": "canceling statement due to lock timeout",
-    "match": ["canceling statement due to lock timeout", "^\\W*(?:code\\W*)?112\\W*$", "^\\W*WriteConflict\\W*$"],
+    "match": [
+      "canceling statement due to lock timeout",
+      "^\\W*(?:code\\W*)?112\\W*$",
+      "^\\W*WriteConflict\\W*$"
+    ],
     "code": 112,
     "codeName": "WriteConflict",
     "cause": "Another transaction has changed the same document and has not finished, so this write gave up waiting.",
     "fix": "Commit or abort the other transaction, then run this one again from the start.",
-    "page": { "label": "Transaction commands", "url": "/docs/reference/commands/sessions/transaction-commands/" }
+    "page": {
+      "label": "Transaction commands",
+      "url": "/docs/reference/commands/sessions/transaction-commands/"
+    }
   },
   {
     "id": "transaction-ended",
     "title": "Cannot continue transaction",
-    "match": ["Cannot continue transaction", "^\\W*(?:code\\W*)?251\\W*$", "^\\W*NoSuchTransaction\\W*$"],
+    "match": [
+      "Cannot continue transaction",
+      "^\\W*(?:code\\W*)?251\\W*$",
+      "^\\W*NoSuchTransaction\\W*$"
+    ],
     "code": 251,
     "codeName": "NoSuchTransaction",
     "cause": "The server has already ended this transaction, and nothing from it was saved. It does so after about 30 seconds, and also when a query in the transaction fails.",
     "fix": "Look for an earlier error in the same transaction and solve that first. Then run the whole transaction again, and commit it within 30 seconds.",
-    "page": { "label": "Transaction commands", "url": "/docs/reference/commands/sessions/transaction-commands/" }
+    "page": {
+      "label": "Transaction commands",
+      "url": "/docs/reference/commands/sessions/transaction-commands/"
+    }
   },
   {
     "id": "not-in-transaction",
     "title": "Cannot run in a multi-document transaction",
-    "match": ["Cannot run (?:'\\w+' )?in a multi-document transaction", "^\\W*(?:code\\W*)?263\\W*$", "^\\W*OperationNotSupportedInTransaction\\W*$"],
+    "match": [
+      "Cannot run (?:'\\w+' )?in a multi-document transaction",
+      "^\\W*(?:code\\W*)?263\\W*$",
+      "^\\W*OperationNotSupportedInTransaction\\W*$"
+    ],
     "code": 263,
     "codeName": "OperationNotSupportedInTransaction",
     "cause": "Commands such as createIndexes and drop cannot run inside a transaction.",
     "fix": "Run the command before the transaction starts, or after it ends.",
-    "page": { "label": "Transaction commands", "url": "/docs/reference/commands/sessions/transaction-commands/" }
+    "page": {
+      "label": "Transaction commands",
+      "url": "/docs/reference/commands/sessions/transaction-commands/"
+    }
   },
   {
     "id": "not-authorized",
     "title": "User is not authorized to perform this action",
-    "match": ["User is not authorized to perform this action"],
+    "match": [
+      "User is not authorized to perform this action"
+    ],
     "code": 13,
     "codeName": "Unauthorized",
     "cause": "The signed-in user does not have the right to do this. A user with the role readAnyDatabase can only read, and the user that the container creates cannot add or remove users.",
     "fix": "See which user is signed in and which roles it has.",
     "command": "db.runCommand({ connectionStatus: 1 })",
-    "page": { "label": "User commands", "url": "/docs/reference/commands/security/user-commands/" }
+    "page": {
+      "label": "User commands",
+      "url": "/docs/reference/commands/security/user-commands/"
+    }
   },
   {
     "id": "role-invalid",
     "title": "The specified value for the role is invalid",
-    "match": ["specified value for the role is invalid", "Roles specified are invalid", "^\\W*(?:code\\W*)?31\\W*$", "^\\W*RoleNotFound\\W*$"],
+    "match": [
+      "specified value for the role is invalid",
+      "Roles specified are invalid",
+      "^\\W*(?:code\\W*)?31\\W*$",
+      "^\\W*RoleNotFound\\W*$"
+    ],
     "code": 31,
     "codeName": "RoleNotFound",
     "cause": "DocumentDB accepts two sets of roles: readAnyDatabase alone, or readWriteAnyDatabase together with clusterAdmin.",
     "fix": "Use one of these two sets, with admin as the database. The user of the container cannot add users itself, so run this command where Docker runs.",
     "command": "docker exec documentdb psql -p 9712 -d postgres -U documentdb -c \"SELECT documentdb_api.create_user('{\\\"createUser\\\": \\\"<name>\\\", \\\"pwd\\\": \\\"<password>\\\", \\\"roles\\\": [{\\\"role\\\": \\\"readAnyDatabase\\\", \\\"db\\\": \\\"admin\\\"}]}')\"",
-    "page": { "label": "User functions", "url": "/docs/postgres-api/functions/#user-management" }
+    "page": {
+      "label": "User functions",
+      "url": "/docs/postgres-api/functions/#user-management"
+    }
   }
 ]

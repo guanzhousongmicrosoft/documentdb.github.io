@@ -46,6 +46,7 @@ Choose a username that does not begin with any of: documentdb, citus, pg, intern
   'authentication-failed': [
     "MongoServerError: Authentication failed: either the user name doesn't exist, the password is invalid or the password expired.",
     "pymongo.errors.OperationFailure: Authentication failed: either the user name doesn't exist, the password is invalid or the password expired., full error: {'ok': 0.0, 'code': 18, 'codeName': 'AuthenticationFailed', 'errmsg': \"Authentication failed: either the user name doesn't exist, the password is invalid or the password expired.\"}",
+    `2026-12-26T16:50:20.584+0000	error connecting to host: failed to connect to mongodb://[**REDACTED**]@localhost:10260/?tls=true&tlsInsecure=true: connection() error occurred during connection handshake: auth error: sasl conversation error: unable to authenticate using mechanism "SCRAM-SHA-256": (AuthenticationFailed) Authentication failed: either the user name doesn't exist, the password is invalid or the password expired.`,
   ],
   'mechanism-not-supported': [
     `MongoServerError: 'SCRAM-SHA-1' is not a supported authentication scheme.
@@ -64,6 +65,7 @@ Choose a username that does not begin with any of: documentdb, citus, pg, intern
   'server-selection-timeout': [
     'MongoServerSelectionError: Server selection timed out after 3000 ms',
     'pymongo.errors.ServerSelectionTimeoutError: No replica set members available for replica set name "rs0", Timeout: 3.0s, Topology Description: <TopologyDescription id: 6b2f30b0e33baf443cde3ade, topology_type: ReplicaSetNoPrimary, servers: []>',
+    '2026-12-26T16:50:50.521+0000	error connecting to host: failed to connect to mongodb://[**REDACTED**]@localhost:10260/?tls=true&tlsInsecure=true&replicaSet=rs0: server selection error: context deadline exceeded, current topology: { Type: ReplicaSetNoPrimary, Servers: [] }',
   ],
   'host-not-found': [
     'MongoServerSelectionError: getaddrinfo ENOTFOUND cd',
@@ -75,6 +77,33 @@ Choose a username that does not begin with any of: documentdb, citus, pg, intern
     'MongoParseError: Invalid connection string',
     'MongoParseError: URI malformed',
     'pymongo.errors.InvalidURI: Username and password must be escaped according to RFC 3986, use urllib.parse.quote_plus',
+  ],
+  // MongoDB Database Tools 100, from MongoDB 8.0.40 to DocumentDB 1.3.0 and back
+  'restore-version-warning': [
+    '2026-12-26T16:49:42.807+0000	WARNING: This archive came from MongoDB `8.0.40`, but you are restoring to `7.0.0`. Cross-version dump & restore is unsupported. The restored data may be corrupted.',
+  ],
+  'restore-stopped': [
+    '2026-12-26T16:49:43.080+0000	Failed: shop.log: error creating collection shop.log: error running create command: (CommandNotSupported) Capped collections not supported yet',
+    '2026-12-26T16:49:42.897+0000	Failed: shop.temps: error creating collection shop.temps: error running create command: (CommandNotSupported) Time series data collections are currently not supported',
+    '2026-12-26T16:49:43.053+0000	Failed: shop.cl: error creating collection shop.cl: error running create command: (CommandNotSupported) clusteredIndex not supported yet',
+  ],
+  'restore-indexes': [
+    '2026-12-26T16:49:43.107+0000	Failed: shop.people: error creating indexes for shop.people: createIndex error: (CommandNotSupported) Error in specification { "key" : { "name" : 1 }, "name" : "name_1", "collation" : { "locale" : "en", "strength" : 2 }, "ns" : "shop.people" }:createIndex.collation is not implemented yet',
+  ],
+  'archive-corrupt': [
+    "Failed: corruption found in archive; ParserConsumer.BodyBSON() ( corruption found in archive; bson (size: 260, byte: 110) doesn't end with a null byte )",
+  ],
+  'two-ids': ["Failed: back.orders: error restoring from archive on stdin: bulk write exception: write errors: [can't have multiple _id fields in one document]"],
+  'restore-twice': [`2026-12-26T16:49:44.122+0000	continuing through error: Duplicate key violation on the requested collection: Index '_id_'`],
+  'tools-certificate': [
+    `2026-12-26T16:50:20.565+0000	WARNING: ignoring unsupported URI parameter \`tlsallowinvalidcertificates\`
+2026-12-26T16:50:50.567+0000	error connecting to host: failed to connect to mongodb://[**REDACTED**]@localhost:10260/?tls=true&tlsAllowInvalidCertificates=true: server selection error: context deadline exceeded, current topology: { Type: Single, Servers: [{ Addr: localhost:10260, Type: Unknown, Last error: tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost }, ] }`,
+  ],
+  'tools-login': [
+    `2026-12-26T16:50:20.546+0000	Failed: can't create session: failed to connect to mongodb://[**REDACTED**]@db.example.com:27017/: connection() error occurred during connection handshake: auth error: sasl conversation error: unable to authenticate using mechanism "SCRAM-SHA-1": (AuthenticationFailed) Authentication failed.`,
+  ],
+  'indexes-back-to-mongodb': [
+    `2026-12-26T16:49:56.612+0000	Failed: shop.a: error creating indexes for shop.a: createIndex error: (BadValue) 'storageEngine.enableOrderedIndex' has to be an embedded document.`,
   ],
   'unknown-stage': [
     'MongoServerError[UnrecognizedCommand]: Pipeline stage name not recognized: $foo',
@@ -221,6 +250,13 @@ Result: BulkWriteResult {
   ],
   'transaction-ended': ['MongoServerError[NoSuchTransaction]: Cannot continue transaction 4'],
   'mongoose-buffering': ['MongooseError: Operation `users.find()` buffering timed out after 10000ms'],
+  'old-server-needs-user': [
+    '2026-12-26T18:07:16.384+0000	Failed: error creating intents to dump: error getting collections for database `shop`: (Unauthorized) Command listCollections requires authentication',
+    'MongoServerError[Unauthorized]: Command find requires authentication',
+  ],
+  'psql-too-early': [
+    'psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.9712" failed: No such file or directory\n\tIs the server running locally and accepting connections on that socket?',
+  ],
   'group-needs-accumulator': ["MongoServerError[Location40234]: The field 'a' is required to be an accumulator-type object"],
   'unknown-update-operator': ['MongoServerError: Unknown modifier: $pushAll. Please use a valid update modifier or pipeline-style update specified as an array'],
   'not-in-transaction': ["MongoServerError[OperationNotSupportedInTransaction]: Cannot run 'CreateIndexes' in a multi-document transaction."],
@@ -237,7 +273,7 @@ Result: BulkWriteResult {
 const ordinarySearches = [
   'index', 'group by', '$lookup', 'docker', 'connection string', 'duplicate', 'unique index', 'password', 'port', 'tls', 'certificate',
   'authentication', 'replica set', 'timeout', 'transaction', 'capped collections', 'time series', 'change streams', '$changeStream', 'collation',
-  'validation', '$inc', '$push', '$near', 'text index', '_id', 'roles', 'createUser', 'mapReduce', '$divide', 'drop index', 'connect to 127.0.0.1:10260', '2dsphere', '1.3.0', '27017',
+  'validation', '$inc', '$push', '$near', 'text index', '_id', 'roles', 'createUser', 'mapReduce', '$divide', 'drop index', 'mongodump', 'mongorestore', 'tlsInsecure', 'migrate', 'connect to 127.0.0.1:10260', '2dsphere', '1.3.0', '27017',
 ];
 
 const barePairs: [string, string][] = [

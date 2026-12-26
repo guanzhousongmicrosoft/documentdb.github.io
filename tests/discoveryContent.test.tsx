@@ -39,7 +39,8 @@ describe("static discovery content", () => {
     for (const anchor of anchors) {
       expect(html).toContain(`id="${anchor}"`);
     }
-    expect(html).toContain('href="/docs/getting-started"');
+    expect(html).toContain('href="/docs/getting-started/move-from-mongodb"');
+    expect(html).toContain('href="/#check"');
     expect(html).toContain('href="/packages"');
     expect(whyDocumentsMetadata.alternates?.canonical).toBe("/why-document-databases/");
     const article = structuredData(html)["@graph"][0];

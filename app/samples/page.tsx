@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import CommandSnippet from "../components/CommandSnippet";
 import NavAnchor from "../components/NavAnchor";
@@ -23,7 +24,8 @@ export default function SamplesPage() {
         <div>
           <h1 className="t-title">Finished apps to clone</h1>
           <p className="t-lead mt-4">
-            Each one is ready to run, and shown with a document it stores.
+            Each one is ready to run, and shown with a document it stores. Already have an
+            app? <Link href="/docs/getting-started/move-from-mongodb" className="link">Move it from MongoDB</Link>.
           </p>
         </div>
         <div>

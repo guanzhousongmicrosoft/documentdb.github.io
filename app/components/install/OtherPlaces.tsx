@@ -36,8 +36,12 @@ export function VsCodeSteps() {
         <a href={documentdbVsCodeLocalQuickStartDeepLink} className="btn">Set up in VS Code</a>
       </Step>
       <Step
-        title="2. Ask it something"
-        text={<>When setup finishes, select <strong className="text-ink">Open Connection</strong>. Your database opens in the sidebar, with the sample stores in it. The {link("VS Code guide", "/docs/getting-started/vscode-quickstart")} describes each step.</>}
+        title="2. Bring your data"
+        text={<>Add your MongoDB as a second connection. Copy a collection there and paste it into the new one, as you would a file. For more than a few collections, {link("use the command line", "/docs/getting-started/move-from-mongodb")}.</>}
+      />
+      <Step
+        title="3. Connect your app"
+        text={<>Copy the connection string from the new connection&apos;s menu, and give it to your driver. The {link("VS Code guide", "/docs/getting-started/vscode-quickstart")} describes each step.</>}
       />
       <p className={`max-w-[42rem] ${note}`}>
         The image sends usage telemetry by default. See {link("what is sent", "/docs/documentdb-local#usage-telemetry")}.

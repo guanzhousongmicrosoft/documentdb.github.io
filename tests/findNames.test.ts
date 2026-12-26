@@ -297,6 +297,65 @@ db.a.find({ name: /it's \\/ "$where: {"/i, note: "use { braces }", n: { $mod: [4
       .toEqual(["updateMany works command 1", "$inc works update 1", "$[] works update 1", "$[<identifier>] works update 1", "$gte works query 1"]);
   });
 
+  it("reads commands in languages without objects", () => {
+    const status = "replSetGetStatus no command 1";
+    for (const command of [
+      `db.runCommand(new Document("replSetGetStatus", 1))`,
+      `db.runCommand(Document.parse("{ replSetGetStatus: 1 }"))`,
+      `db.RunCommand<BsonDocument>("{ replSetGetStatus: 1 }")`,
+      `db.RunCommand(ctx, bson.D{{"replSetGetStatus", 1}})`,
+      `db.RunCommand(ctx, bson.D{{Key: "replSetGetStatus", Value: 1}, {Key: "count", Value: 0}})`,
+      `db.RunCommand(ctx, bson.M{"replSetGetStatus": 1})`,
+      `$db->command(['replSetGetStatus' => 1])`,
+      `db.command(replSetGetStatus: 1)`,
+      `db.command(SON([("replSetGetStatus", 1), ("count", 0)]))`,
+      `db.run_command(doc! { "replSetGetStatus": 1 })`,
+    ]) expect(read(command), command).toEqual([status]);
+    expect(read(`db.command({ ping: 1 }, { count: 5 })`)).toEqual(["ping works command 1"]);
+    expect(read(`$manager->executeCommand('admin', new Command(['ping' => 1]))`)).toEqual(["ping works command 1"]);
+    // Old spellings that the server still takes
+    expect(read(`db.command("findandmodify")`)).toEqual(["findandmodify works command 1"]);
+  });
+
+  it("reads operators that are set one by one", () => {
+    expect(read(`query["$where"] = code\nquery.$and = [{ a: 1 }]`)).toEqual(["$where no query 1", "$and works query 2"]);
+    expect(read(`Model.$where = function () {}; Document.prototype.$where = function () {}; if (key === "$where") {}`)).toEqual([]);
+    expect(read(`if op == "$where":\n    pass\nelif op in ("$and", "$in"):\n    pass`)).toEqual([]);
+  });
+
+  it("reads calls with type arguments", () => {
+    expect(read(`orders.watch<Change>([{ $match: {} }])`)).toEqual(["watch no stage 1", "$match works stage 1"]);
+    expect(read(`orders.find::<Order>(doc! { "a": { "$gt": 1 } })`)).toEqual(["find works command 1", "$gt works query 1"]);
+    expect(read(`if (a.count < b && c > (d)) {}`)).toEqual([]);
+  });
+
+  it("reads the constants of drivers", () => {
+    expect(read(`db.a.create_index([("at", GEOSPHERE)])`)).toEqual(["create_index works command 1", "2dsphere works option 1"]);
+    expect(read(`db.a.create_index([("at", GEOSPHERE), ("kind", 1)])`)).toEqual(["2dsphere no option 1", "create_index works command 1"]);
+    for (const line of [
+      `coll.with_options(read_preference=ReadPreference.SECONDARY)`, `options.Client().SetReadPreference(readpref.Secondary())`, `Order.find().read("secondary")`,
+    ]) expect(read(line)[0], line).toMatch(/ no option 1$/);
+    expect(read(`coll.with_options(read_preference=ReadPreference.SECONDARY_PREFERRED)`)).toEqual([]);
+    expect(read(`client.start_session(snapshot=True); txn = ReadConcern("snapshot")`)[0]).toBe("snapshot no option 1");
+  });
+
+  it("reads the options of collections in other languages", () => {
+    for (const line of [
+      `options.capped = true`, `options["capped"] = True`, `await db.createCollection("log", { max: 5, capped: true })`,
+      `op.create_collection("log", capped=True)`, `TimeSeriesConfig(time_field="at")`, `new CreateCollectionOptions().timeSeriesOptions(new TimeSeriesOptions("at"))`,
+    ]) expect(read(line)[0], line).toMatch(/^(capped|timeseries) no option 1$/);
+    expect(read(`if self.capped:\n    self.capped = False`)).toEqual([]);
+  });
+
+  it("does not take a docstring for code", () => {
+    expect(read(`def a():\n    """Like {"$where": "x"} or {"$and": []}"""\n    return db.a.find()`)).toEqual(["find works command 3"]);
+    expect(read(`body = """{"filter": {"$where": "x"}}"""`)).toEqual(["$where no query 1"]);
+  });
+
+  it("does not take the words of a text search for the search of Atlas", () => {
+    expect(read(`db.a.find({ $text: { $search: "coffee" } })`)).toEqual(["$text unknown 1", "find works command 1"]);
+  });
+
   it("collects the lines of a name that comes back", () => {
     expect(read(`db.a.insertMany([])\ndb.b.insertMany([])\n\ndb.c.insertMany([])`)).toEqual(["insertMany works command 1,2,4"]);
   });

@@ -37,6 +37,8 @@
     color: var(--ink);
     font-size: 1.0625rem;
     line-height: 1.55;
+    /* A long name breaks before it leaves a narrow screen */
+    overflow-wrap: break-word;
   }
 
   :focus-visible {
@@ -238,6 +240,9 @@
     border-radius: 0.625rem;
     background: var(--sunken);
   }
+  .bg-sunken .segments {
+    background: var(--rule);
+  }
   .segment {
     min-height: 2.375rem;
     padding: 0.25rem clamp(0.5rem, 3vw, 0.875rem);
@@ -267,59 +272,6 @@
       background: Highlight;
       color: HighlightText;
     }
-  }
-
-  /* The field of documents. Its steps are the ones of columnsFor(). */
-  .field-frame {
-    container-type: inline-size;
-  }
-  .field {
-    position: relative;
-  }
-  .field-space {
-    aspect-ratio: 36 / 28;
-  }
-  /* A dot of the key, as big as the same dot in the field */
-  .field-size {
-    --pitch: calc(100cqw / 36);
-    width: calc(var(--size) * 2 * var(--pitch));
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--dot);
-    forced-color-adjust: none;
-  }
-  @container (min-width: 500px) {
-    .field-space {
-      aspect-ratio: 48 / 21;
-    }
-    .field-size {
-      --pitch: calc(100cqw / 48);
-    }
-  }
-  @container (min-width: 720px) {
-    .field-space {
-      aspect-ratio: 56 / 18;
-    }
-    .field-size {
-      --pitch: calc(100cqw / 56);
-    }
-  }
-  @container (min-width: 1040px) {
-    .field-space {
-      aspect-ratio: 72 / 14;
-    }
-    .field-size {
-      --pitch: calc(100cqw / 72);
-    }
-  }
-  /* The canvas reaches past the grid, so the drum has room */
-  .field-canvas {
-    position: absolute;
-    left: 0;
-    top: -104px;
-    width: 100%;
-    height: calc(100% + 208px);
-    pointer-events: none;
   }
 
   /* The stack: one drawing with an explanation beside each drum */

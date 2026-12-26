@@ -4,7 +4,8 @@ import { headingAnchor } from '../app/lib/docsAnchors';
 import report from '../app/lib/support/support.json';
 import { getSupport } from '../app/lib/support/support';
 import type { SupportEntry } from '../app/lib/support/types';
-import { getReferenceByPath } from '../app/services/referenceService';
+import { getArticleByPath } from '../app/services/articleService';
+import { getAllReferenceParams, getReferenceByPath } from '../app/services/referenceService';
 
 const entries = report.entries as SupportEntry[];
 const { entries: answers } = getSupport();
@@ -42,15 +43,21 @@ describe('What works here', () => {
     expect(entries.filter(({ message }) => message?.includes('ActivityId')).map(idOf)).toEqual([]);
   });
 
-  it('links to reference pages and sections that exist', () => {
+  it('links to pages and sections that exist', () => {
+    const pages = new Set(getAllReferenceParams().map(({ type, category, name }) => [type, category, decodeURIComponent(name)].join('/')));
+    const guide = getArticleByPath('getting-started', ['move-from-mongodb'])!.content;
+    const anchors = Array.from(guide.matchAll(/^##+ (.+)$/gm), ([, heading]) => headingAnchor(heading));
     const missing = answers.filter(({ page }) => {
       if (!page) return false;
       const [path, anchor] = page.split('#');
-      const [type, category, name] = path.split('/').filter(Boolean).slice(2);
-      const article = getReferenceByPath(type, category, name);
-      if (!article) return true;
-      const anchors = [...article.content.matchAll(/^## (.+)$/gm)].map(([, heading]) => headingAnchor(heading));
-      return anchor !== undefined && !anchors.includes(anchor);
+      if (path === '/docs/getting-started/move-from-mongodb/') return !anchors.includes(anchor);
+      const parts = path.split('/').filter(Boolean).slice(2);
+      if (!pages.has(parts.join('/'))) return true;
+      if (anchor === undefined) return false;
+      // Looking up a page reads all of them, so only the links to a section do
+      const [type, category, name] = parts;
+      const headings = getReferenceByPath(type, category, name)!.content.matchAll(/^## (.+)$/gm);
+      return !Array.from(headings, ([, heading]) => headingAnchor(heading)).includes(anchor);
     });
     expect(missing.map(idOf)).toEqual([]);
   });

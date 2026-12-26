@@ -18,6 +18,9 @@ This file provides discovery guidance. Existing content licenses, website terms,
 
 ## Guides and features
 
+- [Move from MongoDB](https://documentdb.io/docs/getting-started/move-from-mongodb/): Check an app, copy its data with mongodump and mongorestore, change the connection string, and go back.
+- [Why move to DocumentDB?](https://documentdb.io/why-document-databases/): What changes for people who run MongoDB (the license, the cost, who runs it, PostgreSQL underneath), and a longer article on document databases.
+- [What works with DocumentDB](https://documentdb.io/compatibility/): MongoDB commands, stages, operators and options that run on DocumentDB, and the tested drivers.
 - [How do I get audit logs for DocumentDB?](https://documentdb.io/blogs/posts/documentdb-audit-logging-with-pgaudit/): Configure PostgreSQL pgAudit for open-source DocumentDB, enable per-user write and DDL audit logs, find and collect AUDIT records, and understand content-logging and transaction-outcome limitations. Not a guide for Amazon DocumentDB.
 - [Install and download](https://documentdb.io/packages/): Docker and Linux package installation options.
 - [AI and vector search](https://documentdb.io/ai/): Embeddings, vector search, and retrieval-augmented generation.

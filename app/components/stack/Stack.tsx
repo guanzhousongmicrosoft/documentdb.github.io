@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { drawStack, FIRST, HEIGHT, PITCH, STEP_MS, type Palette } from "../../lib/playground/drums";
-import { unpackSizes } from "../../lib/playground/field";
 import { highlightQuery, highlightSql, linesOf } from "../../lib/playground/print";
-import { Tokens } from "../playground/QueryEditor";
+import { Tokens } from "../docs/QueryField";
 import SmallDrum from "./SmallDrum";
 
 type Layer = {
@@ -13,38 +12,38 @@ type Layer = {
   wall?: string; flat?: string; sql?: boolean;
 };
 
-// From the top of the stack down, with the first question of the page in the words of each layer
+// From the top of the stack down, with one query in the words of each layer
 const layers: Layer[] = [
   {
     id: "app",
     name: "your app",
     title: "Your app keeps its driver",
-    text: "Point the MongoDB driver you already use at the gateway. SQL reaches the same documents whenever you want it.",
-    wall: 'db.stores.find({\n  "sales.revenue": { $gt: 100000 }\n})',
-    flat: 'db.stores.find({\n  "sales.revenue":\n    { $gt: 100000 }\n})',
+    text: "It sends the same commands over the same protocol.",
+    wall: 'db.orders.find({\n  state: "new"\n})',
+    flat: 'db.orders.find({\n  state: "new"\n})',
   },
   {
     id: "gateway",
     name: "the gateway",
     title: "A gateway speaks MongoDB",
     text: "It listens for MongoDB drivers on port 10260 and turns every request into a call to the extension.",
-    wall: '{ find: "stores",\n  filter: { "sales.revenue": { $gt: 100000 } },\n  $db: "StoreData" }',
-    flat: '{ find: "stores",\n  filter: {\n    "sales.revenue":\n      { $gt: 100000 } },\n  $db: "StoreData" }',
+    wall: '{ find: "orders",\n  filter: { state: "new" },\n  $db: "shop" }',
+    flat: '{ find: "orders",\n  filter: { state: "new" },\n  $db: "shop" }',
   },
   {
     id: "extension",
     name: "the extension",
     title: "An extension teaches it BSON",
     text: "DocumentDB adds the document type to PostgreSQL, with query operators and indexes for lists, text, places and vectors.",
-    wall: "SELECT document\nFROM bson_aggregation_find(\n  'StoreData', '{\"find\": \"stores\", …}')",
-    flat: "SELECT document FROM\n  bson_aggregation_find(\n  'StoreData',\n  '{\"find\": \"stores\", …}')",
+    wall: "SELECT document\nFROM bson_aggregation_find(\n  'shop', '{\"find\": \"orders\", …}')",
+    flat: "SELECT document FROM\n  bson_aggregation_find(\n  'shop',\n  '{\"find\": \"orders\", …}')",
     sql: true,
   },
   {
     id: "postgresql",
     name: "PostgreSQL",
     title: "PostgreSQL stores the documents",
-    text: "Each one is saved as BSON in a PostgreSQL table. Transactions, backups and monitoring work the way they do for any other table.",
+    text: "Each one is saved as BSON in a PostgreSQL table. Transactions work the way they do for any other table.",
   },
 ];
 
@@ -57,14 +56,15 @@ const geometry = { "--stack-pitch": PITCH, "--stack-first": FIRST, "--stack-heig
 /** Room around the drawing for the outline, in pixels */
 const INSET = 3;
 
-type StackProps = {
-  sizes: string;
-  matched: number[];
+/** Documents of many sizes, some of them in the answer. Looks random, and is the same on every visit. */
+const chance = (index: number) => Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1;
+const sizes = Array.from({ length: 1000 }, (_, index) => 0.1 + 0.42 * chance(index) ** 2.2);
+const matched = new Set(sizes.flatMap((_, index) => (chance(index + 0.5) < 0.07 ? [index] : [])));
+
+export default function Stack({ children }: {
   /** The heading and what the page says about the drawing */
   children: ReactNode;
-};
-
-export default function Stack({ sizes, matched, children }: StackProps) {
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** The layer that has the question, or null while the stack rests */
   const [here, setHere] = useState<number | null>(null);
@@ -80,7 +80,7 @@ export default function Stack({ sizes, matched, children }: StackProps) {
   useEffect(() => {
     const element = canvas.current!;
     const g = element.getContext("2d")!;
-    const stack = { walls, sizes: unpackSizes(sizes), matched: new Set(matched) };
+    const stack = { walls, sizes, matched };
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     let palette = {} as Palette;
     let font = "monospace";
@@ -130,16 +130,16 @@ export default function Stack({ sizes, matched, children }: StackProps) {
       resizer.disconnect();
       scheme.removeEventListener("change", refresh);
     };
-  }, [sizes, matched]);
+  }, []);
 
   return (
     <div style={geometry} className="grid gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-16">
       <div>
         {children}
         <button type="button" onClick={send} className="btn-quiet mt-7 hidden md:inline-flex noscript:hidden">
-          {here === null ? "Send a query through it" : isLast ? "Send it again" : `Next: ${layers[here + 1].name}`}
+          {here === null ? "Follow a request from your app" : isLast ? "Follow it again" : `Next: ${layers[here + 1].name}`}
         </button>
-        <p role="status" className="sr-only">{here !== null && `The question is at ${layers[here].name}.`}</p>
+        <p role="status" className="sr-only">{here !== null && `The request is at ${layers[here].name}.`}</p>
       </div>
 
       <div className="stack-figure">

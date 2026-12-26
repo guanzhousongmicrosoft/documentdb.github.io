@@ -14,16 +14,20 @@ type MarkdownProps = {
   sourcePath: string;
   /** Lets the reader copy the address of a section from its heading */
   linkHeadings?: boolean;
+  /** Stands between the title and the text */
+  underTitle?: ReactNode;
+  /** The text stands under a heading of the page. Its own headings keep their looks and count one level lower. */
+  nested?: boolean;
 };
 
 type HeadingProps = ComponentProps<"h2"> & ExtraProps & { "data-alias"?: string };
 
 const remarkPlugins = [remarkGfm, remarkDocs];
 
-function heading(Tag: "h2" | "h3", linked: boolean) {
+function heading(Tag: "h2" | "h3", linked: boolean, nested: boolean) {
   return function Heading({ children, id, "data-alias": alias }: HeadingProps) {
     return (
-      <Tag id={id} className="group">
+      <Tag id={id} className="group" aria-level={nested ? Number(Tag[1]) + 1 : undefined}>
         {alias ? <span id={alias} className="absolute" /> : null}
         {linked ? (
           <a href={`#${id}`} className="text-inherit">
@@ -94,10 +98,11 @@ function MarkdownLink({ href, children, page }: { href?: string; children?: Reac
 }
 
 /** The documentation's Markdown as reading text. Rendered at build time, so the browser gets only HTML. */
-export default function Markdown({ content, sourcePath, linkHeadings = false }: MarkdownProps) {
+export default function Markdown({ content, sourcePath, linkHeadings = false, underTitle, nested = false }: MarkdownProps) {
   const components: Components = {
-    h2: heading("h2", linkHeadings),
-    h3: heading("h3", linkHeadings),
+    h1: ({ children, id }) => <><h1 id={id}>{children}</h1>{underTitle}</>,
+    h2: heading("h2", linkHeadings, nested),
+    h3: heading("h3", linkHeadings, nested),
     code: ({ children }) => <InlineCode>{children}</InlineCode>,
     pre: ({ children }) => <CodeBlock page={sourcePath}>{children}</CodeBlock>,
     blockquote: ({ node: _node, ...props }) => <Note {...props} />,

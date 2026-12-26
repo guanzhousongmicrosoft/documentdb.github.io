@@ -589,7 +589,8 @@ describe('Linux package articles', () => {
     );
 
     expect(source).toContain('href="/docs/linux-packages#unattended-setup"');
-    expect(source).toContain('--load-sample-data</code> to seed the{" "}');
+    // Whoever has data of their own needs no invented stores
+    expect(source).not.toContain('--load-sample-data');
     expect(source).toContain('individual subpackages can carry');
     expect(source).not.toContain('and the gateway are');
   });

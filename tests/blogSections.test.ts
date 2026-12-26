@@ -90,9 +90,13 @@ describe('main site navigation', () => {
     expect(renderToStaticMarkup(createElement(SiteFooter))).toContain('<nav id="site-map"');
   });
 
+  it('leads to moving from MongoDB first', () => {
+    expect(nav.links[0]).toEqual({ label: 'Migrate', href: '/docs/getting-started/move-from-mongodb' });
+    expect(footer.columns[0].links[0].href).toBe(nav.links[0].href);
+  });
+
   it('normalizes the configured trailing slash on the Compatibility link', () => {
-    const items = nav.links.find((item) => item.label === 'Build')?.items;
-    expect(items).toContainEqual({ label: 'Compatibility', href: '/compatibility/' });
+    expect(nav.links).toContainEqual({ label: 'Compatibility', href: '/compatibility/' });
 
     const html = renderToStaticMarkup(createElement(Navbar));
     expect(renderedLinks(html)).toContainEqual(['/compatibility', 'Compatibility']);
@@ -159,7 +163,7 @@ describe.each([
     expect(html).toContain(`<a href="${baseurl}/announcements/"${section === 'announcements' ? ' aria-current="page"' : ''}>Announcements</a>`);
     expect(html).toContain(`<a href="${baseurl}/blogs/"${section === 'blogs' ? ' aria-current="page"' : ''}>Blogs</a>`);
     expect(html).toContain(`<link rel="stylesheet" href="${baseurl}/blogs/assets/blog.css">`);
-    expect(html).toContain(`<a class="release-bar" href="${baseurl}/v1/">`);
+    expect(html).toContain(`<a class="release-bar" href="${baseurl}/#check">`);
   });
 
   it('renders the shared nav in the desktop bar and the mobile menu', () => {

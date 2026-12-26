@@ -95,6 +95,8 @@ export default function DisclosureNav({ label, layout, afterSection = false, cur
       }}
       className={`print:hidden ${classes.nav} ${afterSection ? besideSection.nav : ""} ${open ? "max-xl:z-30!" : ""} ${className}`}
     >
+      {/* This list can be longer than a hundred links, and the link at the top of the page stops before it */}
+      {layout === "section" && <a href="#page-text" className="skip-link">Skip to the text</a>}
       <button
         type="button"
         aria-expanded={open}

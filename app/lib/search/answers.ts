@@ -2,7 +2,7 @@ import type { KnownError, SupportEntry, SupportKind, SupportState } from "../sup
 import { search, type PageHit, type PreparedIndex, type SearchResults } from "./score";
 import { squash, words } from "./words";
 
-type NameRecord = Pick<SupportEntry, "name" | "kind" | "state" | "note" | "message" | "aliases" | "example"> & { page?: string };
+type NameRecord = Pick<SupportEntry, "name" | "kind" | "state" | "note" | "differs" | "message" | "aliases" | "example"> & { page?: string };
 
 /** The file that search loads next to its index */
 export type AnswerFile = { version: string; names: NameRecord[]; errors: KnownError[] };

@@ -145,6 +145,14 @@ describe('search', () => {
     expect(terms[0].typo).toBe(true);
   });
 
+  it('takes a longer word for a form of a shorter one only when it is', () => {
+    // It once answered with "Go back"
+    const titles = find('backup').groups.flatMap(({ pages }) => pages).flatMap(({ sections }) => sections.map(({ title }) => title));
+    expect(titles).toContain('Backups');
+    expect(titles).not.toContain('Go back');
+    expect(highlight('Go back to a backup', [{ text: 'backup', typo: false }]).filter(({ match }) => match).map(({ text }) => text)).toEqual(['backup']);
+  });
+
   it('does not guess at short words', () => {
     expect(find('zgt').total).toBe(0);
   });

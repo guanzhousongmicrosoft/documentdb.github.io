@@ -2,7 +2,6 @@ import AgentPrompts from "../../components/campaign/AgentPrompts";
 import { agentKitUrl } from "../../components/campaign/promptContent";
 import NavAnchor from "../../components/NavAnchor";
 import Stack from "../../components/stack/Stack";
-import { getInitialPlayground } from "../../lib/playground/initial";
 import { getMetadata } from "../../services/metadataService";
 import { withBasePath } from "../../services/sitePath";
 
@@ -15,7 +14,6 @@ export const metadata = {
 };
 
 export default function LandingPage() {
-  const { sizes, matched } = getInitialPlayground();
   return (
     <main>
       <section aria-labelledby="hero-heading" className="wrap pb-20 pt-10 sm:pt-14 lg:pb-28">
@@ -33,7 +31,7 @@ export default function LandingPage() {
 
       <section aria-labelledby="inside" className="chapter bg-sunken">
         <div className="wrap">
-          <Stack sizes={sizes} matched={matched}>
+          <Stack>
             <h2 id="inside" className="t-title xl:text-[2.75rem]">Documents on&nbsp;top, PostgreSQL underneath</h2>
             <div className="mt-5 max-w-[36rem] space-y-4 text-pretty text-ink-2">
               <p>
