@@ -115,7 +115,7 @@
   },
   {
     "id": "mongoose-buffering",
-    "title": "Operation `users.find()` buffering timed out after 10000ms",
+    "title": "Operation buffering timed out after 10000ms",
     "match": ["buffering timed out after"],
     "cause": "Mongoose keeps an operation back until it is connected, and no connection came. The program did not wait for mongoose.connect(), or connecting failed.",
     "fix": "Wait for the connection before the first query. If connecting fails, this line shows the real error.",
@@ -171,7 +171,7 @@
   },
   {
     "id": "group-needs-accumulator",
-    "title": "The field 'total' is required to be an accumulator-type object",
+    "title": "The field is required to be an accumulator-type object",
     "match": ["is required to be an accumulator-type object", "^\\W*(?:code\\W*)?40234\\W*$", "^\\W*Location40234\\W*$"],
     "code": 40234,
     "cause": "Every field of $group except _id collects values from many documents, so it needs an accumulator such as $sum or $first.",
@@ -192,8 +192,8 @@
   },
   {
     "id": "not-a-number",
-    "title": "$add can only process numeric or date types, not string",
-    "match": ["\\$add can only process numeric", "\\$\\w+ (?:operator )?(?:only accepts|only supports|works exclusively with) numeric", "can't \\$subtract \\w+ from \\w+"],
+    "title": "Can only process numeric or date types",
+    "match": ["can only process numeric", "\\$\\w+ (?:operator )?(?:only accepts|only supports|works exclusively with) numeric", "can't \\$subtract \\w+ from \\w+"],
     "code": 14,
     "codeName": "TypeMismatch",
     "cause": "The calculation reads a field that holds something else in some documents, often a number stored as text.",
@@ -231,6 +231,16 @@
     "fix": "See how many documents the query reads. When totalDocsExamined is much larger than nReturned, create an index on the fields in the filter.",
     "command": "db.collection.find({ <field>: <value> }).explain(\"executionStats\").executionStats",
     "page": { "label": "explain", "url": "/docs/reference/commands/diagnostic/explain/" }
+  },
+  {
+    "id": "cursor-not-found",
+    "title": "Cursor could not be located",
+    "match": ["Cursor could not be located", "Cursor not found", "cursor id \\d+ not found", "^\\W*(?:code\\W*)?43\\W*$", "^\\W*CursorNotFound\\W*$"],
+    "code": 43,
+    "codeName": "CursorNotFound",
+    "cause": "The program did not ask for more documents for over a minute, so the server closed the cursor. This happens when the work on one batch takes long.",
+    "fix": "Ask for fewer documents at a time, so that the program comes back sooner.",
+    "command": "db.collection.find().batchSize(10)"
   },
   {
     "id": "duplicate-key",
@@ -278,8 +288,8 @@
   },
   {
     "id": "array-operator-on-value",
-    "title": "The field 'tags' is required to be an array",
-    "match": ["The field .{1,80} is required to be an array", "Expected 'array' type for \\$addToSet but field", "\\$pull cannot be used on values that are not arrays", "within \\$pop includes an element that is not of an array", "Unable to use \\$pullAll on a value that is not an array"],
+    "title": "The field is required to be an array",
+    "match": ["The field (?:.{1,80} )?is required to be an array", "Expected 'array' type for \\$addToSet but field", "\\$pull cannot be used on values that are not arrays", "within \\$pop includes an element that is not of an array", "Unable to use \\$pullAll on a value that is not an array"],
     "code": 2,
     "codeName": "BadValue",
     "cause": "$push, $addToSet, $pull and $pop change arrays, and the field holds a single value in this document.",
@@ -328,7 +338,7 @@
   },
   {
     "id": "collection-exists",
-    "title": "The collection shop.stores is already present in the system",
+    "title": "The collection is already present in the system",
     "match": ["is already present in the system", "CollectionInvalid: collection \\S+ already exists", "Namespace \\S+ already exists but with different", "^\\W*(?:code\\W*)?48\\W*$", "^\\W*NamespaceExists\\W*$"],
     "code": 48,
     "codeName": "NamespaceExists",
@@ -438,8 +448,8 @@
   },
   {
     "id": "command-not-supported",
-    "title": "Command 'mapReduce' not supported",
-    "match": ["Command '\\w+' not (?:supported|found)", "^\\W*(?:code\\W*)?(?:59|115)\\W*$", "^\\W*Command(?:NotSupported|NotFound)\\W*$"],
+    "title": "Command not supported",
+    "match": ["Command (?:'\\w+' )?not (?:supported|found)", "^\\W*(?:code\\W*)?(?:59|115)\\W*$", "^\\W*Command(?:NotSupported|NotFound)\\W*$"],
     "code": 115,
     "codeName": "CommandNotSupported",
     "cause": "DocumentDB does not carry out this command. If the answer is \"not found\", the name can also have a typing error.",
@@ -468,8 +478,8 @@
   },
   {
     "id": "not-in-transaction",
-    "title": "Cannot run 'CreateIndexes' in a multi-document transaction",
-    "match": ["Cannot run '\\w+' in a multi-document transaction", "^\\W*(?:code\\W*)?263\\W*$", "^\\W*OperationNotSupportedInTransaction\\W*$"],
+    "title": "Cannot run in a multi-document transaction",
+    "match": ["Cannot run (?:'\\w+' )?in a multi-document transaction", "^\\W*(?:code\\W*)?263\\W*$", "^\\W*OperationNotSupportedInTransaction\\W*$"],
     "code": 263,
     "codeName": "OperationNotSupportedInTransaction",
     "cause": "Commands such as createIndexes and drop cannot run inside a transaction.",

@@ -85,14 +85,16 @@ export default function SearchResultsPage({ count }: { count: number }) {
   // Follow the address when it changes under us: back, forward, or the search dialog
   if (seen !== linked) {
     setSeen(linked);
-    if (linked !== address) setQuery(linked);
+    if (linked !== (address ?? "")) setQuery(linked);
   }
 
   useEffect(() => {
-    if (address === null || address === linked) return;
-    const timer = setTimeout(() => window.history.replaceState(null, "", withBasePath(searchUrl(address))), 300);
+    // Without an answer to a pasted text, the address of the search before it would be wrong
+    const wanted = address ?? "";
+    if (wanted === linked || (text && !found)) return;
+    const timer = setTimeout(() => window.history.replaceState(null, "", withBasePath(searchUrl(wanted))), 300);
     return () => clearTimeout(timer);
-  }, [address, linked]);
+  }, [address, linked, text, found]);
 
   const change = (value: string) => {
     setQuery(value);
@@ -164,9 +166,11 @@ export default function SearchResultsPage({ count }: { count: number }) {
       <figure className={`${answer && !results?.total ? "sr-only" : ""} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[24rem] lg:justify-self-end`}>
         <PageDots count={total} matches={matches} columns={29} className="hidden w-full lg:block" />
         <PageDots count={total} matches={matches} columns={49} className={`w-full lg:hidden ${answer ? "hidden" : ""}`} />
-        <figcaption role="status" className={`text-[0.9375rem] text-ink-2 lg:mt-3 ${answer ? "" : "mt-3"}`}>
-          {answer ? <span className="sr-only">Answer: {answerSummary(answer)} </span> : null}
-          {summary}
+        <figcaption className={`text-[0.9375rem] text-ink-2 lg:mt-3 ${answer ? "" : "mt-3"}`}>
+          <p role="status">
+            {answer ? <span className="sr-only">Answer: {answerSummary(answer)} </span> : null}
+            {summary}
+          </p>
         </figcaption>
       </figure>
 

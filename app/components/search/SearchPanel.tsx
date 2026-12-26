@@ -28,7 +28,11 @@ type Option = {
 };
 type Group = { label: string; name?: string; options: Option[] };
 
-export type SearchPanelHandle = { move: (step: number) => void; choose: () => boolean };
+export type SearchPanelHandle = {
+  move: (step: number) => void;
+  /** False when there is nothing to open and the form can take over */
+  choose: () => boolean;
+};
 
 export type SearchPanelProps = {
   ref?: Ref<SearchPanelHandle>;
@@ -111,12 +115,13 @@ function resultGroups({ answer, results: all }: Found, data: SearchData, query: 
     label: group,
     options: pages.slice(0, pagesPerGroup).flatMap((hit) => pageOptions(hit, results)),
   }));
-  if (results.groups.some(({ pages }) => pages.length > pagesPerGroup)) {
+  const short = shortForm(query, answer);
+  if (short !== null && results.groups.some(({ pages }) => pages.length > pagesPerGroup)) {
     groups.push({
       label: "",
       options: [{
         key: "all",
-        href: searchUrl(shortForm(query, answer) ?? query),
+        href: searchUrl(short),
         body: <span className="font-medium text-accent">Show all {all.total} pages</span>,
       }],
     });
@@ -179,7 +184,8 @@ export default function SearchPanel({ ref, listId, query, onActive, onQuery, onF
     choose() {
       const option = currentId ? document.getElementById(currentId) : null;
       option?.click();
-      return Boolean(option);
+      // An error that nobody has explained yet stays here: the address must not get a pasted password
+      return Boolean(option) || shortForm(text, null) === null;
     },
   }));
 

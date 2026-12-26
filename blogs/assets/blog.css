@@ -236,6 +236,10 @@ details[open] > summary .nav-icon--chevron {
   font-weight: 700;
   letter-spacing: -0.025em;
 }
+.site-brand img {
+  width: 2.25rem;
+  height: 2.25rem;
+}
 
 .site-nav,
 .site-nav__icons {
@@ -522,6 +526,10 @@ details[open] > summary .nav-icon--chevron {
   align-self: flex-start;
   margin-right: 0;
   font-size: 1.1875rem;
+}
+.site-legal .site-brand img {
+  width: 2rem;
+  height: 2rem;
 }
 .site-legal p {
   max-width: 44rem;

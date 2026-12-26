@@ -216,6 +216,17 @@ describe('the short form of a query', () => {
     expect(shortForm(pasted.refused, answerTo(pasted.refused))).toBe('connect ECONNREFUSED 127.0.0.1:10260');
     expect(shortForm(pasted.stage, answerTo(pasted.stage))).toBe('$changeStream');
     expect(shortForm(pasted.unknown, null)).toBeNull();
+    expect(shortForm('Error: login of bob failed', null)).toBeNull();
+  });
+
+  it('never holds a password', () => {
+    const refused = 'connect ECONNREFUSED 127.0.0.1:10260 mongodb://bob:secret@localhost';
+    expect(refused.length).toBeLessThan(80);
+    expect(shortForm(refused, answerTo(refused))).toBe('connect ECONNREFUSED 127.0.0.1:10260');
+    expect(shortForm('mongodb+srv://bob:se/cret@example.com', null)).toBeNull();
+    expect(shortForm('mongosh --username bob --password secret', null)).toBeNull();
+    expect(shortForm('docker run -e PASSWORD=secret', null)).toBeNull();
+    expect(shortForm('change a password', null)).toBe('change a password');
   });
 });
 

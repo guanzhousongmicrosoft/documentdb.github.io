@@ -31,7 +31,7 @@ export default function CompatibilityPage() {
     <main className="wrap pb-24 pt-10 sm:pt-14">
       <h1 className="t-title">What works with DocumentDB</h1>
       <p className="t-lead mt-4 max-w-[56rem]">
-        Look up a MongoDB name or paste a query. Every name in the list was run on DocumentDB&nbsp;{version}.
+        Look up a MongoDB name or paste a query. Every name in the list was run on DocumentDB {version}.
         Below it are the <a href="#drivers" className="link">tested drivers and frameworks</a>.
       </p>
       <div className="mt-8">

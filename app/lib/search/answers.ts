@@ -189,6 +189,9 @@ const soundsLikeError = /error|exception|fail|refus|denied|invalid|unknown|unrec
 // How drivers and the shell print an error, as opposed to a question that has the word in it
 const programOutput = /\b\w+(?:Error|Exception)\b\s*[:(\[]|\berror:|\bcode["']?\s*[:=]\s*\d|\berrmsg\b|\bE\d{4,5}\b|Traceback \(|^\s*at \S+ ?\(/im;
 
+// A connection string with a user, or a password given to a command
+const holdsPassword = /:\/\/\S*@|--password\b|\bpassword=/i;
+
 // Functions on the way to an error say nothing about its reason
 const stackLines = /\bat (?:async )?[\w.$<>[\] ]*\(?\S+:\d+:\d+\)?|File "[^"]+", line \d+, in \S+/g;
 
@@ -331,7 +334,7 @@ export function ask(index: PreparedIndex, answers: PreparedAnswers, query: strin
  */
 export function shortForm(query: string, answer: Answer | null): string | null {
   const text = query.trim();
-  if (text.length <= longestTyped) return text;
+  if (text.length <= longestTyped && !programOutput.test(text) && !holdsPassword.test(text)) return text;
   if (!answer) return null;
   return answer.type === "error" ? answer.query : answer.name;
 }

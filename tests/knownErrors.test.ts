@@ -211,6 +211,10 @@ Result: BulkWriteResult {
     "MongoServerError[CommandNotSupported]: Command 'mapReduce' not supported.",
     "pymongo.errors.OperationFailure: Command 'mapReduce' not supported., full error: {'ok': 0.0, 'code': 115, 'codeName': 'CommandNotSupported', 'errmsg': \"Command 'mapReduce' not supported.\"}",
   ],
+  'cursor-not-found': [
+    'MongoServerError: Cursor could not be located',
+    'MongoServerError[CursorNotFound]: Cursor not found in server',
+  ],
   'write-conflict': [
     'MongoServerError[WriteConflict]: canceling statement due to lock timeout',
     "pymongo.errors.OperationFailure: canceling statement due to lock timeout, full error: {'ok': 0.0, 'code': 112, 'codeName': 'WriteConflict', 'errmsg': 'canceling statement due to lock timeout'}",
@@ -239,7 +243,7 @@ const ordinarySearches = [
 const barePairs: [string, string][] = [
   ['11000', 'duplicate-key'], ['E11000', 'duplicate-key'], ['DuplicateKey', 'duplicate-key'], ['E11000 duplicate key error', 'duplicate-key'],
   ['ECONNREFUSED', 'connection-refused'], ['code: 18', 'authentication-failed'], ['AuthenticationFailed', 'authentication-failed'],
-  ['40324', 'unknown-stage'], ['115', 'command-not-supported'], ['CommandNotSupported', 'command-not-supported'], ['WriteConflict', 'write-conflict'],
+  ['40324', 'unknown-stage'], ['43', 'cursor-not-found'], ['115', 'command-not-supported'], ['CommandNotSupported', 'command-not-supported'], ['WriteConflict', 'write-conflict'],
   ['NoSuchTransaction', 'transaction-ended'], ['121', 'validation-failed'], ['50', 'time-limit'], ['NamespaceNotFound', 'collection-not-found'],
   ['59', 'command-not-supported'], ['CommandNotFound', 'command-not-supported'], ['40234', 'group-needs-accumulator'],
 ];

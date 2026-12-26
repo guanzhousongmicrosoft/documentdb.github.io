@@ -23,11 +23,11 @@ export default function QueryField({ value, onChange, onClear, placeholder, mark
   const isCode = lines.length > 1;
   // Lines of code scroll sideways, so that their numbers stay beside them. One long line wraps.
   const wrapping = isCode ? "whitespace-pre" : "whitespace-pre-wrap [overflow-wrap:anywhere]";
-  // The button that clears the field stands beside the code, so that no line runs under it
+  // The button that clears the field stands beside the code, or above it on a phone, so that no line runs under it
   const padding = isCode ? "" : "pr-14";
   return (
     <div className="relative overflow-hidden rounded-lg border border-control bg-paper focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-      <div className={`grid max-h-[26rem] grid-cols-[auto_minmax(0,1fr)] overflow-y-auto ${isCode ? "pr-14" : ""}`}>
+      <div className={`grid max-h-[26rem] grid-cols-[auto_minmax(0,1fr)] overflow-y-auto ${isCode ? "max-sm:pt-8 sm:pr-14" : ""}`}>
         {isCode && (
           <ol aria-hidden="true" className="select-none py-3.5 pl-3 text-right font-mono text-[0.875rem] leading-7 text-ink-3">
             {lines.map((_, i) => (
