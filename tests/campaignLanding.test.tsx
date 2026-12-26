@@ -79,7 +79,7 @@ describe('landing navigation', () => {
     const html = renderToStaticMarkup(createElement(Navbar));
     expect(html).toContain('<nav');
     expect(html).toContain('DocumentDB Logo');
-    expect(html).toContain('Install &amp; Download');
+    expect(html).toContain('>Install</a>');
   });
 });
 

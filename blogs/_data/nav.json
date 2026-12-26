@@ -1,8 +1,7 @@
 {
   "links": [
-    { "label": "Why documents?", "href": "/why-document-databases" },
     { "label": "Docs", "href": "/docs" },
-    { "label": "Install & Download", "href": "/packages" },
+    { "label": "Install", "href": "/packages" },
     { "label": "AI", "href": "/ai" },
     { "label": "Kubernetes", "href": "/kubernetes-operator" },
     {
@@ -18,8 +17,9 @@
       ]
     },
     {
-      "label": "News",
+      "label": "Learn",
       "items": [
+        { "label": "Why documents?", "href": "/why-document-databases" },
         { "label": "Announcements", "href": "/announcements/", "section": "announcements" },
         { "label": "Blogs", "href": "/blogs/", "section": "blogs" }
       ]

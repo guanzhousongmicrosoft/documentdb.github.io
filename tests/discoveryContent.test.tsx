@@ -52,10 +52,12 @@ describe("static discovery content", () => {
     const html = renderToStaticMarkup(createElement(PackagesPage));
     expect(html).toContain('aria-label="Static installation quickstarts"');
     expect(html).toContain("not commands customized from this URL");
-    expect(html).toContain("docker run");
-    expect(html).toContain("-p 127.0.0.1:10260:10260");
-    expect(html).toContain("sudo apt install");
-    expect(html).toContain("sudo dnf install");
+    // Commands are highlighted, so their words sit in separate elements
+    const text = html.replace(/<[^>]+>/g, "");
+    expect(text).toContain("docker run");
+    expect(text).toContain("-p 127.0.0.1:10260:10260");
+    expect(text).toContain("sudo apt install");
+    expect(text).toContain("sudo dnf install");
     expect(html).toContain("documentdb-setup");
     expect(html).toContain("asks before reusing");
     expect(html).toContain("reapplies the supplied password");

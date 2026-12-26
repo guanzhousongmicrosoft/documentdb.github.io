@@ -32,9 +32,13 @@
   flex-shrink: 0;
 }
 
-:global(body):has(.root[data-layout="prompt"]) > :global(main) {
+:global(body):has(.root[data-layout="prompt"]) > :global(#content) {
   flex: 1;
   min-height: 0;
+}
+
+:global(body):has(.root[data-layout="prompt"]) > :global(#content) > :global(main) {
+  height: 100%;
 }
 
 .root[data-layout="prompt"] {

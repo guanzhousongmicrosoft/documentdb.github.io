@@ -1,21 +1,18 @@
-import Link from "next/link";
 import { documentdbLocalPrivacyUrl, documentdbLocalV1PrivacyUrl } from "../services/externalLinks";
-
-const linkClass = "text-blue-300 underline decoration-blue-300/40 underline-offset-4 hover:text-blue-200";
+import NavAnchor from "./NavAnchor";
 
 // The documentdb-local image reports usage by default from 1.0, so every Docker start command shows the opt-out.
 export default function TelemetryNote({ image = "latest" }: { image?: "latest" | "1.0" }) {
   return (
-    <p className="mt-2 text-xs leading-5 text-gray-400">
+    <p className="mt-3 text-[0.9375rem] leading-normal text-ink-2 text-pretty">
       The image sends usage telemetry by default. Add{" "}
-      <code className="text-gray-300 [overflow-wrap:anywhere]">-e DOCUMENTDB_USAGE_TELEMETRY=false</code> before the image name to
+      <code className="font-mono text-[0.92em] text-ink [overflow-wrap:anywhere]">-e DOCUMENTDB_USAGE_TELEMETRY=false</code> before the image name to
       turn it off.{" "}
       {image === "latest" && (
-        <>Gateway metrics are separate. Pass <code>--enable-telemetry true</code> after the image name to export them over OTLP.{" "}</>
+        <>Gateway metrics are separate. Pass <code className="font-mono text-[0.92em] text-ink">--enable-telemetry true</code> after the image name to export them over OTLP.{" "}</>
       )}
-      <Link href="/docs/documentdb-local#usage-telemetry" className={linkClass}>What is sent</Link>
-      {" · "}
-      <a href={image === "latest" ? documentdbLocalPrivacyUrl : documentdbLocalV1PrivacyUrl} className={linkClass}>Privacy statement</a>
+      See <NavAnchor className="link" link={{ label: "what is sent", href: "/docs/documentdb-local#usage-telemetry" }} /> and
+      the <NavAnchor className="link" link={{ label: "privacy statement", href: image === "latest" ? documentdbLocalPrivacyUrl : documentdbLocalV1PrivacyUrl }} />.
     </p>
   );
 }

@@ -1,0 +1,88 @@
+/*
+ * Design tokens shared by the Next.js pages (imported in app/globals.css) and
+ * the Jekyll pages (imported in blog.css). Components use the names, never the
+ * values, so light and dark stay in step. The visitor's system setting decides
+ * which set applies.
+ *
+ * Text tokens keep at least 4.5:1 contrast on paper, sunken and soft.
+ */
+:root {
+  color-scheme: light dark;
+
+  --paper: #ffffff;
+  --sunken: #f3f4f7;
+  --raised: #ffffff;
+  --ink: #15171c;
+  --ink-2: #4a505b;
+  --ink-3: #636a76;
+  --rule: #dde0e6;
+  --control: #868d99;
+
+  /* The logo's blue. Links, primary buttons, selection, and query matches. */
+  --accent: #0061cf;
+  --accent-press: #004ea8;
+  --on-accent: #ffffff;
+  --soft: #e6f0fd;
+
+  --ok: #1b6e33;
+  --warn: #8a5300;
+  --danger: #b3261e;
+
+  /* One colour per data type, wherever a document or query is shown */
+  --code-key: #15171c;
+  --code-string: #1b6e33;
+  --code-number: #a34100;
+  --code-constant: #7a35ad;
+  --code-date: #046a72;
+  --code-operator: #0b5cad;
+  --code-mark: #4a505b;
+  --code-comment: #636a76;
+
+  --dot: #8e95a2;
+  --dot-quiet: #d5d9e0;
+  --shadow: 0 1px 2px rgb(21 23 28 / 0.08), 0 12px 32px -8px rgb(21 23 28 / 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121317;
+    --sunken: #1b1d22;
+    --raised: #202228;
+    --ink: #eceef2;
+    --ink-2: #b4bac5;
+    --ink-3: #9199a5;
+    --rule: #2d3037;
+    --control: #6d7480;
+
+    --accent: #66acff;
+    --accent-press: #8fc3ff;
+    --on-accent: #0b1220;
+    --soft: #172a42;
+
+    --ok: #83d597;
+    --warn: #f1bf6a;
+    --danger: #ff9a90;
+
+    --code-key: #eceef2;
+    --code-string: #83d597;
+    --code-number: #ffb27a;
+    --code-constant: #d3aeff;
+    --code-date: #6fd3da;
+    --code-operator: #8cc0ff;
+    --code-mark: #b4bac5;
+    --code-comment: #9199a5;
+
+    --dot: #6a717d;
+    --dot-quiet: #33373f;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.7);
+  }
+}
+
+/* Visitors who ask their system for more contrast get firmer secondary text and rules */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
+    --rule: var(--control);
+  }
+}

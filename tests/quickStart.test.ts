@@ -3,17 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import Home from '../app/page';
 import Markdown from '../app/components/Markdown';
+import QuickStartTabs from '../app/components/QuickStartTabs';
 import {
   headingAnchor,
   vscodeExistingConnectionSectionAnchor,
   vscodeExistingConnectionSectionTitle,
 } from '../app/lib/docsAnchors';
 import { getArticleByPath } from '../app/services/articleService';
-import { documentdbVsCodeLocalQuickStartDeepLink } from '../app/services/externalLinks';
+import { documentdbLocalPrivacyUrl, documentdbVsCodeLocalQuickStartDeepLink } from '../app/services/externalLinks';
 
-const html = renderToStaticMarkup(createElement(Home));
-const cardStart = html.indexOf('id="run-with-docker"');
-const card = html.slice(cardStart, html.indexOf('</section>', cardStart));
+// The component on its own, so these checks do not depend on the rest of the page
+const card = renderToStaticMarkup(createElement(QuickStartTabs));
 const vscodeGuideUrl = '/docs/getting-started/vscode-quickstart';
 const existingConnectionUrl = `${vscodeGuideUrl}#${vscodeExistingConnectionSectionAnchor}`;
 
@@ -39,154 +39,140 @@ const guideHtml = renderToStaticMarkup(
   }),
 );
 
-describe('homepage local quick start', () => {
-  it('preserves the public anchor and selects the Docker command by default', () => {
-    expect(cardStart).toBeGreaterThan(-1);
+const textOf = (markup: string) => markup
+  .replace(/<[^>]+>/g, '')
+  .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&#x27;', "'").replaceAll('&quot;', '"')
+  .replaceAll('&amp;', '&');
 
+const commands = [...card.matchAll(/<pre\b[\s\S]*?<\/pre>/g)].map(([markup]) => textOf(markup));
+
+describe('homepage local quick start', () => {
+  it('keeps the public anchor on the home page', () => {
+    expect(renderToStaticMarkup(createElement(Home))).toContain('id="run-with-docker"');
+  });
+
+  it('selects the Docker command by default and wires each tab to its panel', () => {
+    expect(card).toContain('role="tablist"');
     for (const id of ['command', 'guided']) {
       const selected = id === 'command';
-      const tab = card.match(
-        new RegExp(`<button\\b[^>]*id="quickstart-tab-${id}"[^>]*>`),
-      )?.[0];
-      expect(tab).toBeDefined();
+      const tab = card.match(new RegExp(`<button\\b[^>]*id="quickstart-tab-${id}"[^>]*>`))?.[0];
+      expect(tab).toContain('role="tab"');
       expect(tab).toContain(`aria-selected="${selected}"`);
       expect(tab).toContain(`aria-controls="quickstart-panel-${id}"`);
       expect(tab).toContain(`tabindex="${selected ? 0 : -1}"`);
 
-      const panelTag = card.match(
-        new RegExp(`<div\\b[^>]*id="quickstart-panel-${id}"[^>]*>`),
-      )?.[0];
+      const panelTag = card.match(new RegExp(`<div\\b[^>]*id="quickstart-panel-${id}"[^>]*>`))?.[0];
       expect(panelTag).toContain('role="tabpanel"');
       expect(panelTag).toContain(`aria-labelledby="quickstart-tab-${id}"`);
+      // Hidden from everyone until its tab is selected, but shown where scripts are off
       if (selected) {
-        expect(panelTag).not.toContain('hidden=""');
+        expect(panelTag).not.toContain('hidden');
       } else {
-        expect(panelTag).toContain('hidden=""');
+        expect(panelTag).toContain('hidden noscript:block');
       }
     }
   });
 
-  it('preserves the loopback binding, quoted placeholders, and official image', () => {
-    const command = panel('command');
-    expect(command).toContain('-p 127.0.0.1:10260:10260');
-    expect(command).not.toContain('-p 10260:10260 ');
-    expect(command).toContain("-e USERNAME=&#x27;&lt;YOUR_USERNAME&gt;&#x27;");
-    expect(command).toContain("-e PASSWORD=&#x27;&lt;YOUR_PASSWORD&gt;&#x27;");
-    expect(command).not.toContain('--password');
-    expect(command).toContain('ghcr.io/documentdb/documentdb/documentdb-local:latest');
-    expect(command).not.toContain('--init-data');
+  it('starts the official image on loopback with placeholders in the static page', () => {
+    const [start] = commands;
+    expect(start).toContain('-p 127.0.0.1:10260:10260');
+    expect(start).not.toMatch(/-p 10260:10260/);
+    expect(start).toContain("-e USERNAME='<YOUR_USERNAME>'");
+    expect(start).toContain("-e PASSWORD='<YOUR_PASSWORD>'");
+    expect(start).not.toContain('--password');
+    expect(start).toContain('ghcr.io/documentdb/documentdb/documentdb-local:latest');
   });
 
-  it('labels setup workflows and identifies the extension before selection', () => {
-    const selector = card.slice(
-      card.indexOf('role="tablist"'),
-      card.indexOf('role="tabpanel"'),
-    );
-    expect(selector).toContain('Docker command');
-    expect(selector).toContain('Run it yourself');
-    expect(selector).toContain('Guided setup');
-    expect(selector).toContain('VS Code extension');
-    expect(selector).not.toContain('>Terminal<');
-    expect(selector).not.toContain('>VS Code<');
-    expect(card).not.toContain('Want a GUI?');
-    expect(card).not.toContain('connects to this container too');
+  it('puts no password in the static page', () => {
+    const field = card.match(/<label[^>]*for="([^"]+)"[^>]*>Password<\/label>/)?.[1];
+    const input = card.match(new RegExp(`<input[^>]*id="${field}"[^>]*>`))?.[0];
+    expect(input).toContain('value=""');
   });
 
-  it('states the shared Docker requirement once, outside either panel', () => {
-    const requirement = 'Both options require Docker.';
-    expect(card.split(requirement)).toHaveLength(2);
-    expect(card.indexOf(requirement)).toBeLessThan(card.indexOf('role="tablist"'));
-    expect(panel('command')).not.toContain(requirement);
-    expect(panel('guided')).not.toContain(requirement);
-    expect(panel('guided')).not.toContain('Linux containers');
+  it('gives a page without scripts no controls that do nothing', () => {
+    // Everything interactive sits in an element that the noscript variant removes
+    expect(card.match(/<div\b[^>]*role="tablist"[^>]*>/)?.[0]).toContain('noscript:hidden');
+    expect(card.match(/<fieldset\b[^>]*>/)?.[0]).toMatch(/disabled=""/);
+    expect(card.match(/<fieldset\b[^>]*>/)?.[0]).toContain('noscript:hidden');
+    const copyButtons = card.match(/aria-label="Copy: /g) ?? [];
+    expect(copyButtons).toHaveLength(commands.length);
+    expect(card.match(/<div class="no-print noscript:hidden[^"]*"><button/g)).toHaveLength(commands.length);
   });
 
-  it('opens the Linux packages guide from below both panels, not before the default path', () => {
+  it('shows the commands in the order they are used', () => {
+    expect(commands.map((command) => command.split(/\s/, 2).join(' '))).toEqual([
+      'docker run', 'docker exec', 'use StoreData', expect.stringMatching(/^mongodb:/), 'docker rm',
+    ]);
+  });
+
+  it('labels both ways and identifies the extension before selection', () => {
+    const selector = card.slice(card.indexOf('role="tablist"'), card.indexOf('role="tabpanel"'));
+    for (const text of ['Docker command', 'Run it yourself', 'Guided setup', 'VS Code extension']) {
+      expect(selector).toContain(text);
+    }
+  });
+
+  it('states the shared Docker requirement once, before the tabs', () => {
+    const text = textOf(card);
+    expect(text.split('Both ways need Docker.')).toHaveLength(2);
+    expect(textOf(card.slice(0, card.indexOf('role="tablist"')))).toContain('Both ways need Docker.');
+  });
+
+  it('offers the Linux packages guide once, below both ways', () => {
     const href = 'href="/docs/getting-started/packages"';
-    const link = card.indexOf(href);
     expect(card.split(href)).toHaveLength(2);
+    const link = card.indexOf(href);
     expect(link).toBeGreaterThan(card.indexOf('id="quickstart-panel-guided"'));
-    // Closes the guided panel and the tabs wrapper, so the footer is visible from either tab.
-    expect(card.slice(0, card.lastIndexOf('<p', link))).toMatch(/<\/div><\/div>$/);
     expect(card.slice(link)).toMatch(/^href="[^"]+"[^>]*>Linux packages guide</);
+    // Both panels are closed again, so the line shows whichever tab is selected
+    const before = card.slice(0, link);
+    const depth = (before.match(/<div\b/g) ?? []).length - (before.match(/<\/div>/g) ?? []).length;
+    expect(depth).toBe(1);
   });
 
-  it('explains manual control and guided provisioning rather than editor choice', () => {
-    expect(card).toContain('Run it yourself');
-    expect(panel('guided')).toContain(
-      'creates your local database, generates credentials, and saves a connection',
-    );
-    expect(card).not.toContain('smoothest experience');
+  it('says what usage telemetry the image sends and links the details', () => {
+    const command = panel('command');
+    expect(command).toContain('Send usage telemetry');
+    expect(command).toContain('version, platform, and CPU architecture');
+    expect(command).toContain('href="/docs/documentdb-local#usage-telemetry"');
+    expect(command).toContain(`href="${documentdbLocalPrivacyUrl}"`);
+    expect(panel('guided')).toContain('The image sends usage telemetry by default.');
+  });
+
+  it('describes the guided setup as it is', () => {
+    const guided = textOf(panel('guided'));
+    expect(guided).toContain('creates your local database, generates credentials, and saves a connection');
+    expect(guided).toContain('Nothing is downloaded until you confirm.');
+    expect(guided).toContain('When setup finishes, select Open Connection.');
+    expect(guided).toContain('10260, or the next free one');
     expect(card).not.toContain('One click');
-    expect(card).not.toContain('300 MB');
   });
 
-  it('offers one guided launch action with an honest editor and extension caption', () => {
-    expect(documentdbVsCodeLocalQuickStartDeepLink).toBe(
-      'vscode://ms-azuretools.vscode-documentdb/local',
-    );
+  it('offers one guided launch action, with VS Code itself as the only thing to get first', () => {
+    expect(documentdbVsCodeLocalQuickStartDeepLink).toBe('vscode://ms-azuretools.vscode-documentdb/local');
     const guided = panel('guided');
-    const launch = guided.match(
-      /<a\b[^>]*>Set up in VS Code<\/a>/,
-    )?.[0];
+    const launch = guided.match(/<a\b[^>]*>Set up in VS Code<\/a>/)?.[0];
     expect(launch).toContain(`href="${documentdbVsCodeLocalQuickStartDeepLink}"`);
     expect(launch).toContain('aria-describedby="quickstart-vscode-setup-caption"');
     expect(card.split(`href="${documentdbVsCodeLocalQuickStartDeepLink}"`)).toHaveLength(2);
 
     const captionStart = guided.indexOf('id="quickstart-vscode-setup-caption"');
     const caption = guided.slice(captionStart, guided.indexOf('</p>', captionStart));
-    // One click covers VS Code with or without the extension; only VS Code itself must come first.
-    expect(caption).toMatch(
-      /Don&#x27;t have VS Code\? <a [^>]*href="https:\/\/code\.visualstudio\.com\/">Download it<\/a> first\./,
-    );
-    expect(caption).not.toContain('marketplace.visualstudio.com');
-    expect(caption).not.toContain('vscode:extension/');
-    expect(guided).not.toContain('>Install the extension</');
-  });
-
-  it('keeps both workflows concise without numbered steps', () => {
-    const command = panel('command');
-    const guided = panel('guided');
-    const editCredentials = 'Replace the username and password, then run the command.';
-    const connect = 'Then connect with your preferred client.';
-    expect(command).not.toContain('<ol');
-    expect(command.split(editCredentials)).toHaveLength(2);
-    expect(command.indexOf(editCredentials)).toBeLessThan(command.indexOf('<pre'));
-    expect(command.indexOf(connect)).toBeGreaterThan(command.indexOf('</pre>'));
-    expect(command.indexOf('Docker setup guide')).toBeGreaterThan(command.indexOf(connect));
-    expect(command).not.toContain('Connect on 127.0.0.1:10260 with your app');
-    expect(command).not.toContain('Run your first query.');
-    expect(guided).not.toContain('<ol');
-    expect(guided).not.toContain('Confirm the prompts');
-    expect(guided).not.toContain('select Continue');
-    expect(guided).not.toContain('select Start DocumentDB Local');
-    expect(guided).toContain('When setup finishes, select Open Connection.');
-    expect(guided).not.toContain('Sample data is enabled by default.');
+    expect(caption).toMatch(/Don&#x27;t have VS Code\? <a [^>]*href="https:\/\/code\.visualstudio\.com\/"[^>]*>Download it<\/a> first\./);
+    expect(card).not.toContain('marketplace.visualstudio.com');
+    expect(card).not.toContain('vscode:extension/');
   });
 
   it('leaves extension versions in the guide, not the homepage', () => {
-    expect(card).not.toMatch(/version \d+\.\d+\.\d+/i);
-    expect(card).not.toMatch(/\d+\.\d+\.\d+ or (later|newer|above)/i);
-    expect(card).not.toMatch(/\bv\d+\.\d+\.\d+\b/);
+    expect(textOf(card).replaceAll('127.0.0.1', '')).not.toMatch(/\d+\.\d+\.\d+/);
   });
 
-  it('exports a permanent full-guide link for each path without timed retry UI', () => {
-    expect(panel('command')).toContain('href="/docs/getting-started/docker"');
-    expect(panel('command')).toContain('Docker setup guide');
-    expect(panel('guided')).toContain(`href="${vscodeGuideUrl}"`);
-    expect(panel('guided')).toContain('VS Code setup guide');
-    expect(panel('guided').indexOf('>VS Code setup guide</a>')).toBeGreaterThan(
-      panel('guided').indexOf('When setup finishes, select Open Connection'),
-    );
-    expect(card).not.toContain('Nothing happened?');
-    expect(card).not.toContain('Not working in VS Code?');
-    expect(panel('guided')).not.toContain('role="status"');
+  it('links the full guide for each way', () => {
+    expect(panel('command')).toMatch(/href="\/docs\/getting-started\/docker"[^>]*>Docker setup guide</);
+    expect(panel('guided')).toMatch(new RegExp(`href="${vscodeGuideUrl}"[^>]*>VS Code setup guide<`));
   });
 
-  it('omits the existing-instance footer from the homepage', () => {
-    expect(card).not.toContain('id="quickstart-existing-connection"');
-    expect(card).not.toContain('Already running DocumentDB?');
-    expect(card).not.toContain('Connect your existing instance in VS Code.');
+  it('leaves connecting an existing instance to the guide', () => {
     expect(card).not.toContain(`href="${existingConnectionUrl}"`);
   });
 });

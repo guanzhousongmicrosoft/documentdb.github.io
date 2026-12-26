@@ -1,14 +1,374 @@
 @import "tailwindcss";
+@import "../blogs/assets/tokens.css";
 
-:root {
-  --background: 0 0% 8%;
-  --foreground: 0 0% 95%;
-  --card: 0 0% 12%;
-  --card-foreground: 0 0% 95%;
-  --border: 0 0% 20%;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-accent-press: var(--accent-press);
+  --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-text), system-ui, sans-serif;
+  --font-display: var(--font-headline), Georgia, serif;
+  --font-mono: var(--font-code), ui-monospace, Menlo, Consolas, monospace;
+
+  --shadow-menu: var(--shadow);
 }
 
-body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  code,
+  kbd,
+  pre {
+    font-variant-ligatures: none;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .skip-link {
+    position: absolute;
+    left: -100vw;
+    z-index: 60;
+    padding: 0.75rem 1.25rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .skip-link:focus {
+    left: 0;
+  }
+  #content:focus {
+    outline: none;
+  }
+
+  /* The toolbar floats above the content, so it is the one translucent surface */
+  .toolbar {
+    background: var(--paper);
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    @media (prefers-reduced-transparency: no-preference) {
+      .toolbar {
+        background: color-mix(in srgb, var(--paper) 78%, transparent);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        backdrop-filter: saturate(180%) blur(20px);
+      }
+    }
+  }
+
+  /* Vertical rhythm between the chapters of a page */
+  .chapter {
+    padding-block: clamp(4.5rem, 3rem + 6vw, 9rem);
+  }
+
+  /* Page frame: one content width and one gutter everywhere */
+  .wrap {
+    width: 100%;
+    max-width: 84rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+  }
+
+  /* Four headline sizes, all in the slab */
+  .t-display,
+  .t-title,
+  .t-heading,
+  .t-subheading {
+    font-family: var(--font-display);
+    color: var(--ink);
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .t-display {
+    font-weight: 700;
+    /* 9.8vw keeps the home page headline on three lines down to 320px */
+    font-size: max(1.5rem, min(9.8vw, 1rem + 5.4vw, 5.25rem));
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .t-title {
+    font-weight: 700;
+    font-size: clamp(min(2.125rem, 11vw), 1.2rem + 3.2vw, 3.75rem);
+    line-height: 1.04;
+    letter-spacing: -0.026em;
+  }
+  .t-heading {
+    font-weight: 700;
+    font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+  }
+  .t-subheading {
+    font-weight: 650;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+  }
+  .t-lead {
+    font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+    line-height: 1.5;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+
+  /* One filled button per view; everything else is bordered or a link */
+  .btn,
+  .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.125rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    text-align: center;
+    touch-action: manipulation;
+  }
+  .btn {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .btn:active {
+    background: var(--accent-press);
+  }
+  .btn-quiet {
+    border: 1px solid var(--control);
+    color: var(--ink);
+  }
+  .btn-quiet:active {
+    background: var(--sunken);
+  }
+  .btn:disabled,
+  .btn-quiet:disabled {
+    opacity: 0.55;
+  }
+  @media (forced-colors: active) {
+    .btn {
+      border: 1px solid;
+    }
+  }
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      background: var(--accent-press);
+    }
+    .btn-quiet:hover:not(:disabled) {
+      background: var(--sunken);
+    }
+  }
+
+  .link {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    text-underline-offset: 0.2em;
+  }
+  .link:active {
+    color: var(--accent-press);
+  }
+  @media (hover: hover) {
+    .link:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--control);
+    border-radius: 0.5rem;
+    background: var(--paper);
+    color: var(--ink);
+    /* iOS zooms into anything smaller */
+    font-size: 1rem;
+  }
+  .input::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+
+  /* Segmented control: a few closely related choices, one selected */
+  .segments {
+    display: inline-flex;
+    max-width: 100%;
+    padding: 0.1875rem;
+    gap: 0.125rem;
+    border-radius: 0.625rem;
+    background: var(--sunken);
+  }
+  .segment {
+    min-height: 2.375rem;
+    padding: 0.25rem clamp(0.5rem, 3vw, 0.875rem);
+    border-radius: 0.4375rem;
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-align: center;
+  }
+  .segment[aria-selected="true"],
+  .segment[aria-pressed="true"],
+  .segment[aria-checked="true"] {
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--rule), 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+  @media (pointer: coarse) {
+    .segment {
+      min-height: 2.75rem;
+    }
+  }
+  @media (forced-colors: active) {
+    .segment[aria-selected="true"],
+    .segment[aria-pressed="true"],
+    .segment[aria-checked="true"] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+
+  /* The field of documents. Its height follows the same column steps as columnsFor(). */
+  .field {
+    position: relative;
+    container-type: inline-size;
+  }
+  .field-space {
+    aspect-ratio: 36 / 28;
+  }
+  @container (min-width: 500px) {
+    .field-space {
+      aspect-ratio: 48 / 21;
+    }
+  }
+  @container (min-width: 720px) {
+    .field-space {
+      aspect-ratio: 56 / 18;
+    }
+  }
+  @container (min-width: 1040px) {
+    .field-space {
+      aspect-ratio: 72 / 14;
+    }
+  }
+  /* The canvas reaches past the grid, so the drum and the magnified dots have room */
+  .field-canvas {
+    position: absolute;
+    left: 0;
+    top: -104px;
+    width: 100%;
+    height: calc(100% + 208px);
+    pointer-events: none;
+  }
+
+  /* Scroll story: the drawing stays put while the text moves past it */
+  .stack-stage {
+    position: sticky;
+    top: 3.875rem;
+    z-index: 1;
+    height: 46svh;
+    background: var(--sunken);
+  }
+  .stack-step {
+    display: flex;
+    align-items: center;
+    min-height: 50svh;
+  }
+  .stack-start {
+    min-height: 8svh;
+  }
+  .stack-text {
+    min-width: 0;
+    max-width: 26rem;
+  }
+  @media (min-width: 64rem) {
+    .stack {
+      display: grid;
+    }
+    .stack-stage,
+    .stack-steps {
+      grid-area: 1 / 1;
+    }
+    .stack-stage {
+      align-self: start;
+      height: calc(100svh - 3.875rem);
+      background: none;
+      z-index: 0;
+    }
+    .stack-steps {
+      position: relative;
+      pointer-events: none;
+    }
+    .stack-text {
+      pointer-events: auto;
+    }
+    .stack-step {
+      min-height: 68svh;
+    }
+    .stack-start {
+      min-height: 60svh;
+    }
+    .stack-step:last-child {
+      min-height: calc(100svh - 3.875rem);
+    }
+  }
+
+  .code {
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    tab-size: 2;
+  }
+  .tok-key { color: var(--code-key); }
+  .tok-string { color: var(--code-string); }
+  .tok-number { color: var(--code-number); }
+  .tok-constant { color: var(--code-constant); }
+  .tok-date { color: var(--code-date); }
+  .tok-operator { color: var(--code-operator); }
+  .tok-name { color: var(--code-key); font-weight: 600; }
+  .tok-mark { color: var(--code-mark); }
+  .tok-comment { color: var(--code-comment); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }

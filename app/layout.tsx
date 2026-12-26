@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
+import { codeFont, headlineFont, textFont } from "./fonts";
 import AnnouncementBar from "./components/AnnouncementBar";
 import Navbar from "./components/Navbar";
+import SiteFooter from "./components/SiteFooter";
 import { getMetadata } from "./services/metadataService";
 import StructuredData, { projectStructuredData } from "./components/StructuredData";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = getMetadata({
   title: 'DocumentDB - Open Source Document Database', 
@@ -19,22 +18,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
+    <html lang="en" className={`${headlineFont.variable} ${textFont.variable} ${codeFont.variable}`}>
+      <body className="font-sans antialiased">
         <StructuredData data={projectStructuredData} />
+        <a href="#content" className="skip-link">Skip to content</a>
         <AnnouncementBar />
         <Navbar />
-        {children}
-        <footer className="bg-neutral-900 border-t border-neutral-700">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-            <div className="text-center">
-              <p className="text-gray-400 text-sm">
-                Copyright © DocumentDB a Series of LF Projects, LLC.
-                For web site terms of use, trademark policy and other project policies please see https://lfprojects.org.
-              </p>
-            </div>
-          </div>
-        </footer>
+        <div id="content" tabIndex={-1}>{children}</div>
+        <SiteFooter />
       </body>
     </html>
   );
