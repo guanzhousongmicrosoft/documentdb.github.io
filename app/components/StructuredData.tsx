@@ -20,7 +20,7 @@ export const projectStructuredData = {
       "@type": "SoftwareSourceCode",
       "@id": softwareId,
       name: "DocumentDB",
-      description: "An MIT-licensed, open-source, MongoDB-compatible document database built on PostgreSQL.",
+      description: "An MIT-licensed, open-source, Mongo API compatible document database built on PostgreSQL.",
       url: `${siteUrl}/`,
       codeRepository: "https://github.com/documentdb/documentdb",
       license: "https://opensource.org/license/mit",

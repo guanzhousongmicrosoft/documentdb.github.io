@@ -51,7 +51,7 @@ export default function Layers({ diagram }: { diagram: string }) {
             {/* The line runs behind the shapes, from the middle of the first to the middle of the last */}
             <span aria-hidden="true" className="absolute inset-y-0 left-[min(3.375rem,14vw)] w-[1.75px] -translate-x-1/2 bg-ink group-first:top-1/2 group-last:bottom-1/2 forced-colors:bg-[CanvasText]" />
             {isPassing ? <span /> : <Shape bands={drums[step]} />}
-            <span className={isPassing ? "text-ink-2" : "font-display text-[1.125rem] font-semibold leading-snug"}>{step}</span>
+            <span className={isPassing ? "text-ink-2" : "text-[1.125rem] font-semibold leading-snug"}>{step}</span>
           </li>
         );
       })}

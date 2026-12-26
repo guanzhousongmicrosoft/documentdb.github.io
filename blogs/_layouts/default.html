@@ -79,7 +79,6 @@
     <link rel="alternate" type="application/atom+xml" title="DocumentDB Blog" href="{{ '/blogs/feed.xml' | relative_url }}">
     <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="128x128" type="image/x-icon">
     <link rel="apple-touch-icon" href="{{ '/apple-icon.png' | relative_url }}" sizes="180x180" type="image/png">
-    <link rel="preload" href="{{ '/blogs/assets/fonts/bitter.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ '/blogs/assets/fonts/atkinson-hyperlegible-next.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ '/blogs/assets/blog.css' | relative_url }}">
   </head>
@@ -90,8 +89,8 @@
 
     <a class="skip-link" href="#content">Skip to content</a>
     <aside aria-label="Announcement">
-      <a class="release-bar" href="{{ '/#check' | relative_url }}">
-        <span class="wrap">Moving from MongoDB? <span class="link">Check your app first</span></span>
+      <a class="release-bar" href="{{ '/v1/' | relative_url }}">
+        <span class="wrap">DocumentDB 1.0 is here. <span class="link">See what's new</span></span>
       </a>
     </aside>
     <header class="site-header">
@@ -162,31 +161,19 @@
     <footer class="site-footer">
       <div class="wrap">
         <nav class="site-map" aria-label="Site map">
-          {%- for column in site.data.footer.columns %}
-          {%- assign column_id = column.title | downcase | replace: ' ', '-' | prepend: 'site-map-' %}
-          <div>
-            <p id="{{ column_id }}">{{ column.title }}</p>
-            <ul aria-labelledby="{{ column_id }}">
-              {%- for link in column.links %}
-              <li>
-                {%- if link.href contains '://' -%}
-                <a href="{{ link.href | escape }}" target="_blank" rel="noopener noreferrer">{{ link.label | escape }}</a>
-                {%- else -%}
-                <a href="{{ link.href | relative_url }}">{{ link.label | escape }}</a>
-                {%- endif -%}
-              </li>
-              {%- endfor %}
-            </ul>
-          </div>
-          {%- endfor %}
+          <ul>
+            {%- for link in site.data.footer.links %}
+            <li>
+              {%- if link.href contains '://' -%}
+              <a href="{{ link.href | escape }}" target="_blank" rel="noopener noreferrer">{{ link.label | escape }}</a>
+              {%- else -%}
+              <a href="{{ link.href | relative_url }}">{{ link.label | escape }}</a>
+              {%- endif -%}
+            </li>
+            {%- endfor %}
+          </ul>
         </nav>
-        <div class="site-legal">
-          <a class="site-brand" href="{{ home_href }}">
-            <img src="{{ logo_href }}" alt="" width="32" height="32">
-            DocumentDB
-          </a>
-          <p>{{ site.data.footer.copyright }} {{ site.data.footer.policies }} <a class="link" href="https://lfprojects.org">https://lfprojects.org</a>.</p>
-        </div>
+        <p class="site-legal">{{ site.data.footer.copyright }} {{ site.data.footer.policies }} <a class="link" href="https://lfprojects.org">https://lfprojects.org</a>.</p>
       </div>
     </footer>
 

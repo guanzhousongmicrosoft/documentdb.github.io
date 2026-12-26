@@ -18,11 +18,11 @@ const links: (SiteLink | NavGroup)[] = nav.links;
 const iconLinks: NavIconLink[] = nav.icons;
 
 const barLink =
-  "relative flex min-h-11 items-center gap-1 rounded-md px-2.5 text-[1rem] font-medium text-ink-2 hover:text-ink "
-  + "aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2.5 "
+  "relative flex min-h-11 items-center gap-1 rounded-md px-2 text-[1rem] font-medium whitespace-nowrap text-ink-2 hover:text-ink "
+  + "aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2 "
   + "aria-[current=page]:after:-bottom-[0.5625rem] aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-accent "
   // A menu holds the current page, but is not a page itself
-  + "data-current:text-ink data-current:after:absolute data-current:after:inset-x-2.5 "
+  + "data-current:text-ink data-current:after:absolute data-current:after:inset-x-2 "
   + "data-current:after:-bottom-[0.5625rem] data-current:after:h-0.5 data-current:after:bg-accent";
 const menuRow =
   "flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-[1rem] text-ink hover:bg-sunken aria-[current=page]:font-semibold";
@@ -33,7 +33,7 @@ const trim = (path: string) => path.replace(/\/+$/, "") || "/";
 const addresses = links.flatMap((item) => ("items" in item ? item.items : [item]))
   .flatMap(({ href }) => (isExternal(href) ? [] : [trim(href)]));
 
-/** The link that leads closest to a page. The guide on moving lies under /docs, but it has a link of its own. */
+/** The link that leads closest to a page */
 function currentLink(pathname: string | null) {
   const here = trim(pathname ?? "");
   return addresses
@@ -111,7 +111,7 @@ export default function Navbar() {
       className="toolbar no-print sticky top-0 z-50 border-b border-rule [@media(max-height:20rem)]:relative"
     >
       <div className="wrap flex h-[3.875rem] items-center gap-3">
-        <Link href="/" onClick={closeMenu} className="mr-2 max-[11rem]:mr-0 flex min-h-11 shrink-0 items-center gap-2 font-display text-[1.3125rem] font-bold tracking-tight text-ink xl:mr-5">
+        <Link href="/" onClick={closeMenu} className="mr-2 max-[11rem]:mr-0 flex min-h-11 shrink-0 items-center gap-2 text-[1.3125rem] font-bold tracking-tight text-ink xl:mr-5">
           <Image
             src={withBasePath("/images/documentdb-logo-128.png")}
             alt=""
@@ -175,7 +175,8 @@ export default function Navbar() {
 
         <div className="ml-auto flex items-center gap-1">
           <SearchButton />
-          <div className="hidden items-center lg:flex">
+          {/* Between these widths the links need the room, and the footer has both */}
+          <div className="hidden items-center xl:flex">
             {iconLinks.map((link) => (
               <NavAnchor key={link.label} link={link} className="flex h-11 w-11 items-center justify-center rounded-md text-ink-2 hover:text-ink">
                 <Icon name={link.icon as "github" | "discord"} />
@@ -204,7 +205,7 @@ export default function Navbar() {
           <div className="wrap grid gap-x-6 py-3 sm:grid-cols-2">
             {[{ label: "", items: links.filter((item): item is SiteLink => !("items" in item)) }, ...links.filter((item): item is NavGroup => "items" in item)].map((group) => (
               <div key={group.label || "main"} className="py-1.5">
-                {group.label ? <p className="px-3 pb-1 pt-2 font-display text-[1.0625rem] font-bold">{group.label}</p> : null}
+                {group.label ? <p className="px-3 pb-1 pt-2 text-[1.0625rem] font-bold">{group.label}</p> : null}
                 {group.items.map((link) => (
                   <NavAnchor key={link.label} link={link} className={menuRow} onClick={closeMenu} current={isCurrent(link)}>
                     {link.label}

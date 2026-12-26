@@ -37,11 +37,10 @@ const textOf = (markup: string) => markup
 const commands = [...card.matchAll(/<pre\b[\s\S]*?<\/pre>/g)].map(([markup]) => textOf(markup));
 
 describe('steps for Docker', () => {
-  it('starts an empty database, copies one into it, and connects the app', () => {
+  it('starts an empty database, writes a first document, and connects the app', () => {
     expect(commands.map((command) => command.split(/\s/, 2).join(' '))).toEqual([
-      'docker run', 'mongodump --uri', expect.stringMatching(/^mongodb:/), 'docker exec', 'docker rm',
+      'docker run', 'docker exec', expect.stringMatching(/^db\.orders\.insertOne/), expect.stringMatching(/^mongodb:/), 'docker rm',
     ]);
-    expect(card).toContain('href="/docs/getting-started/move-from-mongodb"');
   });
 
   it('starts the official image on loopback with placeholders in the static page', () => {

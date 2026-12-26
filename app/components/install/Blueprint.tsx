@@ -310,7 +310,7 @@ const captions: Record<Place, (props: Props) => ReactNode> = {
   ),
   postgresql: () => (
     <>Your server gains the extension and nothing else. There is no gateway, so SQL works
-      and MongoDB drivers do not. Your documents live beside your tables.</>
+      and Mongo API drivers do not. Your documents live beside your tables.</>
   ),
   kubernetes: () => (
     <>A database that the operator creates from one resource. Add copies of it, and the operator

@@ -8,19 +8,23 @@
 <header class="list-header">
   <h1 class="t-title">{{ page.title }}</h1>
   <p class="t-lead">{{ page.intro | default: page.description }}</p>
-  <p class="list-header__move">Coming from MongoDB? <a class="link" href="{{ '/docs/getting-started/move-from-mongodb/' | relative_url }}">Start with the guide</a>.</p>
 </header>
 
-{%- comment -%}The filter needs JavaScript, so blog.css hides it where there is none.{%- endcomment %}
+{%- comment -%}
+A post is a document, and the topics are a query over them. The filter needs
+JavaScript, so blog.css hides it where there is none.
+{%- endcomment %}
 <div class="finder">
-  <label class="finder__query" for="topic">Topic</label>
-  <span class="finder__choice"><select id="topic" autocomplete="off">
-    <option value="">All topics</option>
+  <label class="finder__query"><span class="tok-mark finder__collection">db.posts.</span><b class="tok-key">find</b><span class="tok-mark">({ </span><span class="tok-key">tags</span><span class="tok-mark">: </span><span class="finder__choice"><select aria-label="Show posts about" autocomplete="off">
+    <option value="">any topic</option>
     {%- for topic in section_topics %}
     <option value="{{ topic | escape }}">{{ topic | escape }}</option>
     {%- endfor %}
-  </select>{% include nav-icon.html name='chevron' %}</span>
-  <p class="finder__answer" role="status">{{ total }} posts</p>
+  </select>{% include nav-icon.html name='chevron' %}</span><span class="tok-mark"> })</span></label>
+  <p class="finder__answer">
+    <span class="finder__dots" aria-hidden="true">{% for post in local_posts %}<i></i>{% endfor %}{% for post in section_external %}<i></i>{% endfor %}</span>
+    <span role="status">{{ total }} of {{ total }} posts</span>
+  </p>
 </div>
 
 <div class="post-group">
@@ -57,22 +61,24 @@
     var header = document.querySelector(".site-header");
     var select = document.querySelector(".finder select");
     var status = document.querySelector(".finder [role=status]");
+    var dots = document.querySelectorAll(".finder__dots i");
     var entries = Array.prototype.slice.call(document.querySelectorAll(".post-entry"));
     var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     function filter() {
       var topic = select.value;
       var found = 0;
-      entries.forEach(function (entry) {
+      entries.forEach(function (entry, index) {
         var matches = !topic || entry.dataset.tags.split("|").indexOf(topic) >= 0;
         entry.hidden = !matches;
+        dots[index].className = matches ? "" : "is-out";
         if (matches) found += 1;
       });
       document.querySelectorAll(".post-group").forEach(function (group) {
         group.hidden = !group.querySelector(".post-entry:not([hidden])");
       });
       select.dataset.chosen = topic;
-      status.textContent = (topic ? found + " of " : "") + entries.length + " posts";
+      status.textContent = found + " of " + entries.length + " posts";
     }
 
     // The address keeps the topic, so a tag on a post can link to it. An unknown one shows everything.

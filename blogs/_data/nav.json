@@ -1,21 +1,25 @@
 {
   "links": [
-    { "label": "Migrate", "href": "/docs/getting-started/move-from-mongodb" },
-    { "label": "Compatibility", "href": "/compatibility/" },
-    { "label": "Install", "href": "/packages" },
+    { "label": "Why documents?", "href": "/why-document-databases" },
     { "label": "Docs", "href": "/docs" },
+    { "label": "Install & Download", "href": "/packages" },
+    { "label": "AI", "href": "/ai" },
     { "label": "Kubernetes", "href": "/kubernetes-operator" },
     {
-      "label": "More",
+      "label": "Build",
       "items": [
-        { "label": "Why DocumentDB?", "href": "/why-document-databases" },
-        { "label": "Vector search", "href": "/ai" },
         { "label": "Samples", "href": "/samples" },
+        { "label": "Compatibility", "href": "/compatibility/" },
         {
           "label": "VS Code extension",
           "href": "https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-documentdb"
         },
-        { "label": "Agent-Kit", "href": "https://github.com/Azure/documentdb-agent-kit" },
+        { "label": "Agent-Kit", "href": "https://github.com/Azure/documentdb-agent-kit" }
+      ]
+    },
+    {
+      "label": "News",
+      "items": [
         { "label": "Announcements", "href": "/announcements/", "section": "announcements" },
         { "label": "Blogs", "href": "/blogs/", "section": "blogs" }
       ]

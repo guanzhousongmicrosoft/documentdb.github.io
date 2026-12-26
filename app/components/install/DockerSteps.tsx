@@ -1,17 +1,18 @@
 "use client";
 
 import { useId, useState } from "react";
-import { newAddress } from "../../lib/move/commands";
-import { passwordProblem, removeCommand, replaceCommand, shellCommand, startCommand, userProblem } from "../../lib/quickStart";
+import { connectionString, passwordProblem, removeCommand, replaceCommand, shellCommand, startCommand, userProblem } from "../../lib/quickStart";
+import { highlightQuery } from "../../lib/playground/print";
 import CommandSnippet from "../CommandSnippet";
 import Icon from "../Icon";
-import CopyDatabase from "../move/CopyDatabase";
-import { useKept } from "../move/useKept";
-import { ChoicesForm, databaseTools, link, note, setupColumns, Step, useDockerSetup } from "./dockerSetup";
+import { ChoicesForm, link, note, setupColumns, Step, useDockerSetup } from "./dockerSetup";
 import FirstClients from "./FirstClients";
 
 const composeFile = (tag: string) =>
   `https://github.com/documentdb/documentdb/blob/${tag}/documentdb-local/examples/docker-compose/docker-compose.yml`;
+
+const firstDocument = `db.orders.insertOne({ item: "widget", qty: 5 })
+db.orders.find({ item: "widget" })`;
 
 type Props = {
   setup: ReturnType<typeof useDockerSetup>;
@@ -21,7 +22,6 @@ type Props = {
 
 export default function DockerSteps({ setup, tag }: Props) {
   const { shown, form, snippet } = setup;
-  const [database, setDatabase] = useKept("database", "");
   const [open, setOpen] = useState(false);
   const settings = useId();
   const problem = form.ready
@@ -65,30 +65,21 @@ export default function DockerSteps({ setup, tag }: Props) {
           </p>
         </Step>
         <Step
-          title="2. Copy a database into it"
-          text={<>The {databaseTools} read from your MongoDB and write to DocumentDB. Nothing changes on the old side.</>}
-        >
-          <CopyDatabase choices={shown} setup={setup} database={database} onDatabase={setDatabase} />
-          <p className={`mt-4 max-w-[42rem] ${note}`}>
-            Some collections and indexes need a second step. {link("Move from MongoDB", "/docs/getting-started/move-from-mongodb")} lists them.
-          </p>
-        </Step>
-        <Step
-          title="3. Connect your app"
-          text={<>Put this where your app keeps its MongoDB address. Keep retryWrites=false: drivers send a write again when a connection breaks, and DocumentDB would apply it twice. If your old address has replicaSet in it, leave that out.</>}
-        >
-          {snippet(newAddress(shown, database), "the connection string")}
-          <FirstClients />
-        </Step>
-        <Step
-          title="4. Look inside"
-          text={<>The container brings its own mongosh. If it cannot connect, the database is still starting: run the command again.</>}
+          title="2. Open a shell"
+          text={<>The container brings its own shell, mongosh. If it cannot connect, the database is still starting: run the command again.</>}
         >
           {snippet(shellCommand(shown), "the command that opens a shell")}
         </Step>
+        <Step title="3. Insert a document and read it back" text={<>Paste this at the prompt.</>}>
+          <CommandSnippet command={firstDocument} tokens={highlightQuery(firstDocument)} label="the first document" />
+        </Step>
+        <Step title="4. Connect your app" text={<>Give this to your driver.</>}>
+          {snippet(connectionString(shown), "the connection string")}
+          <FirstClients />
+        </Step>
         <Step
           title="Remove it again"
-          text={<>Deletes the container and the data that you copied into it. Your MongoDB is not touched.</>}
+          text={<>Deletes the container and the data in it.</>}
         >
           <CommandSnippet command={removeCommand} label="the command that removes DocumentDB" />
         </Step>

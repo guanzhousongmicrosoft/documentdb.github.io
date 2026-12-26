@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import AIPage from '../app/ai/page';
 import { samples } from '../app/data/samples';
 import { answerLines, askStep, choicesFor, runCommand, scriptFile, startStep, storeStep } from '../app/lib/ai/script';
-import { getSupport } from '../app/lib/support/support';
 
 describe('AI page', () => {
   const html = renderToStaticMarkup(createElement(AIPage));
@@ -15,15 +14,6 @@ describe('AI page', () => {
     for (const sample of aiSamples) {
       expect(html).toContain(`href="${sample.githubUrl}"`);
     }
-  });
-
-  it('tells people from Atlas what the checks found: the query stays, the index changes', () => {
-    const state = (name: string) => getSupport().entries.find((entry) => entry.name === name)?.state;
-    expect(state('$vectorSearch')).toBe('works');
-    expect(state('createSearchIndexes')).toBe('no');
-    const text = html.replace(/<[^>]+>/g, '');
-    expect(text).toContain('The query stays');
-    expect(text.indexOf('createSearchIndex(')).toBeLessThan(text.indexOf('cosmosSearchOptions'));
   });
 
   it('ships placeholders, and never a password that works', () => {

@@ -335,7 +335,7 @@ export function parseStatement(text: string): Statement {
   const use = /^use\s+([\w-]+)$/i.exec(plain);
   if (use) return { kind: "use", database: use[1] };
   if (/^(select|with|insert|update|delete)\s/i.test(plain)) {
-    throw new QueryError("This box takes MongoDB queries. Choose SQL to see the same question as SQL.", 0);
+    throw new QueryError("Only queries of the Mongo API can be read here.", 0);
   }
 
   const statement = readCollectionStatement(reader);

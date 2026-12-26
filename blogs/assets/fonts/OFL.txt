@@ -1,5 +1,3 @@
-Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro)
-with Reserved Font Name "Bitter Pro".
 Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
 Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)
 

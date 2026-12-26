@@ -11,7 +11,7 @@ export const places: { id: Place; name: string; when: string }[] = [
   { id: "vscode", name: "On this computer, from VS Code", when: "An extension sets it up. Needs Docker." },
   { id: "packages", name: "On a Linux server", when: "One server, from apt or dnf, run as services." },
   { id: "kubernetes", name: "In Kubernetes", when: "With standbys and failover, like a replica set." },
-  { id: "postgresql", name: "In a PostgreSQL you already run", when: "The extension alone, for SQL. MongoDB drivers need the gateway too." },
+  { id: "postgresql", name: "In a PostgreSQL you already run", when: "The extension alone, for SQL. Mongo API drivers need the gateway too." },
 ];
 
 export type Address = { place: Place; channel: ReleaseChannel; result: SelectionResult };

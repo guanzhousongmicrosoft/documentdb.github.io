@@ -1,24 +1,21 @@
-import type { ReactNode } from "react";
 import RunIt from "../components/ai/RunIt";
-import CommandSnippet from "../components/CommandSnippet";
-import CodeChange from "../components/move/CodeChange";
 import NavAnchor from "../components/NavAnchor";
 import { samples } from "../data/samples";
-import { highlightQuery } from "../lib/playground/print";
+import { withApiName } from "../services/apiName";
 import { getMetadata } from "../services/metadataService";
 
 export const metadata = getMetadata({
-  title: "Vector search with DocumentDB, also for Atlas Vector Search users",
+  title: "DocumentDB for AI - Vector Search, RAG, and Embeddings",
   description:
-    "Your $vectorSearch queries and the embeddings in your documents stay as they are. See how the index is made in DocumentDB, and run a vector search on your own machine.",
+    "Build AI applications with DocumentDB: a Mongo API compatible document model, native vector search, PostgreSQL reliability, and self-hosted deployment.",
   path: "/ai/",
   extraKeywords: [
     "AI database",
     "vector search",
-    "Atlas Vector Search alternative",
     "RAG",
     "embeddings",
     "open source vector database",
+    "Mongo API compatible",
     "pgvector",
   ],
 });
@@ -26,112 +23,82 @@ export const metadata = getMetadata({
 const agentKitUrl = "https://github.com/Azure/documentdb-agent-kit";
 const vectorSearchReference = "/docs/reference/operators/aggregation/$vectorsearch/";
 
-const query = `db.docs.aggregate([
-  { $vectorSearch: {
-      index: "vector_index",
-      path: "embedding",
-      queryVector: [0.0213, -0.0871 /* ... */],
-      numCandidates: 100,
-      limit: 5
-  } },
-  { $project: {
-      text: 1,
-      score: { $meta: "vectorSearchScore" }
-  } }
-])`;
+const facts = [
+  { term: "Index", detail: "HNSW or IVFFlat, to trade recall against size and cost" },
+  { term: "Distance", detail: "Cosine, L2 or inner product" },
+  { term: "Drivers", detail: "The Mongo API drivers and tools you already use" },
+];
 
-// Lines short enough for a phone
-const atlasIndex = `db.docs.createSearchIndex(
-  "vector_index",
-  "vectorSearch",
-  { fields: [{
-    type: "vector",
-    path: "embedding",
-    numDimensions: 768,
-    similarity: "cosine"
-  }] }
-)`;
-
-const index = `db.runCommand({
-  createIndexes: "docs",
-  indexes: [{
-    name: "vector_index",
-    key: {
-      embedding: "cosmosSearch"
-    },
-    cosmosSearchOptions: {
-      kind: "vector-hnsw",
-      dimensions: 768,
-      similarity: "COS"
-    }
-  }]
-})`;
-
-const link = (label: string, href: string) => <NavAnchor link={{ label, href }} className="link" />;
-const code = (text: string) => <code className="font-mono text-[0.94em] text-ink [overflow-wrap:anywhere]">{text}</code>;
-
-const differences: { title: string; text: ReactNode }[] = [
+const uses = [
   {
-    title: "Filters",
-    text: <>A field in {code("filter")} needs an ordinary index: {code("db.docs.createIndex({ lang: 1 })")}. Filtered search does not work on sharded collections.</>,
+    title: "Answers from your own documents",
+    text: "Retrieval for chat (RAG): find the passages closest to a question and hand them to the model. The source text and its metadata come back with the score.",
+    sampleId: "hotel-agent-ts",
   },
   {
-    title: "Exact search",
-    text: <>{code("exact: true")} is refused. Leave it out and raise {code("numCandidates")} instead.</>,
+    title: "Product, content and support search",
+    text: "Look through products, a knowledge base or past cases without matching the exact words, and narrow the results by metadata in the same query.",
+    sampleId: "content-semantic-search-py",
   },
   {
-    title: "Kinds of index",
-    text: <>HNSW, as above, or IVFFlat, to trade recall against size and cost. Both compare by cosine, L2 or inner product.</>,
+    title: "Memory for an agent",
+    text: "Keep dialogue, plans and tool output as documents. The agent recalls what is relevant without reading whole threads again.",
+    sampleId: "personal-memory-mcp-ts",
   },
   {
-    title: "Text search",
-    text: <>Operators of Atlas Search, such as {code("text")} and {code("autocomplete")}, are refused in {code("$search")}. For words, there are {link("text indexes and $text", "/docs/reference/operators/evaluation-query/$text/")}.</>,
+    title: "Following relationships",
+    text: "Find the best vector matches, then walk to related documents with $graphLookup in the same pipeline, as deep as you allow.",
+    reference: { label: "$graphLookup reference", href: "/docs/reference/operators/aggregation/$graphlookup/" },
   },
 ];
 
 // The gallery is compiled from its registry at build time, so new vector search samples show up here on their own
 const vectorSamples = samples.filter((sample) => sample.tags.includes("Vector Search"));
+
+function useLink(use: (typeof uses)[number]) {
+  if (use.reference) return use.reference;
+  const sample = samples.find((candidate) => candidate.id === use.sampleId);
+  return sample ? { label: `Sample: ${sample.title.split(":")[0]}`, href: sample.githubUrl } : null;
+}
+
 const firstSentence = (text: string) => /^.*?[.!?](?=\s+[A-Z]|$)/.exec(text)?.[0] ?? text;
 
 export default function AIPage() {
   return (
     <main>
-      <div className="wrap pb-20 pt-10 sm:pt-14 lg:pb-28">
-        <h1 className="t-title">Vector search</h1>
-        <p className="t-lead mt-5 max-w-[42rem]">
-          Coming from Atlas Vector Search? Your queries stay as they are, and so do the embeddings in your documents. Only
-          the index is made another way.
+      <section className="wrap pt-12 pb-20 sm:pt-16 lg:pb-28">
+        <h1 className="t-display max-w-[12em]">Stop juggling databases for AI</h1>
+        <p className="t-lead mt-6 max-w-[42rem]">
+          Documents, vectors, and search in one Mongo API compatible system. Run locally with Docker, use familiar drivers
+          and tools, and keep documents plus embeddings together. No extra sync layer needed.
         </p>
-        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-14 lg:mt-16 lg:grid-cols-2 xl:gap-x-16">
-          <section aria-labelledby="query" className="min-w-0">
-            <h2 id="query" className="t-heading">The query stays</h2>
-            <p className="mt-1.5 mb-5 max-w-[34rem] text-pretty text-ink-2">
-              The stage, its fields and the score have the same names. {link("Look up every field", vectorSearchReference)}.
-            </p>
-            <CommandSnippet command={query} tokens={highlightQuery(query)} label="the vector search query" />
-          </section>
-          <section aria-labelledby="index" className="min-w-0">
-            <h2 id="index" className="t-heading">The index changes</h2>
-            <p className="mt-1.5 mb-5 max-w-[34rem] text-pretty text-ink-2">
-              DocumentDB has no {code("createSearchIndex")}. An ordinary index of the type {code("cosmosSearch")} takes its place.
-            </p>
-            <CodeChange title="mongosh" before={atlasIndex} after={index} text={index} button="Copy the new index" />
-          </section>
-        </div>
-        <section aria-labelledby="also" className="mt-20 lg:mt-24">
-          <h2 id="also" className="t-heading">Also different</h2>
-          <dl className="mt-5 grid gap-x-16 lg:grid-cols-2">
-            {differences.map(({ title, text }) => (
-              <div key={title} className="border-t border-rule py-5">
-                <dt className="t-subheading">{title}</dt>
-                <dd className="mt-1 max-w-[36rem] text-pretty text-ink-2">{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      </div>
+        <p className="mt-8 flex flex-wrap items-center gap-3">
+          <a href="#quick-start" className="btn">Try it in four steps</a>
+          <a href="#samples" className="btn-quiet">See AI samples</a>
+        </p>
+      </section>
 
-      <section id="quick-start" aria-labelledby="run" className="chapter bg-sunken">
+      <section aria-labelledby="one-document" className="chapter bg-sunken">
+        <div className="wrap grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+          <div className="min-w-0">
+            <h2 id="one-document" className="t-title">The text and its embedding in one document</h2>
+            <p className="t-lead mt-5 max-w-[34rem]">
+              One <code className="font-mono text-[0.88em]">$vectorSearch</code> stage finds the nearest embeddings and returns the documents they belong to.
+            </p>
+            <dl className="mt-9 border-t border-rule">
+              {facts.map(({ term, detail }) => (
+                <div key={term} className="grid gap-x-4 border-b border-rule py-3 min-[15rem]:grid-cols-[6rem_minmax(0,1fr)]">
+                  <dt className="font-semibold">{term}</dt>
+                  <dd className="text-pretty text-ink-2">{detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <ExampleDocument />
+        </div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="run" className="chapter">
         <div className="wrap">
           <h2 id="run" className="t-title">Run it on your machine</h2>
           <p className="t-lead mt-5 max-w-[42rem]">
@@ -142,11 +109,34 @@ export default function AIPage() {
         </div>
       </section>
 
+      <section aria-labelledby="uses" className="chapter bg-sunken">
+        <div className="wrap">
+          <h2 id="uses" className="t-title">What people build with it</h2>
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 lg:mt-14 lg:grid-cols-2 xl:gap-x-24">
+            {uses.map((use) => {
+              const link = useLink(use);
+              return (
+                <div key={use.title} className="border-t border-rule py-6 lg:py-7">
+                  <h3 className="t-heading">{use.title}</h3>
+                  <p className="mt-1.5 max-w-[36rem] text-pretty text-ink-2">{use.text}</p>
+                  {link && <NavAnchor link={link} className="link mt-2 inline-flex min-h-11 items-center" />}
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-6 max-w-[46rem] border-t border-rule pt-6 text-[0.9375rem] leading-normal text-pretty text-ink-2 lg:max-w-none lg:pr-[30%]">
+            A metadata filter narrows approximate nearest-neighbor results. The filtered fields need an index, you may get fewer
+            results than you asked for, and filtered search does not work on sharded
+            collections. Read the <NavAnchor link={{ label: "vector search limitations", href: vectorSearchReference }} className="link" />.
+          </p>
+        </div>
+      </section>
+
       <section id="samples" aria-labelledby="samples-title" className="chapter">
         <div className="wrap">
           <h2 id="samples-title" className="t-title">Apps you can clone and run</h2>
           <p className="t-lead mt-5 max-w-[42rem]">
-            Each one stores its embeddings in DocumentDB and queries them with a standard MongoDB driver.
+            Each one stores its embeddings in DocumentDB and queries them with a standard driver.
           </p>
           <ul className="mt-10 border-b border-rule lg:mt-14">
             {vectorSamples.map((sample) => {
@@ -158,7 +148,7 @@ export default function AIPage() {
                   </h3>
                   <div className="min-w-0">
                     {about && <p className="font-semibold text-pretty">{about}</p>}
-                    <p className="mt-0.5 text-[0.9375rem] leading-normal text-pretty text-ink-2">{firstSentence(sample.description)}</p>
+                    <p className="mt-0.5 text-[0.9375rem] leading-normal text-pretty text-ink-2">{withApiName(firstSentence(sample.description))}</p>
                   </div>
                   <p className="text-[0.9375rem] text-ink-2 lg:text-right">{sample.language}</p>
                 </li>
@@ -172,11 +162,40 @@ export default function AIPage() {
             <p className="mt-2 text-pretty text-ink-2">
               Agent-Kit gives Claude Code, Cursor, Codex, Gemini CLI and GitHub Copilot skills for data modeling, indexing and
               vector search, an MCP server, and read-only diagnostics for a local DocumentDB container. It is a public
-              preview. {link("Get Agent-Kit on GitHub", agentKitUrl)}.
+              preview. <NavAnchor link={{ label: "Get Agent-Kit on GitHub", href: agentKitUrl }} className="link" />.
             </p>
           </div>
         </div>
       </section>
     </main>
+  );
+}
+
+function ExampleDocument() {
+  const key = (name: string) => <><span className="tok-key">{name}</span><span className="tok-mark">: </span></>;
+  const text = (value: string) => <span className="tok-string">&quot;{value}&quot;</span>;
+  const line = "block pl-[4ch] -indent-[2ch]";
+  return (
+    <pre
+      className="code min-w-0 rounded-2xl border border-rule bg-raised px-5 py-6 whitespace-pre-wrap [overflow-wrap:anywhere] sm:px-8 sm:py-8 xl:text-[1rem] sm:leading-[1.75]"
+      aria-label="A document that holds a text, its source and its embedding"
+    >
+      <code>
+        <span className="tok-mark block">{"{"}</span>
+        <span className={line}>{key("_id")}{text("handbook-chunk-42")}<span className="tok-mark">,</span></span>
+        <span className={line}>{key("text")}{text("Keep each chunk next to its embedding...")}<span className="tok-mark">,</span></span>
+        <span className={line}>{key("source")}{text("handbook.pdf")}<span className="tok-mark">,</span></span>
+        <span className={line}>
+          <span className="rounded bg-soft [box-decoration-break:clone] py-[0.2em]">
+            {key("embedding")}
+            <span className="tok-mark">[</span><span className="tok-number">0.0213</span><span className="tok-mark">, </span>
+            <span className="tok-number">-0.0871</span><span className="tok-mark">, </span>
+            <span className="tok-number">0.0456</span><span className="tok-mark">, </span>
+            <span className="tok-comment">{"/* ...768 numbers */"}</span><span className="tok-mark">]</span>
+          </span>
+        </span>
+        <span className="tok-mark block">{"}"}</span>
+      </code>
+    </pre>
   );
 }

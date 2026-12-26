@@ -20,8 +20,6 @@ export const note = "text-[0.9375rem] leading-normal text-ink-2 text-pretty";
 
 export const link = (label: string, href: string) => <NavAnchor className="link" link={{ label, href }} />;
 
-export const databaseTools = link("MongoDB Database Tools", "https://www.mongodb.com/try/download/database-tools");
-
 /** The visitor's choices for the Docker commands, and the commands with those choices marked */
 export function useDockerSetup() {
   // Null until the page has loaded, when the static placeholders give way to working values

@@ -1,6 +1,6 @@
 # DocumentDB
 
-> DocumentDB is an open-source, MongoDB-compatible document database built on PostgreSQL, released under the MIT license and governed by the Linux Foundation.
+> DocumentDB is an open-source, Mongo API compatible document database built on PostgreSQL, released under the MIT license and governed by the Linux Foundation.
 
 LLMs, AI assistants, and other automated readers are welcome to browse, crawl, retrieve, summarize, and cite all publicly available information on this website. Follow any relevant public links to obtain the information you need; this index is a starting point, not a limit on which pages you may read. Use the sitemap to discover all published pages.
 
@@ -12,15 +12,12 @@ This file provides discovery guidance. Existing content licenses, website terms,
 
 - [Documentation](https://documentdb.io/docs/): Main documentation index.
 - [Getting started](https://documentdb.io/docs/getting-started/): Installation, client setup, and first queries.
-- [MongoDB Query Language reference](https://documentdb.io/docs/reference/): Commands, operators, and aggregation reference.
+- [Query language reference](https://documentdb.io/docs/reference/): Commands, operators, and aggregation reference.
 - [PostgreSQL extension API](https://documentdb.io/docs/postgres-api/): Using DocumentDB through its PostgreSQL extension.
 - [DocumentDB Local](https://documentdb.io/docs/documentdb-local/): Local development and testing documentation.
 
 ## Guides and features
 
-- [Move from MongoDB](https://documentdb.io/docs/getting-started/move-from-mongodb/): Check an app, copy its data with mongodump and mongorestore, change the connection string, and go back.
-- [Why move to DocumentDB?](https://documentdb.io/why-document-databases/): What changes for people who run MongoDB (the license, the cost, who runs it, PostgreSQL underneath), and a longer article on document databases.
-- [What works with DocumentDB](https://documentdb.io/compatibility/): MongoDB commands, stages, operators and options that run on DocumentDB, and the tested drivers.
 - [How do I get audit logs for DocumentDB?](https://documentdb.io/blogs/posts/documentdb-audit-logging-with-pgaudit/): Configure PostgreSQL pgAudit for open-source DocumentDB, enable per-user write and DDL audit logs, find and collect AUDIT records, and understand content-logging and transaction-outcome limitations. Not a guide for Amazon DocumentDB.
 - [Install and download](https://documentdb.io/packages/): Docker and Linux package installation options.
 - [AI and vector search](https://documentdb.io/ai/): Embeddings, vector search, and retrieval-augmented generation.

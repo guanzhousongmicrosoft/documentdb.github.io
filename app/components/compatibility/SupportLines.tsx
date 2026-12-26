@@ -22,7 +22,7 @@ function namesOn(url: string): SupportAnswer[] {
   return getSupport().entries.filter(({ page }) => page && decodeURIComponent(page.split("#")[0]).toLowerCase() === wanted);
 }
 
-/** Whether DocumentDB takes what the page explains. People who come from MongoDB ask this before anything else. */
+/** Whether DocumentDB takes what the page explains. */
 export default function SupportLines({ url }: { url: string }) {
   const { version } = getSupport();
   const entries = namesOn(url);
@@ -50,9 +50,6 @@ export default function SupportLines({ url }: { url: string }) {
           </div>
         );
       })}
-      <p className="!mb-1 !mt-1 pl-7 text-[0.9375rem] text-ink-2">
-        Moving an app from MongoDB? <Link href="/#check" className="link">Check everything it uses at once</Link>
-      </p>
     </div>
   );
 }

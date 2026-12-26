@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import NavAnchor from "../NavAnchor";
 import { details } from "./details";
 import { firstSentence, inline, type Entry } from "./gallery";
+import { withApiName } from "../../services/apiName";
 import SampleDocument from "./SampleDocument";
 
 function Row({ entry: { sample, name, shows, builtWith }, chosen }: { entry: Entry; chosen: string }) {
@@ -26,7 +27,7 @@ function Row({ entry: { sample, name, shows, builtWith }, chosen }: { entry: Ent
     <li className="grid gap-x-12 gap-y-7 border-t border-rule py-9 last:border-b md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:py-11">
       <div className="min-w-0">
         <h2 className="t-heading">{name}</h2>
-        <p className="mt-2.5 text-pretty">{known?.summary ?? firstSentence(sample.description)}</p>
+        <p className="mt-2.5 text-pretty">{known?.summary ?? withApiName(firstSentence(sample.description))}</p>
         <dl className="mt-5 grid gap-x-5 gap-y-1 text-[0.9375rem] min-[12rem]:grid-cols-[auto_minmax(0,1fr)]">
           {facts.map(({ term, value }) => (
             <div key={term} className="contents">

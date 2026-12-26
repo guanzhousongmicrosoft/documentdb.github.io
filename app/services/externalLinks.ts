@@ -17,10 +17,13 @@ export const documentdbKubernetesOperatorGitHubUrl =
 export const documentdbVsCodeLocalQuickStartDeepLink =
   'vscode://ms-azuretools.vscode-documentdb/local';
 
-// The post about 1.0: a site-root path or an absolute URL.
+// Where the 1.0 banner sends readers: a site-root path or an absolute URL.
 // blogs/_config.yml holds the same target as `release_announcement_url`,
 // relative to the site root.
 export const documentdbReleaseAnnouncementUrl = '/blogs/posts/documentdb-1-0/';
+
+// The one link to promote for 1.0; the site and blog banners point here.
+export const documentdbReleasePageUrl = '/v1/';
 
 export const documentdbLocalPrivacyUrl =
   'https://github.com/documentdb/documentdb/blob/v1.3-0/documentdb-local/PRIVACY.md';

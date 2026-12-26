@@ -16,12 +16,9 @@ import Markdown from "../../../components/Markdown";
 import MovedNotice from "../../../components/MovedNotice";
 import { headingAnchor } from "../../../lib/docsAnchors";
 import { aptTargetLabels } from "../../../lib/packageInstall";
-import { copyCommand, newAddress } from "../../../lib/move/commands";
-import { staticChoices } from "../../../lib/quickStart";
 
 const dockerQuickRunCommand = `docker run -dt --pull always --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
-  -v documentdb-data:/data \\
   -e USERNAME='<YOUR_USERNAME>' \\
   -e PASSWORD='<YOUR_PASSWORD>' \\
   ghcr.io/documentdb/documentdb/documentdb-local:latest`;
@@ -106,22 +103,20 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 const heading = (title: string, id = headingAnchor(title)): PageHeading => ({ level: 2, title, id });
-const copyDatabase = copyCommand(staticChoices, "local", "mydb").text;
-const address = newAddress(staticChoices, "mydb").text;
-const startHeadings = [heading('Start DocumentDB'), heading('Copy your data'), heading('Connect your app')];
+const startHeadings = [heading('Start DocumentDB'), heading('Run your first query')];
 const nextHeading = heading('Where to go next', 'next-steps');
 const aboutHeading = heading('About DocumentDB');
 
 /**
- * The start page follows somebody who has an app on MongoDB: start, copy, connect, a
- * check, what to do when it fails, and where to go on. What DocumentDB is comes last.
- * Sections of the source that would begin a second time are left out.
+ * The start page follows a first visit: the two steps, a check, what to do when it
+ * fails, and where to go on. What DocumentDB is comes last. Sections of the source
+ * that would begin a second time are left out.
  */
 function orderedStart(content: string) {
     const [introduction, ...sections] = content.split(/^(?=## )/m);
     const titled = (title: RegExp) => sections.filter((section) => title.test(section));
     const first = titled(/^## (Verify your setup|Troubleshooting)/);
-    const replaced = titled(/^## (Start here|Getting Started Options|Explore key features|Key Features|Common Use Cases|Next Steps)/i);
+    const replaced = titled(/^## (Start here|Getting Started Options|Explore key features|Next Steps)/i);
     const rest = sections.filter((section) => !first.includes(section) && !replaced.includes(section));
     return {
         introduction,
@@ -136,9 +131,9 @@ function NextPages() {
         <div className="prose my-13">
             <h2 id={nextHeading.id}>{nextHeading.title}</h2>
             <ul>
-                <li><Link href="/docs/getting-started/move-from-mongodb">Compare both sides, go live, and go back if you have to</Link></li>
-                <li><Link href="/compatibility">See what works and what does not</Link></li>
+                <li><Link href="/docs/documentdb-local#built-in-sample-data">Load the sample data</Link> and query it in <Link href="/docs/getting-started/mongo-shell-quickstart">the Mongo shell</Link></li>
                 <li><Link href="/docs/reference">Look up an operator or a command</Link></li>
+                <li><Link href="/samples">Start from a sample app</Link></li>
                 <li><Link href="/docs/postgres-api">Use DocumentDB from SQL</Link></li>
             </ul>
         </div>
@@ -146,15 +141,14 @@ function NextPages() {
 }
 
 function FirstSteps() {
-    const [start, copy, connect] = startHeadings;
+    const [start, query] = startHeadings;
     return (
         <div className="my-13">
             <div className="prose">
                 <h2 id={start.id}><span id="start-here" className="absolute" />{start.title}</h2>
                 <p>
-                    DocumentDB runs next to your MongoDB, on a port of its own. Docker is the recommended way to try it, on
-                    Linux, macOS, or Windows. Replace the credential placeholders before you run this, with a username such
-                    as <code>admin</code>.
+                    Docker is the recommended way to evaluate DocumentDB and develop with it, on Linux, macOS, or Windows.
+                    Replace the credential placeholders before you run this, with a username such as <code>admin</code>.
                 </p>
             </div>
             <div className="my-6">
@@ -175,36 +169,16 @@ function FirstSteps() {
                     <Link href="/docs/getting-started/packages">Linux Packages Quick Start</Link> is the full walkthrough. You can also{' '}
                     <Link href="/docs/linux-packages#adopt-an-existing-postgre-sql-instance">use a PostgreSQL instance you already have</Link>.
                 </p>
-                <h2 id={copy.id}>{copy.title}</h2>
+                <h2 id={query.id}>{query.title}</h2>
                 <p>
-                    The <a href="https://www.mongodb.com/try/download/database-tools">MongoDB Database Tools</a> read from your
-                    MongoDB and write to DocumentDB. Nothing changes on the old side.
+                    Pick the client you prefer. Each guide connects to the instance you just created, inserts a document,
+                    and reads it back. Sample data is optional.
                 </p>
-            </div>
-            <div className="my-6">
-                <CommandSnippet command={copyDatabase} label="The command that copies a database" />
-            </div>
-            <div className="prose">
-                <p>
-                    A few kinds of collections and indexes need a second step, and so does a password with characters such
-                    as <code>@</code>. <Link href="/docs/getting-started/move-from-mongodb#copy-the-data">Move from MongoDB</Link>{' '}
-                    goes through them.
-                </p>
-                <h2 id={connect.id}><span id="run-your-first-query" className="absolute" />{connect.title}</h2>
-                <p>
-                    Your app keeps its driver and its queries. Give it this address, and leave out <code>replicaSet</code>{' '}
-                    if your old one has it.
-                </p>
-            </div>
-            <div className="my-6">
-                <CommandSnippet command={address} label="The connection string" />
-            </div>
-            <div className="prose">
-                <p>
-                    Both databases are on your computer here, so the address does without TLS. For more, there are guides for <Link href="/docs/getting-started/nodejs-setup">Node.js</Link>,{' '}
-                    <Link href="/docs/getting-started/python-setup">Python</Link> and{' '}
-                    <Link href="/docs/getting-started/vscode-quickstart">Visual Studio Code</Link>.
-                </p>
+                <ul>
+                    <li><Link href="/docs/getting-started/vscode-quickstart">Visual Studio Code</Link>, in the editor</li>
+                    <li><Link href="/docs/getting-started/nodejs-setup">Node.js</Link>, with the official driver</li>
+                    <li><Link href="/docs/getting-started/python-setup">Python</Link>, with PyMongo</li>
+                </ul>
             </div>
         </div>
     );

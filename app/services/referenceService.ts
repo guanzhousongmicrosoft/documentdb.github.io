@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
+import { frontmatterWithApiName, withApiName } from './apiName';
 import type { Page } from '../types/Page';
 
 export type ReferencePage = Page & { type: string; category?: string };
@@ -46,7 +47,7 @@ function getAllReferences(): ReferencePage[] {
     
     return {
       name: frontmatter.title || filename,
-      description: frontmatter.description || '',
+      description: withApiName(frontmatter.description || ''),
       reference: slug,
       type: frontmatter.type || '',
       category: frontmatter.category || 'Uncategorized',
@@ -145,14 +146,14 @@ export function getReferenceByPath(type: string, category: string, name: string)
   const { data: frontmatter, content } = matter(fileContents);
 
   return {
-    content,
-    frontmatter: {
+    content: withApiName(content),
+    frontmatter: frontmatterWithApiName({
       title: frontmatter.title,
       description: frontmatter.description,
       type: frontmatter.type || type,
       category: frontmatter.category || category,
       ...frontmatter
-    },
+    }),
     type: frontmatter.type || type,
     category: frontmatter.category || category,
     name: name
@@ -164,7 +165,7 @@ export function getTypeDescription(type: string): string | undefined {
   const metadataPath = path.join(root, type, '_metadata.description.md');
   
   if (fs.existsSync(metadataPath)) {
-    return fs.readFileSync(metadataPath, 'utf8').trim();
+    return withApiName(fs.readFileSync(metadataPath, 'utf8').trim());
   }
   
   return undefined;
@@ -175,7 +176,7 @@ export function getCategoryDescription(type: string, category: string): string |
   const metadataPath = path.join(root, type, category, '_metadata.description.md');
   
   if (fs.existsSync(metadataPath)) {
-    return fs.readFileSync(metadataPath, 'utf8').trim();
+    return withApiName(fs.readFileSync(metadataPath, 'utf8').trim());
   }
   
   return undefined;
@@ -186,7 +187,7 @@ export function getReferenceDescription(): string | undefined {
   const metadataPath = path.join(root, '_metadata.description.md');
   
   if (fs.existsSync(metadataPath)) {
-    return fs.readFileSync(metadataPath, 'utf8').trim();
+    return withApiName(fs.readFileSync(metadataPath, 'utf8').trim());
   }
   
   return undefined;

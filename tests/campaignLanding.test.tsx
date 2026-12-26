@@ -52,12 +52,6 @@ describe('agent landing page', () => {
     expect(html).toMatch(/href="\/preview\/docs\/getting-started\/" data-campaign-link="primary"/);
     expect(html).toMatch(/href="\/preview\/packages\/" data-campaign-link="secondary"/);
   });
-
-  it('has a way on for an app that runs on MongoDB', async () => {
-    const { html } = await render('/preview');
-    expect(html).toContain('href="/preview/#check"');
-    expect(html).toContain('href="/preview/docs/getting-started/move-from-mongodb/"');
-  });
 });
 
 describe('site navigation', () => {
@@ -67,21 +61,21 @@ describe('site navigation', () => {
     const html = renderToStaticMarkup(createElement(Navbar));
     expect(html).toContain('<nav');
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*><img[^>]*alt=""[^>]*\/><span[^>]*>DocumentDB<\/span>/);
-    expect(html).toContain('>Install</a>');
+    expect(html).toContain('>Install &amp; Download</a>');
   });
 
   it('marks the menu that holds the current page', async () => {
-    pathnameMock.mockReturnValue('/why-document-databases/');
+    pathnameMock.mockReturnValue('/samples/');
     const { default: Navbar } = await import('../app/components/Navbar');
     const html = renderToStaticMarkup(createElement(Navbar));
     const marked = [...html.matchAll(/<button[^>]*data-current="true"[^>]*>([^<]*)/g)].map(([, label]) => label);
-    expect(marked).toEqual(['More']);
+    expect(marked).toEqual(['Build']);
   });
 
-  it('marks only the closest link, because the guide on moving lies under the docs', async () => {
+  it('marks the link that a page lies under', async () => {
     const { default: Navbar } = await import('../app/components/Navbar');
     for (const [pathname, label] of [
-      ['/docs/getting-started/move-from-mongodb/', 'Migrate'],
+      ['/why-document-databases/', 'Why documents?'],
       ['/docs/getting-started/docker/', 'Docs'],
       ['/compatibility/', 'Compatibility'],
     ]) {
@@ -104,7 +98,7 @@ describe('local document database article', () => {
     expect(body).toContain('Start with the application, keep deployment choices open');
     expect(body).not.toContain('Get started with DocumentDB');
     const cta = html.match(/<\/article>\s*<aside\b[^>]*aria-labelledby="try-documentdb"[\s\S]*?<\/aside>/)?.[0];
-    expect(cta).toContain('href="/docs/getting-started/move-from-mongodb"');
+    expect(cta).toContain('href="/docs/getting-started"');
     expect(cta).toContain('href="/packages"');
   });
 
@@ -137,9 +131,7 @@ describe('local document database article', () => {
     expect(toc?.index).toBeGreaterThan(definition);
     const fragments = [...(toc?.[0] ?? '').matchAll(/href="#([^"]+)"/g)].map(([, fragment]) => fragment);
     expect(fragments.length).toBeGreaterThan(0);
-    // Before the article, the page answers why somebody who runs MongoDB would move
-    expect(html.indexOf('Why move to DocumentDB?')).toBeLessThan(html.indexOf('<article'));
-    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length);
+    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length + 1);
     for (const fragment of fragments) {
       expect(body).toContain(`id="${fragment}"`);
     }

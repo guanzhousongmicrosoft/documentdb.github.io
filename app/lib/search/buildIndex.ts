@@ -9,6 +9,7 @@ import { getCategoryDescription, getReferencesGroupedByTypeAndCategory } from ".
 import { githubHeadingAnchor, headingAnchor } from "../docsAnchors";
 import { otherNames, sitePages } from "./pages";
 import type { SearchPage, SearchSection } from "./types";
+import { withApiName } from "../../services/apiName";
 
 /** Old addresses that only say where the content went */
 const movedGuides = ["/docs/getting-started/prebuilt-packages/", "/docs/getting-started/vscode-extension-guide/"];
@@ -149,7 +150,7 @@ function samplePages(): SearchPage[] {
     url: sample.githubUrl,
     group: "Samples",
     path: `Samples, ${sample.language}`,
-    description: sample.description,
+    description: withApiName(sample.description),
     text: sample.tags.join(", "),
   }));
 }

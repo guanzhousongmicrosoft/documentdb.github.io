@@ -6,6 +6,7 @@ import {
 } from '../lib/docsAnchors';
 import { load as loadYaml } from 'js-yaml';
 import matter from 'gray-matter';
+import { frontmatterWithApiName, withApiName } from './apiName';
 import { Article } from '../types/Article';
 import { Link } from '../types/Link';
 import {
@@ -38,7 +39,7 @@ const documentdbLocalRunNote = `> [!NOTE]
 
 const dockerGuideContent = `# Docker Quick Start
 
-Start DocumentDB next to your MongoDB, check that it answers, and [copy your data into it](/docs/getting-started/move-from-mongodb#copy-the-data). For other ways to install it, open [Docker installation](/packages?method=docker) or [Linux packages installation](/packages?method=packages).
+Run DocumentDB locally with Docker and verify the setup before moving to driver code. For installation choices, open [Docker installation](/packages?method=docker) or [Linux packages installation](/packages?method=packages).
 
 ## Prerequisites
 
@@ -59,22 +60,25 @@ Then start the container:
 \`\`\`bash
 docker run -dt --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
-  -v documentdb-data:/data \\
   -e USERNAME='<YOUR_USERNAME>' \\
   -e PASSWORD='<YOUR_PASSWORD>' \\
-  ghcr.io/documentdb/documentdb/documentdb-local:latest
+  ghcr.io/documentdb/documentdb/documentdb-local:latest \\
+  --init-data true
 \`\`\`
 
 ${documentdbLocalRunNote}
 
 > Replace \`<YOUR_USERNAME>\` and \`<YOUR_PASSWORD>\` with your own credentials. Pass image options after the image name, with each value as a separate argument (for example, \`--init-data true\`).
 >
-> \`-v documentdb-data:/data\` keeps the data in a volume with a name, so that you can replace the container.
->
 > \`-p 127.0.0.1:10260:10260\` keeps the endpoint on loopback. A bare \`-p 10260:10260\`
 > publishes it on **every** interface, which is rarely what you want on a laptop.
 >
-> See [DocumentDB Local](/docs/documentdb-local) for certificate setup and additional runtime options.
+> \`--init-data true\` seeds the built-in sample data into \`StoreData\`, which the
+> verification step below queries. A fresh volume starts without \`StoreData\` by default. The data is
+> seeded once per data volume. Existing volumes keep the sample data they were seeded with;
+> re-create the volume to seed again. See
+> [DocumentDB Local](/docs/documentdb-local) for \`--init-data-path\`, certificate setup,
+> and additional runtime options.
 
 Keep \`USERNAME\` to 63 bytes or fewer. The names \`public\` and \`none\` are reserved.
 The image also rejects the prefixes \`documentdb\`, \`citus\`, \`pg\` and \`internal_role\` regardless of case.
@@ -85,7 +89,6 @@ that the container can read. Run this command **instead of** the first \`docker 
 \`\`\`bash
 docker run -dt --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
-  -v documentdb-data:/data \\
   -e USERNAME='<YOUR_USERNAME>' \\
   --mount type=bind,source="$PWD/documentdb-password",target=/run/secrets/documentdb,readonly \\
   -e PASSWORD_FILE=/run/secrets/documentdb \\
@@ -136,37 +139,35 @@ mongosh localhost:10260 \\
   --tlsAllowInvalidCertificates
 \`\`\`
 
-Then write a document and read it back:
+Then run a quick health check. On a fresh volume, the sample query needs \`--init-data true\` on the \`docker run\` above.
 
 \`\`\`javascript
 db.runCommand({ ping: 1 })
 
+use StoreData
+
+db.stores.find({}, { _id: 0, name: 1, city: 1, "sales.revenue": 1 }).limit(3)
+\`\`\`
+
+Write and read back your own document; this does not require sample data:
+
+\`\`\`javascript
 use quickstart
 db.orders.insertOne({ item: "widget", qty: 5 })
 db.orders.find({ item: "widget" })
 \`\`\`
 
-It works. Now [copy your data](/docs/getting-started/move-from-mongodb#copy-the-data).
-
 If you prefer certificate validation instead of \`--tlsAllowInvalidCertificates\`, follow the certificate steps in [DocumentDB Local](/docs/documentdb-local).
 
 ## Persistence and initialization
 
-The command above keeps the data in the volume \`documentdb-data\`, mounted at \`/data\`. When you need more control:
+The quick start command above is ideal for disposable local environments. When you need more control:
 
-- If you change the mount point, set \`DATA_PATH\` or \`--data-path\` to match. When the image starts PostgreSQL, it rejects paths containing spaces, tabs, newlines, backslashes, \`*\`, \`?\` or \`[\`.
+- Mount a named volume at \`/data\` to keep data when you replace the container. If you change the mount point, set \`DATA_PATH\` or \`--data-path\` to match. When the image starts PostgreSQL, it rejects paths containing spaces, tabs, newlines, backslashes, \`*\`, \`?\` or \`[\`.
 - If the first boot is interrupted during extension setup, the next boot creates any missing extensions.
 - Use \`--init-data-path\` for custom \`.js\` scripts. The image skips them on a volume that already holds collections. If a script fails, the container exits. On restart with those scripts it reports \`unhealthy\` and skips the failed run. Fix the scripts and use a fresh volume to retry, or start without the scripts to keep the volume as it is.
 
-A fresh volume starts empty. To try DocumentDB without data of your own, add \`--init-data true\` after the image name. It seeds
-the \`StoreData\` sample dataset, 41,505 documents in \`stores\` and 2 documents in \`ratings\`, once per data volume.
-Existing volumes keep the sample data they were seeded with; re-create the volume to seed again.
-
-\`\`\`javascript
-use StoreData
-
-db.stores.find({}, { _id: 0, name: 1, city: 1, "sales.revenue": 1 }).limit(3)
-\`\`\`
+The built-in \`StoreData\` sample dataset includes 41,505 documents in \`stores\` and 2 documents in \`ratings\`.
 
 ## Stop, start, and remove
 
@@ -177,15 +178,18 @@ docker restart documentdb
 docker logs documentdb       # gateway and startup output
 \`\`\`
 
-Until you remove it, re-running \`docker run --name documentdb\` fails with
-\`Conflict. The container name "/documentdb" is already in use\`. The volume keeps the data when you
-remove only the container. To start over with an empty database, remove both.
+To start over with the disposable container above, remove it and its anonymous volume.
 
 \`\`\`bash
-docker rm -f documentdb
-docker volume rm documentdb-data   # DESTROYS the data
+# DESTROYS the container and its anonymous data volume
+docker rm -fv documentdb
+docker pull ghcr.io/documentdb/documentdb/documentdb-local:latest
 # then run the Start DocumentDB command again
 \`\`\`
+
+Until you remove it, re-running \`docker run --name documentdb\` fails with
+\`Conflict. The container name "/documentdb" is already in use\`. Mount a named volume
+(\`-v documentdb-data:/data\`) before storing anything you want to keep.
 
 To upgrade, back up the volume and mount it on the new container. Match the volume's PostgreSQL
 major. The \`latest\` image uses PostgreSQL 17. For PostgreSQL 18, use \`pg18-1.3.0\`.
@@ -401,8 +405,6 @@ export const linuxPackagesOperationsContent = `# Operating a package install
 
 Day-2 operations for a DocumentDB installed from Linux packages: securing the endpoint, managing services, running SQL, upgrading, and removal. Install first with the [Linux Packages Quick Start](/docs/getting-started/packages).
 
-This guide sets up one server. For standbys and failover, as in a MongoDB replica set, use the [Kubernetes operator](/kubernetes-operator).
-
 ## Before exposing it to a network
 
 The gateway binds **all interfaces** (\`0.0.0.0:10260\` and \`[::]:10260\`) by default. The PostgreSQL instance behind it stays on loopback.
@@ -516,7 +518,7 @@ take a 1.0.0 install to 1.3, [switch it to \`latest\`](#switch-from-stable-to-la
 Upgrade the whole stack together. Upgrading only \`postgresql-N-documentdb\` leaves the
 gateway, tools, common payload and \`documentdb-N\` at their previous versions.
 
-[Back up your data](/docs/getting-started/move-from-mongodb#backups) before moving to 1.3. Check your clients, maintenance jobs and PostgreSQL settings.
+Back up your data before moving to 1.3. Check your clients, maintenance jobs and PostgreSQL settings.
 
 - Remove retired settings such as \`documentdb.enablePerCollectionPlannerStatistics\` and
   \`documentdb.enableDistinctIndexPushdown\`. PostgreSQL warns about them in \`postgresql.conf\`
@@ -993,16 +995,6 @@ Switch between the **Table**, **Tree**, and **JSON** views to confirm the extens
 
 If you prefer to validate outside the extension first, use [Mongo Shell Quick Start](/docs/getting-started/mongo-shell-quickstart).
 
-## Copy a collection from MongoDB or Atlas
-
-The extension can also bring your data:
-
-1. Add your MongoDB or Atlas cluster as a second connection.
-2. Right-click a collection there and choose **Copy Collection**.
-3. Right-click a database of DocumentDB and choose **Paste Collection**. You decide what happens to documents that are already there, and whether the indexes come along.
-
-This suits small and medium collections. For a whole database, use [mongodump and mongorestore](/docs/getting-started/move-from-mongodb#copy-the-data).
-
 ## Import, export, and querying
 
 After the connection works, the extension can help you continue without leaving VS Code:
@@ -1048,27 +1040,7 @@ For extension-specific help or bugs:
 
 const nodejsGuideContent = `# Node.js Quick Start
 
-Connect to DocumentDB from Node.js using the official MongoDB driver, on its own or under Mongoose.
-
-## Change your app
-
-Already have an app on MongoDB? Your driver, models and queries stay. [Copy your data](/docs/getting-started/move-from-mongodb#copy-the-data), then change the address in your settings:
-
-\`\`\`text
-MONGODB_URI=mongodb://USER:PASSWORD@localhost:10260/mydb?retryWrites=false
-\`\`\`
-
-Keep \`retryWrites=false\`. When a connection breaks, drivers send a write again, and DocumentDB would [apply it twice](/docs/getting-started/move-from-mongodb#change-the-connection-string). If your old address has \`replicaSet\` in it, leave that out: with it, a driver finds no server. A password with characters such as \`@\` or \`/\` has to be percent-encoded. The [home page](/#connect) writes the address for you.
-
-The code that reads the address stays as it is:
-
-\`\`\`javascript
-await mongoose.connect(process.env.MONGODB_URI);
-
-const client = new MongoClient(process.env.MONGODB_URI);
-\`\`\`
-
-The rest of this page starts a new project.
+Connect to DocumentDB from Node.js using the official MongoDB driver.
 
 ${clientInstancePrerequisiteContent}
 
@@ -1130,8 +1102,7 @@ const options = {
   authSource: "admin",
   tls: true,
   tlsAllowInvalidCertificates: true,
-  directConnection: true,
-  retryWrites: false
+  directConnection: true
 };
 
 async function main() {
@@ -1208,25 +1179,7 @@ const options = {
 
 const pythonQuickStartContent = `# Python Quick Start
 
-Connect to DocumentDB from Python with PyMongo, on its own or under Beanie.
-
-## Change your app
-
-Already have an app on MongoDB? Your driver, models and queries stay. [Copy your data](/docs/getting-started/move-from-mongodb#copy-the-data), then change the address in your settings:
-
-\`\`\`text
-MONGODB_URI=mongodb://USER:PASSWORD@localhost:10260/mydb?retryWrites=false
-\`\`\`
-
-Keep \`retryWrites=false\`. When a connection breaks, drivers send a write again, and DocumentDB would [apply it twice](/docs/getting-started/move-from-mongodb#change-the-connection-string). If your old address has \`replicaSet\` in it, leave that out: with it, a driver finds no server. A password with characters such as \`@\` or \`/\` has to be percent-encoded. The [home page](/#connect) writes the address for you.
-
-The code that reads the address stays as it is:
-
-\`\`\`python
-client = MongoClient(os.environ["MONGODB_URI"])
-\`\`\`
-
-The rest of this page starts a new project.
+Use PyMongo to connect to DocumentDB, verify authentication and TLS, and run your first document queries from Python.
 
 ${clientInstancePrerequisiteContent}
 
@@ -1298,7 +1251,6 @@ client = MongoClient(
     authSource="admin",
     tls=True,
     tlsAllowInvalidCertificates=True,
-    retryWrites=False,
 )
 
 try:
@@ -1603,9 +1555,6 @@ After you finish the initial setup:
 - Join our community to get support and contribute
 `;
 
-/** This guide is kept as Markdown, next to the article on document databases */
-export const moveGuidePath = 'content/move-from-mongodb.md';
-
 const articleTitleOverrides: Record<string, string> = {
   'getting-started/index': 'Getting Started',
   'getting-started/aws-setup': 'AWS Setup',
@@ -1613,7 +1562,6 @@ const articleTitleOverrides: Record<string, string> = {
   'getting-started/docker': 'Docker Quick Start',
   'getting-started/gcp-setup': 'GCP Setup',
   'getting-started/mongo-shell-quickstart': 'Mongo Shell Quick Start',
-  'getting-started/move-from-mongodb': 'Move from MongoDB',
   'getting-started/nodejs-setup': 'Node.js Quick Start',
   'getting-started/packages': 'Linux Packages Quick Start',
   'getting-started/python-setup': 'Python Quick Start',
@@ -1624,9 +1572,7 @@ const articleTitleOverrides: Record<string, string> = {
 
 const articleDescriptionOverrides: Record<string, string> = {
   'getting-started/index':
-    'Start DocumentDB next to your MongoDB with Docker or Linux packages, copy your data into it, and connect your app.',
-  'getting-started/move-from-mongodb':
-    'Check what your app uses, copy your data, change the connection string, and go back if you have to.',
+    'Choose Docker or Linux packages, create a DocumentDB instance, and insert and read your first document with a shell, driver, or editor.',
   'getting-started/packages':
     'Install DocumentDB on Linux with Ubuntu APT or EL9 RPM/dnf packages, set up a private PostgreSQL instance, and run your first query.',
   'getting-started/azure-setup':
@@ -1634,9 +1580,9 @@ const articleDescriptionOverrides: Record<string, string> = {
   'getting-started/vscode-quickstart':
     'Install the VS Code extension, connect to DocumentDB with Docker or Linux packages, and insert and read your first document.',
   'getting-started/nodejs-setup':
-    'Connect an app that uses the MongoDB Node.js driver or Mongoose to DocumentDB, or start a new project.',
+    'Connect to DocumentDB with Docker or Linux packages with the MongoDB Node.js driver and run your first queries.',
   'getting-started/python-setup':
-    'Connect an app that uses PyMongo or Beanie to DocumentDB, or start a new project.',
+    'Connect to DocumentDB with Docker or Linux packages with PyMongo and run your first queries from Python.',
   'getting-started/mongo-shell-quickstart':
     'Connect to DocumentDB with Docker or Linux packages with mongosh and insert and read your first document.',
 };
@@ -1725,10 +1671,6 @@ function splitPrebuiltNavigation(section: string, links: Link[]): Link[] {
     link.link.includes('vscode-extension-guide') || /visual studio code extension guide/i.test(link.title);
   const gettingStartedQuickLinks: Link[] = [
     {
-      title: articleTitleOverrides['getting-started/move-from-mongodb'],
-      link: '/docs/getting-started/move-from-mongodb',
-    },
-    {
       title: articleTitleOverrides['getting-started/docker'],
       link: '/docs/getting-started/docker',
     },
@@ -1755,12 +1697,6 @@ function updateGettingStartedIndexContent(content: string): string {
       /- Full compatibility with MongoDB wire protocol through the `pg_documentdb_api` layer/i,
       '- MongoDB-compatible document operations through the `pg_documentdb` extension and `pg_documentdb_gw` gateway'
     );
-
-  // The page follows somebody who has an app on MongoDB
-  updatedContent = updatedContent.replace(
-    /^# Introduction to DocumentDB\n+.+$/m,
-    '# Introduction to DocumentDB\n\nDocumentDB is an open-source document database that MongoDB drivers and tools connect to. It is built on PostgreSQL and has the MIT license. This page starts it next to the MongoDB you have, copies your data, and connects your app.',
-  );
 
   updatedContent = replaceSection(
     updatedContent,
@@ -1795,7 +1731,7 @@ function updatePrebuiltPackagesContent(content: string): string {
 export function getArticleContent(): Article {
   const contentPath = path.join(articlesDirectory, 'content.yml');
   const fileContents = fs.readFileSync(contentPath, 'utf8');
-  const article = loadYaml(fileContents) as Article;
+  const article = loadYaml(withApiName(fileContents)) as Article;
 
   // content.yml is cloned from the docs repo and does not know about sections
   // served from this file, so surface them on the landing page here.
@@ -1827,7 +1763,7 @@ export function getArticleNavigation(section: string): Link[] {
     return [];
   }
 
-  const fileContents = fs.readFileSync(navPath, 'utf8');
+  const fileContents = withApiName(fs.readFileSync(navPath, 'utf8'));
   const rawLinks = loadYaml(fileContents) as Link[];
   const normalizedLinks = splitPrebuiltNavigation(section, rawLinks);
   
@@ -1921,7 +1857,6 @@ export function getAllArticlePaths(): { section: string; slug: string[] }[] {
     });
 
     if (section === 'getting-started') {
-      paths.push({ section, slug: ['move-from-mongodb'] });
       paths.push({ section, slug: ['docker'] });
       paths.push({ section, slug: ['packages'] });
     }
@@ -1936,7 +1871,16 @@ export function getAllArticlePaths(): { section: string; slug: string[] }[] {
   return Array.from(uniquePaths.values());
 }
 
-export function getArticleByPath(section: string, slug: string[] = []): {
+export function getArticleByPath(section: string, slug: string[] = []): ArticlePage | null {
+  const article = findArticle(section, slug);
+  return article && {
+    ...article,
+    content: withApiName(article.content),
+    frontmatter: frontmatterWithApiName(article.frontmatter),
+  };
+}
+
+type ArticlePage = {
   content: string;
   frontmatter: {
     title?: string;
@@ -1945,7 +1889,9 @@ export function getArticleByPath(section: string, slug: string[] = []): {
   navigation: Link[];
   section: string;
   file: string;
-} | null {
+};
+
+function findArticle(section: string, slug: string[]): ArticlePage | null {
   const file = slug.length > 0 ? slug[slug.length - 1] : 'index';
   const navigation = getArticleNavigation(section);
 
@@ -1968,19 +1914,6 @@ export function getArticleByPath(section: string, slug: string[] = []): {
       frontmatter: {
         title: 'Offline / Air-gapped Install',
         description: 'Stage a full dependency closure on a connected machine and install DocumentDB on a host with no internet access.',
-      },
-      navigation,
-      section,
-      file,
-    };
-  }
-
-  if (section === 'getting-started' && file === 'move-from-mongodb') {
-    return {
-      content: fs.readFileSync(path.join(process.cwd(), moveGuidePath), 'utf8').replaceAll('\r\n', '\n'),
-      frontmatter: {
-        title: articleTitleOverrides[getArticleKey(section, file)],
-        description: articleDescriptionOverrides[getArticleKey(section, file)],
       },
       navigation,
       section,

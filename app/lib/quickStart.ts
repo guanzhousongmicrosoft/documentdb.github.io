@@ -111,7 +111,7 @@ export function address({ user, password }: Choices): Piece[] {
 }
 
 /**
- * Without TLS, as for a MongoDB on the same computer. The container takes plain connections, and only this
+ * Without TLS, as for any database on the same computer. The container takes plain connections, and only this
  * computer reaches its port. Every driver understands this address. For the certificate that the container
  * makes for itself, most drivers need tlsInsecure=true, and Java takes no option at all.
  */

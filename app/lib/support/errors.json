@@ -229,92 +229,6 @@
     }
   },
   {
-    "id": "restore-version-warning",
-    "title": "This archive came from MongoDB 8.0.40, but you are restoring to 7.0.0",
-    "match": [
-      "This archive came from MongoDB"
-    ],
-    "cause": "mongorestore prints this whenever the two servers report different versions. DocumentDB reports 7.0.0, whatever its own version is.",
-    "fix": "Let it finish. Then compare the number of documents in each collection on both sides.",
-    "command": "db.<collection>.countDocuments()",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
-    }
-  },
-  {
-    "id": "restore-stopped",
-    "title": "error creating collection mydb.log: error running create command",
-    "match": [
-      "error creating collection \\S+: error running create command"
-    ],
-    "cause": "mongorestore stops at the first collection that DocumentDB refuses: a capped, clustered or time series collection, or one with a collation or a word in its schema that DocumentDB does not know. The other collections are not copied either.",
-    "fix": "Leave that collection out and start the copy again. The guide says how to bring its documents.",
-    "command": "mongodump --uri '<old address>' --db <database> --excludeCollection '<collection>' --archive \\\n  | mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive --drop",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#before-you-start"
-    }
-  },
-  {
-    "id": "restore-indexes",
-    "title": "error creating indexes for mydb.people: createIndex error",
-    "match": [
-      "error creating indexes for \\S+ createIndex error(?!.*enableOrderedIndex)"
-    ],
-    "cause": "The documents have arrived. mongorestore makes the indexes last and stops at the first one that DocumentDB refuses, so other collections can be without theirs too.",
-    "fix": "Save the script indexes.js from the guide and run it. It makes the missing indexes, and prints those that DocumentDB refuses, with the reason.",
-    "command": "mongosh --quiet --nodb indexes.js",
-    "page": {
-      "label": "Make the indexes",
-      "url": "/docs/getting-started/move-from-mongodb/#make-the-indexes"
-    }
-  },
-  {
-    "id": "archive-corrupt",
-    "title": "Failed: corruption found in archive",
-    "match": [
-      "corruption found in archive"
-    ],
-    "cause": "PowerShell before version 7.4 changes the bytes that go from one program to the next. The data in MongoDB is fine.",
-    "fix": "Write the copy to a file first.",
-    "command": "mongodump --uri '<old address>' --db <database> --archive=copy.archive\nmongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive=copy.archive",
-    "page": {
-      "label": "In PowerShell",
-      "url": "/docs/getting-started/move-from-mongodb/#in-power-shell"
-    }
-  },
-  {
-    "id": "two-ids",
-    "title": "can't have multiple _id fields in one document",
-    "match": [
-      "multiple _id fields in one document"
-    ],
-    "cause": "You are copying back to MongoDB. DocumentDB stores the _id twice after an update with $replaceWith or $replaceRoot, and for a document with an empty timestamp.",
-    "fix": "Change every document of the collection in DocumentDB once. That writes the _id anew. Then copy again.",
-    "command": "db.<collection>.updateMany({}, { $set: { moved: 1 } })\ndb.<collection>.updateMany({}, { $unset: { moved: 1 } })",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
-    }
-  },
-  {
-    "id": "old-server-needs-user",
-    "title": "Command listCollections requires authentication",
-    "match": [
-      "command '?\\w+'? requires authentication"
-    ],
-    "code": 13,
-    "codeName": "Unauthorized",
-    "cause": "This comes from MongoDB. It has users, and the address names none.",
-    "fix": "Put your user name into the address of the old database. The tools then ask for the password.",
-    "command": "mongodump --uri 'mongodb://<YOUR_USERNAME>@localhost:27017/?authSource=admin' --db shop --archive \\\n  | mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#copy-the-data"
-    }
-  },
-  {
     "id": "psql-too-early",
     "title": "psql: error: connection to server on socket failed: No such file or directory",
     "match": [
@@ -325,65 +239,8 @@
     "fix": "Wait until the log says that DocumentDB is ready, then run psql again.",
     "command": "docker logs documentdb 2>&1 | grep \"DocumentDB is ready\"",
     "page": {
-      "label": "Turn on collations",
-      "url": "/docs/getting-started/move-from-mongodb/#turn-on-collations"
-    }
-  },
-  {
-    "id": "restore-twice",
-    "title": "continuing through error: Duplicate key violation on the requested collection",
-    "match": [
-      "continuing through error: Duplicate key violation"
-    ],
-    "cause": "The collection holds these documents already, from an earlier copy. mongorestore adds documents, and never changes one that is there.",
-    "fix": "Add --drop. Then mongorestore deletes each collection in DocumentDB before it fills it.",
-    "command": "mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@localhost:10260' --archive --drop",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
-    }
-  },
-  {
-    "id": "tools-certificate",
-    "title": "WARNING: ignoring unsupported URI parameter tlsallowinvalidcertificates",
-    "match": [
-      "ignoring unsupported URI parameter \\W?tlsallowinvalidcertificates",
-      "tls: failed to verify certificate: x509"
-    ],
-    "cause": "mongodump and mongorestore have another name for this option. Without it they refuse the certificate that the container made for itself, and give up after 30 seconds.",
-    "fix": "On your own computer, leave tls=true out of the address. For another computer, write tlsInsecure=true.",
-    "command": "mongorestore --uri 'mongodb://<YOUR_USERNAME>:<YOUR_PASSWORD>@<host>:10260/?tls=true&tlsInsecure=true' --archive",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
-    }
-  },
-  {
-    "id": "tools-login",
-    "title": "unable to authenticate using mechanism \"SCRAM-SHA-1\": (AuthenticationFailed) Authentication failed",
-    "match": [
-      "unable to authenticate using mechanism \\S+ \\(AuthenticationFailed\\) Authentication failed(?!:)"
-    ],
-    "cause": "Your MongoDB did not accept the user name and password. With --db, or with a database in the address, mongodump looks for the user in that database, and most users are kept in admin.",
-    "fix": "Add authSource=admin to the address of your MongoDB.",
-    "command": "mongodump --uri 'mongodb://<user>@<host>:27017/?authSource=admin' --db <database> --archive",
-    "page": {
-      "label": "Move from MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#messages-you-may-see"
-    }
-  },
-  {
-    "id": "indexes-back-to-mongodb",
-    "title": "'storageEngine.enableOrderedIndex' has to be an embedded document",
-    "match": [
-      "storageEngine\\.enableOrderedIndex"
-    ],
-    "cause": "You are copying to MongoDB, and MongoDB does not know this index option of DocumentDB. The documents have arrived, the indexes have not.",
-    "fix": "Add --noIndexRestore, then make the indexes in MongoDB yourself.",
-    "command": "mongorestore --uri '<address of your MongoDB>' --archive --noIndexRestore",
-    "page": {
-      "label": "Go back to MongoDB",
-      "url": "/docs/getting-started/move-from-mongodb/#go-back"
+      "label": "Docker quick start",
+      "url": "/docs/getting-started/docker/"
     }
   },
   {
@@ -567,7 +424,7 @@
     ],
     "code": 11000,
     "codeName": "DuplicateKey",
-    "cause": "Another document already has this value in a field with a unique index. The field _id always has one. The message names the index, except after findOneAndUpdate and findOneAndReplace. Unlike MongoDB, the error has no keyValue and no keyPattern, so code that reads them fails.",
+    "cause": "Another document already has this value in a field with a unique index. The field _id always has one. The message names the index, except after findOneAndUpdate and findOneAndReplace. The error has no keyValue and no keyPattern, so code that reads them fails.",
     "fix": "Find the document that has the value. Then change that document, or write yours with another value.",
     "command": "db.collection.find({ <field>: <value> })",
     "page": {
@@ -767,7 +624,7 @@
     ],
     "code": 86,
     "codeName": "IndexKeySpecsConflict",
-    "cause": "The collection has an index with this name and other fields or options. The message shows both. After a copy from MongoDB it can be the same index: MongoDB writes out every part of a collation, and DocumentDB compares them word for word.",
+    "cause": "The collection has an index with this name and other fields or options. The message shows both. After a copy it can be the same index, because the parts of a collation are compared word for word.",
     "fix": "Delete the existing index, then let your app create the new one.",
     "command": "db.collection.dropIndex(\"<name>\")",
     "page": {
@@ -892,8 +749,8 @@
     "fix": "Turn them on. This command does it for a container, without a restart.",
     "command": "docker exec documentdb psql -p 9712 -U documentdb -d postgres \\\n  -c \"ALTER SYSTEM SET documentdb_core.enableCollation = on\" \\\n  -c \"ALTER SYSTEM SET documentdb.enable_collation_with_create_collection = on\" \\\n  -c \"ALTER SYSTEM SET documentdb.enableCollationWithNonUniqueOrderedIndexes = on\" \\\n  -c \"ALTER SYSTEM SET documentdb.enable_collated_unique_indexes = on\" \\\n  -c \"SELECT pg_reload_conf()\"",
     "page": {
-      "label": "Turn on collations",
-      "url": "/docs/getting-started/move-from-mongodb/#turn-on-collations"
+      "label": "Collation settings",
+      "url": "/docs/postgres-api/configuration/#collation"
     }
   },
   {

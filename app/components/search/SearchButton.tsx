@@ -65,7 +65,7 @@ export default function SearchButton() {
           aria-keyshortcuts="/ Meta+K Control+K"
           onPointerEnter={preload}
           onFocus={preload}
-          className="flex h-11 w-11 items-center justify-center gap-2 rounded-lg text-ink-2 hover:text-ink md:h-10 md:w-72 md:justify-start md:border md:border-control md:px-3 lg:w-40 xl:w-72"
+          className="flex h-11 w-11 items-center justify-center gap-2 rounded-lg text-ink-2 hover:text-ink md:h-10 md:w-72 md:justify-start md:border md:border-control md:px-3 lg:w-32 xl:w-72"
         >
           <Icon name="search" className="h-5 w-5 md:h-[1.125rem] md:w-[1.125rem]" />
           {/* From lg to xl the links of the toolbar need the room */}

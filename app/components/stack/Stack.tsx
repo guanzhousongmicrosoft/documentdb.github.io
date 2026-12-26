@@ -25,8 +25,8 @@ const layers: Layer[] = [
   {
     id: "gateway",
     name: "the gateway",
-    title: "A gateway speaks MongoDB",
-    text: "It listens for MongoDB drivers on port 10260 and turns every request into a call to the extension.",
+    title: "A gateway speaks the Mongo API",
+    text: "It listens for drivers on port 10260 and turns every request into a call to the extension.",
     wall: '{ find: "orders",\n  filter: { state: "new" },\n  $db: "shop" }',
     flat: '{ find: "orders",\n  filter: { state: "new" },\n  $db: "shop" }',
   },

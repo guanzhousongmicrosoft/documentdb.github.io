@@ -97,7 +97,7 @@ export default function ClusterDrawing({ cluster, service }: { cluster: Cluster;
       <div
         ref={app}
         data-outside={outside}
-        className={`${styles.app} absolute left-0 top-0 z-10 flex h-11 items-center rounded-lg border-[1.75px] border-ink bg-paper px-2 font-display text-[0.9375rem] font-bold sm:px-4 sm:text-[1.0625rem]`}
+        className={`${styles.app} absolute left-0 top-0 z-10 flex h-11 items-center rounded-lg border-[1.75px] border-ink bg-paper px-2 text-[0.9375rem] font-bold sm:px-4 sm:text-[1.0625rem]`}
       >
         Your app
       </div>
@@ -119,7 +119,7 @@ export default function ClusterDrawing({ cluster, service }: { cluster: Cluster;
             className={`${styles.fade} ${styles.inside} absolute right-1/2 top-12 h-[1.75px] -translate-y-1/2 bg-ink forced-color-adjust-none forced-colors:bg-[CanvasText]`}
           />
           <div className="relative z-10 mx-auto flex h-13 w-fit flex-col justify-center rounded-lg border-[1.75px] border-ink bg-paper px-1.5 text-center sm:px-6">
-            <p className="font-display text-[0.9375rem] font-bold leading-tight sm:text-[1.0625rem]">Service</p>
+            <p className="text-[0.9375rem] font-bold leading-tight sm:text-[1.0625rem]">Service</p>
             <p className="grid font-mono text-[0.8125rem] leading-tight text-ink-2">
               {SERVICE_TYPES.map((type) => (
                 <span key={type} aria-hidden={type !== service} className={`${styles.fade} [grid-area:1/1]`} data-shown={type === service}>{type}</span>
@@ -181,7 +181,7 @@ export default function ClusterDrawing({ cluster, service }: { cluster: Cluster;
             if (!instance) return <li key={id} aria-hidden="true" />;
             return (
               <li key={id} className="px-1">
-                <p className={`font-display text-[1.0625rem] font-bold leading-tight ${instance.state === "ready" ? "text-ink" : "text-ink-2"}`}>{roleOf(instance, primary)}</p>
+                <p className={`text-[1.0625rem] font-bold leading-tight ${instance.state === "ready" ? "text-ink" : "text-ink-2"}`}>{roleOf(instance, primary)}</p>
                 <p className="mt-1 font-mono text-[0.8125rem] leading-[1.35] text-ink"><Name id={id} /></p>
                 <p className="mt-0.5 text-[0.875rem] leading-snug text-ink-2">{STORAGE} of storage</p>
               </li>

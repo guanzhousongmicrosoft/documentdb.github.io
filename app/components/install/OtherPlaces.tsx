@@ -36,11 +36,7 @@ export function VsCodeSteps() {
         <a href={documentdbVsCodeLocalQuickStartDeepLink} className="btn">Set up in VS Code</a>
       </Step>
       <Step
-        title="2. Bring your data"
-        text={<>Add your MongoDB as a second connection. Copy a collection there and paste it into the new one, as you would a file. For more than a few collections, {link("use the command line", "/docs/getting-started/move-from-mongodb")}.</>}
-      />
-      <Step
-        title="3. Connect your app"
+        title="2. Connect your app"
         text={<>Copy the connection string from the new connection&apos;s menu, and give it to your driver. The {link("VS Code guide", "/docs/getting-started/vscode-quickstart")} describes each step.</>}
       />
       <p className={`max-w-[42rem] ${note}`}>
@@ -68,7 +64,7 @@ export function PostgresSteps() {
       </Step>
       <Step
         title="Or add the gateway too"
-        text={<>MongoDB drivers need the gateway. The setup wizard can {link("adopt a PostgreSQL that already runs", "/docs/linux-packages#adopt-an-existing-postgre-sql-instance")} on the same host. It adds its own configuration and never starts or stops your server. Back up first.</>}
+        text={<>Mongo API drivers need the gateway. The setup wizard can {link("adopt a PostgreSQL that already runs", "/docs/linux-packages#adopt-an-existing-postgre-sql-instance")} on the same host. It adds its own configuration and never starts or stops your server. Back up first.</>}
       />
     </Elsewhere>
   );

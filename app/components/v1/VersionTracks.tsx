@@ -89,7 +89,7 @@ function Stop({ release, name, chosen, onChoose, className }: Choice & { release
         />
       </span>
       <span aria-hidden="true" className="min-[12rem]:ml-1">
-        <span className={`block font-display text-[1.375rem] leading-7 font-bold ${isChosen ? "text-accent" : day ? "text-ink group-hover:text-accent" : "text-ink-3 group-hover:text-accent"}`}>{id}</span>
+        <span className={`block text-[1.375rem] leading-7 font-bold ${isChosen ? "text-accent" : day ? "text-ink group-hover:text-accent" : "text-ink-3 group-hover:text-accent"}`}>{id}</span>
         <span className="block text-[0.9375rem] leading-snug whitespace-nowrap text-ink-2">{day ? shortDay.format(new Date(day)) : "Skipped"}</span>
       </span>
     </label>

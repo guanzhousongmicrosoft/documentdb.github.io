@@ -9,7 +9,6 @@ import SearchField from "../search/SearchField";
 
 const links: SiteLink[] = [
   { label: "Home", href: "/" },
-  { label: "Move from MongoDB", href: "/docs/getting-started/move-from-mongodb" },
   { label: "What works with DocumentDB", href: "/compatibility/" },
   { label: "Documentation", href: "/docs" },
   { label: "Install DocumentDB", href: "/packages" },

@@ -19,9 +19,8 @@ export default function Docs() {
   const others = guides.map((group) => (group.title !== "Background" ? group : {
     ...group,
     pages: [
-      { title: "Why move to DocumentDB?", href: "/why-document-databases" },
-      // Announced, but not written yet
-      ...group.pages.filter(({ href }) => href !== "/docs/architecture"),
+      { title: "Why document databases?", href: "/why-document-databases" },
+      ...group.pages.map((page) => (page.href === "/docs/architecture" ? { ...page, title: `${page.title} (not written yet)` } : page)),
       { title: "Sample apps", href: "/samples" },
     ],
   }));

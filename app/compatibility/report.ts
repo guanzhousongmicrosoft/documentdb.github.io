@@ -139,7 +139,7 @@ const names: Record<string, string> = {
   mongoose: "Mongoose",
   pymongo: "PyMongo",
   beanie: "Beanie",
-  spring_data_mongodb: "Spring Data MongoDB",
+  spring_data_mongodb: "Spring Data",
 };
 export const nameOf = (result: Result) => names[result.integration] ?? result.integration_label;
 

@@ -71,7 +71,7 @@ export function queryHeadline(findings: Finding<SupportEntry>[]): Headline {
   const count = { works: 0, setting: 0, ignored: 0, no: 0, unknown: 0 };
   for (const { entries } of findings) count[worst(entries) ?? "unknown"] += 1;
 
-  // A name can work and still give another result than on MongoDB. The headline must not hide that.
+  // A name can work and still give another result than elsewhere. The headline must not hide that.
   const differs = findings.filter(({ entries }) => worst(entries) === "works" && entries.some((entry) => entry.differs)).length;
   const unknown = count.unknown > 0 ? `${count.unknown} ${count.unknown === 1 ? "has" : "have"} not been checked` : "";
   const problems = (["no", "setting", "ignored"] as const).filter((state) => count[state] > 0);

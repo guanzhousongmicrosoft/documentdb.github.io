@@ -46,7 +46,7 @@ helm install cert-manager jetstack/cert-manager \\
 
 const operatorCommand = `helm install documentdb-operator \\
   oci://ghcr.io/documentdb/documentdb-operator \\
-  --version 1.1.1 \\
+  --version 1.0.0 \\
   --namespace documentdb-operator --create-namespace \\
   --wait`;
 
@@ -173,11 +173,10 @@ export default function KubernetesOperatorPage() {
   return (
     <main>
       <div className="wrap pb-[clamp(4.5rem,3rem+6vw,8rem)] pt-10">
-        <h1 className="t-title">DocumentDB on Kubernetes</h1>
+        <h1 className="t-display">DocumentDB on Kubernetes</h1>
         <div className="mt-5 grid items-end gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,31.5rem)] xl:gap-x-14">
           <p className="t-lead max-w-[38rem]">
-            If you run a MongoDB replica set, this takes its place. The operator keeps the standbys, fails over when the
-            primary is lost, and takes the backups.
+            Describe a cluster in a few lines of YAML. The operator creates it and keeps it running, on PostgreSQL underneath.
           </p>
           <p className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={`#${headingAnchor("Install it")}`} className="btn">Install the operator</a>
@@ -196,7 +195,7 @@ export default function KubernetesOperatorPage() {
         <div className="wrap">
           <Title>Install it</Title>
           <p className="t-lead mt-5 max-w-[40rem]">
-            You need Helm and Kubernetes 1.32 or later. To start from an empty laptop, follow the{" "}
+            You need Helm and Kubernetes 1.35 or later. To start from an empty laptop, follow the{" "}
             <TextLink href={documentdbKubernetesOperatorQuickStartUrl}>quick start</TextLink>, which begins with creating a
             local cluster.
           </p>
@@ -213,13 +212,6 @@ export default function KubernetesOperatorPage() {
               </li>
             ))}
           </ol>
-          <div className="mt-14 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-control pt-8 lg:mt-16">
-            <p className="max-w-[40rem]">
-              <b className="t-subheading block">The cluster is running, and it is empty</b>
-              Copy your data into it, then change the connection string of your app.
-            </p>
-            <NavAnchor link={{ label: "Copy your data", href: "/docs/getting-started/move-from-mongodb#copy-the-data" }} className="btn" />
-          </div>
         </div>
       </section>
 
@@ -268,10 +260,9 @@ export default function KubernetesOperatorPage() {
           <div>
             <h2 id={headingAnchor("Versions")} className="t-heading lg:pt-4">Versions</h2>
             <p className="mt-3 max-w-[34rem] text-pretty text-ink-2">
-              Operator 1.1.1 runs DocumentDB 1.0. The checks on this site were made with DocumentDB 1.3.0. 1.0 gives the same
-              answers, except that collations do not work there for collections, unique indexes, updates and distinct. The
-              operator and the database have separate version numbers and separate upgrades:{" "}
-              <TextLink href="/blogs/posts/kubernetes-operator-versioning/">how they fit together</TextLink>.
+              Operator 1.0.0 is generally available and MIT licensed. The operator and the DocumentDB engine have separate
+              version numbers and separate upgrades, so choose an operator release that fits your engine and your Kubernetes
+              version. <TextLink href="/blogs/posts/kubernetes-operator-versioning/">DocumentDB 1.0 on Kubernetes</TextLink> explains how.
             </p>
             <h2 id={headingAnchor("Read on")} className="t-heading mt-12">Read on</h2>
             <ul className="mt-1.5">

@@ -90,13 +90,13 @@ describe('main site navigation', () => {
     expect(renderToStaticMarkup(createElement(SiteFooter))).toContain('<nav id="site-map"');
   });
 
-  it('leads to moving from MongoDB first', () => {
-    expect(nav.links[0]).toEqual({ label: 'Migrate', href: '/docs/getting-started/move-from-mongodb' });
-    expect(footer.columns[0].links[0].href).toBe(nav.links[0].href);
+  it('has the links of documentdb.io, in the same order', () => {
+    expect(nav.links.map(({ label }) => label)).toEqual(['Why documents?', 'Docs', 'Install & Download', 'AI', 'Kubernetes', 'Build', 'News']);
+    expect(footer.links[0]).toEqual({ label: 'Why documents?', href: '/why-document-databases' });
   });
 
   it('normalizes the configured trailing slash on the Compatibility link', () => {
-    expect(nav.links).toContainEqual({ label: 'Compatibility', href: '/compatibility/' });
+    expect(nav.links.flatMap((item) => item.items ?? [])).toContainEqual({ label: 'Compatibility', href: '/compatibility/' });
 
     const html = renderToStaticMarkup(createElement(Navbar));
     expect(renderedLinks(html)).toContainEqual(['/compatibility', 'Compatibility']);
@@ -106,8 +106,7 @@ describe('main site navigation', () => {
     const config = loadYaml(fs.readFileSync(path.join(source, '_config.yml'), 'utf8')) as { discord_url?: string };
     expect(nav.icons.find((link) => link.icon === 'discord')?.href).toBe(documentdbDiscordUrl);
     expect(config.discord_url).toBe(documentdbDiscordUrl);
-    const footerLinks = footer.columns.flatMap((column) => column.links);
-    expect(footerLinks.find((link) => link.label === 'Discord')?.href).toBe(documentdbDiscordUrl);
+    expect(footer.links.find((link) => link.label === 'Discord')?.href).toBe(documentdbDiscordUrl);
   });
 });
 
@@ -163,7 +162,7 @@ describe.each([
     expect(html).toContain(`<a href="${baseurl}/announcements/"${section === 'announcements' ? ' aria-current="page"' : ''}>Announcements</a>`);
     expect(html).toContain(`<a href="${baseurl}/blogs/"${section === 'blogs' ? ' aria-current="page"' : ''}>Blogs</a>`);
     expect(html).toContain(`<link rel="stylesheet" href="${baseurl}/blogs/assets/blog.css">`);
-    expect(html).toContain(`<a class="release-bar" href="${baseurl}/#check">`);
+    expect(html).toContain(`<a class="release-bar" href="${baseurl}/v1/">`);
   });
 
   it('renders the shared nav in the desktop bar and the mobile menu', () => {
@@ -177,8 +176,8 @@ describe.each([
   });
 
   it('renders the shared footer and a search form that works without JavaScript', () => {
-    const expected = footer.columns.flatMap((column) => column.links).map(({ href, label }) => (
-      [/^https?:/.test(href) ? href : `${baseurl}${href}`, label]
+    const expected = footer.links.map(({ href, label }) => (
+      [/^https?:/.test(href) ? href : `${baseurl}${href}`, label.replace(/&/g, '&amp;')]
     ));
     for (const page of ['announcements', 'blogs', 'blogs/posts/documentdb-1-0']) {
       const html = fs.readFileSync(path.join(destination, page, 'index.html'), 'utf8');

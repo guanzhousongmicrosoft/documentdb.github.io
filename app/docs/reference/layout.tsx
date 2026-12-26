@@ -6,7 +6,7 @@ import { getMetadata } from "../../services/metadataService";
 
 export const metadata: Metadata = getMetadata({
   title: "DocumentDB MQL Reference",
-  description: "MongoDB Query Language (MQL) reference for DocumentDB.",
+  description: "Query language (MQL) reference for DocumentDB.",
   extraKeywords: ["reference"],
 });
 

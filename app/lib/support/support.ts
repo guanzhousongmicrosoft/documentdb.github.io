@@ -21,22 +21,6 @@ const files: Record<string, string> = {
   "$[<identifier>]": "$positional-filtered",
 };
 
-// Options have no page in the reference. The guide says what to do about these when a database moves.
-const sections: Record<string, string> = {
-  "Capped collections": "make-a-collection-first",
-  "Clustered collections": "make-a-collection-first",
-  "Schema validation": "make-a-collection-first",
-  "additionalProperties in a schema": "make-a-collection-first",
-  "Time series collections": "copy-a-time-series",
-  "Collation": "turn-on-collations",
-  "Collections with a collation": "turn-on-collations",
-  "Indexes with a collation": "turn-on-collations",
-  "Text indexes": "make-the-indexes",
-  "Hidden indexes": "make-the-indexes",
-  "Encrypted fields": "before-you-start",
-  "Stored functions": "before-you-start",
-};
-
 type Page = { shelf: string; url: string; description?: string };
 let pages: Map<string, Page[]> | undefined;
 let shared: Map<string, Page> | undefined;
@@ -85,9 +69,7 @@ function sharedPages() {
 }
 
 function pageFor(name: string, kind: SupportKind): Page | undefined {
-  if (kind === "option") {
-    return sections[name] ? { shelf: "guides", url: `/docs/getting-started/move-from-mongodb/#${sections[name]}` } : undefined;
-  }
+  if (kind === "option") return undefined;
   const found = referencePages().get((files[name] ?? name).toLowerCase()) ?? [];
   // A command and an operator never share a page
   const same = found.filter(({ shelf }) => shelf.startsWith("commands") === (kind === "command"));

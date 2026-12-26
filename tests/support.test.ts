@@ -45,12 +45,9 @@ describe('What works here', () => {
 
   it('links to pages and sections that exist', () => {
     const pages = new Set(getAllReferenceParams().map(({ type, category, name }) => [type, category, decodeURIComponent(name)].join('/')));
-    const guide = getArticleByPath('getting-started', ['move-from-mongodb'])!.content;
-    const anchors = Array.from(guide.matchAll(/^##+ (.+)$/gm), ([, heading]) => headingAnchor(heading));
     const missing = answers.filter(({ page }) => {
       if (!page) return false;
       const [path, anchor] = page.split('#');
-      if (path === '/docs/getting-started/move-from-mongodb/') return !anchors.includes(anchor);
       const parts = path.split('/').filter(Boolean).slice(2);
       if (!pages.has(parts.join('/'))) return true;
       if (anchor === undefined) return false;

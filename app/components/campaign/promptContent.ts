@@ -28,7 +28,7 @@ Run retail-product-store-js end to end. Prerequisites: Git, Node.js 22+, and Doc
 2. Run npm run seed ONLY against that new database, then npm start. Wait for the database connection and HTTP readiness; do not declare success merely because the process started.
 3. Verify GET /api/products returns 8 products. Verify category=Electronics returns 3 products; price_asc sorts correctly; search=headphones returns one product; /api/products/<id> returns its details; and /api/categories includes All.
 4. Open the storefront in a browser, check that products render, and try search, category filtering, and a product detail. If no browser is available, ask before installing one and report browser verification as blocked, not passed.
-5. Give me the working local URL, the actual verification results, and exact commands to stop only the resources you created without deleting data. Leave the app running for me. If anything fails, report it explicitly rather than substituting MongoDB or mocked data.`,
+5. Give me the working local URL, the actual verification results, and exact commands to stop only the resources you created without deleting data. Leave the app running for me. If anything fails, report it explicitly rather than substituting another database or mocked data.`,
   },
   {
     id: "memory",
@@ -46,6 +46,6 @@ Run personal-memory-mcp-ts end to end. Prerequisites: Git, Node.js 22+, and Dock
 3. GET /health must report db=connected. An unauthenticated /mcp request must return 401.
 4. Use the installed MCP SDK Client and StreamableHTTPClientTransport, with the bearer header, to initialize, list tools, save a synthetic memory such as "The demo robot catalogs blue bicycles", retrieve it, get_profile, and delete_memory. Verify the record is persisted and deletion sets active=false. Do not store real personal information.
 5. Optional semantic mode: if Ollama is installed or I approve a separate local model container/download, pull nomic-embed-text, set OLLAMA_BASE_URL and EMBEDDING_DIMENSIONS=768, restart only this sample, and verify stored embeddings have 768 values and semantic retrieval works. Without Ollama, explicitly report text/tag/regex mode, not semantic success.
-6. Give me the local health URL, actual MCP results, and client configuration with a token placeholder plus the exact private file where I can obtain my token. Leave the app running and give stop commands limited to your own resources. Report failures explicitly; do not substitute a mocked service or MongoDB.`,
+6. Give me the local health URL, actual MCP results, and client configuration with a token placeholder plus the exact private file where I can obtain my token. Leave the app running and give stop commands limited to your own resources. Report failures explicitly; do not substitute a mocked service or another database.`,
   },
 ] as const;

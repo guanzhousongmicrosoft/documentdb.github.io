@@ -11,8 +11,8 @@ type Layer = { name: string; text: string; wall?: number; dots?: boolean };
 
 // The same words as the story on the home page, from the app down to the disk
 const layers: Layer[] = [
-  { name: "Your app", text: "It keeps the MongoDB driver it already uses and points it at the gateway." },
-  { name: "Gateway", text: "It listens for MongoDB drivers on port 10260 and turns every request into a call to the extension.", wall: 34 },
+  { name: "Your app", text: "It keeps the driver it already uses and points it at the gateway." },
+  { name: "Gateway", text: "It listens for drivers on port 10260 and turns every request into a call to the extension.", wall: 34 },
   {
     name: "DocumentDB extension",
     text: "It adds the document type to PostgreSQL, along with query operators and indexes for single fields, lists, text, places and vectors.",
