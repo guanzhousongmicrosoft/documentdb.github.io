@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import AIPage from '../app/ai/page';
 import { samples } from '../app/data/samples';
-import { choicesFor, startStep, storeStep } from '../app/lib/ai/script';
+import { answerLines, askStep, choicesFor, runCommand, scriptFile, startStep, storeStep } from '../app/lib/ai/script';
 import storeMap from '../app/lib/ai/storeMap.json';
 
 describe('AI page', () => {
@@ -42,5 +42,21 @@ describe('AI page', () => {
     expect(startStep(choices)).toContain("USERNAME='admin'");
     expect(startStep(choices)).toContain("PASSWORD='k7mpx2qa9rtw4hzd'");
     expect(storeStep(choices)).toContain('mongodb://admin:k7mpx2qa9rtw4hzd@localhost:10260/');
+  });
+
+  it('names the file, the command that runs it, and what it prints', () => {
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(runCommand).toContain(scriptFile);
+    expect(text).toContain(`Save this as ${scriptFile}.`);
+    expect(text).toContain(runCommand);
+    // A second run would otherwise store the notes again and find the same one twice
+    const store = storeStep(choicesFor({ password: 'k7mpx2qa9rtw4hzd', terminal: 'sh' }));
+    expect(store.indexOf('db.notes.drop()')).toBeGreaterThan(0);
+    expect(store.indexOf('db.notes.drop()')).toBeLessThan(store.indexOf('insert_many'));
+    expect(askStep).toContain(`"limit": ${answerLines.length}`);
+    for (const line of answerLines) {
+      expect(store).toContain(`"${line.replace(/^\d\.\d\d {2}/, '')}"`);
+      expect(text).toContain(line);
+    }
   });
 });

@@ -1,109 +1,71 @@
-// Draws the scroll story on the home page. The field of documents rolls up into
-// a drum, the other layers land on it, and the stack closes into the logo.
-//
-// `step` runs from 0 to 5: 0 is the flat field, 1 to 4 add PostgreSQL, the
-// extension, the gateway and the app, and 5 is the closed stack.
+// Draws the stack on the home page: the app, the gateway, the extension and
+// PostgreSQL as drums above each other. Each wall carries the same question in
+// the words of its layer, and the bottom one carries the documents.
 import type { Token, TokenKind } from "./print";
 
-export type Layer = {
-  id: string;
-  /** What is written around the wall, line by line. The bottom drum carries the documents instead. */
-  wall: Token[][];
+export type Palette = Record<"paper" | "ink" | "dot" | "accent" | TokenKind, string>;
+
+export type Stack = {
+  /** What is written on the walls, from the top layer down. The last layer has the documents instead. */
+  walls: Token[][][];
+  /** Dot sizes in units of the pitch */
+  sizes: number[];
+  /** Positions of the documents in the answer */
+  matched: Set<number>;
 };
 
-export type Scene = {
-  width: number;
-  height: number;
-  /** Diameter of the drums */
-  size: number;
-  /** Middle of the stack while it stands beside its labels */
-  x: number;
-  /** Middle of the closed stack, which has no labels */
-  closedX: number;
-  showText: boolean;
-};
-
-export type Palette = Record<"paper" | "band" | "ink" | "dot" | "accent" | TokenKind, string>;
+/** The layer that has the question, from 0 for the app, and for how many milliseconds. Null at rest. */
+export type Stop = { layer: number; time: number } | null;
 
 const COLUMNS = 72;
 const TILT = 0.36;
 const LEAN = Math.sin(TILT);
 const UPRIGHT = Math.cos(TILT);
-const WALL = 0.2;
-const GAP = 0.13;
-const LOGO_WALL = 0.222;
-const LOGO_BAND = 0.108;
-const LOGO_SCALE = 0.64;
+// Everything below is in units of the drum's diameter
+const CAP = LEAN / 2;
+const WALL = 0.2 * UPRIGHT;
+const GAP = 0.13 * UPRIGHT;
 
-// Half of the logo's top left brace, in drum diameters from the middle:
-// its end, the round bend, and the notch. The other half mirrors it diagonally.
-const BRACE = { end: [-0.165, -0.89], bend: [-0.28, -1.005], notch: [-0.57, -0.715], corner: [-0.713, -0.713] };
+/** From one layer to the next */
+export const PITCH = WALL + GAP;
+/** From the top of the drawing to the middle of the first wall */
+export const FIRST = CAP + WALL / 2;
+/** The whole drawing, for the thousand documents of the sample */
+export const HEIGHT = 2 * CAP + 3 * PITCH + (Math.ceil(1000 / COLUMNS) * Math.PI * UPRIGHT) / COLUMNS;
+
+/** The question leaves a layer, crosses the gap, and is written on the next wall or finds its documents */
+const TRAVEL_MS = 380;
+const WRITE_MS = 520;
+const FIND_MS = 700;
+export const STEP_MS = TRAVEL_MS + FIND_MS;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (t: number) => {
-  const x = clamp(t);
-  return x * x * (3 - 2 * x);
+const smooth = (value: number) => {
+  const t = clamp(value);
+  return t * t * (3 - 2 * t);
 };
-const land = (t: number) => 1 - (1 - clamp(t)) ** 3;
 
-/** The scene that fits a canvas, leaving room for the labels beside the stack */
-export function sceneFor(width: number, height: number, free: { left: number; right: number }, labels: number): Scene {
-  const room = free.right - free.left;
-  const size = Math.min(400, (height - 72) / 1.93, room - labels);
-  return {
-    width, height, size,
-    x: free.left + Math.max(0, room - size - labels) / 2 + size / 2,
-    closedX: (free.left + free.right) / 2,
-    showText: size >= 260,
-  };
-}
-
-export type Placement = { y: number; opacity: number };
-
-/**
- * Draws one frame and returns where the label of each layer belongs.
- * `query` runs from 0 to 1 while a question travels down the stack.
- */
+/** One frame. The drawing fills a square's width of `size` and starts at the top left of the canvas. */
 export function drawStack(
-  g: CanvasRenderingContext2D, scene: Scene, palette: Palette, font: string,
-  layers: Layer[], sizes: number[], matched: Set<number>, step: number, query: number,
-): Placement[] {
-  const { width, height, x: homeX } = scene;
-  g.clearRect(0, 0, width, height);
-  const closing = smooth(step - 4);
-  const size = scene.size * mix(1, LOGO_SCALE, closing);
+  g: CanvasRenderingContext2D, stack: Stack, size: number, inset: number, palette: Palette, font: string, stop: Stop,
+) {
   const radius = size / 2;
-  const cap = radius * LEAN;
-  const pitch = (Math.PI * size) / COLUMNS;
-  const rows = Math.ceil(sizes.length / COLUMNS);
+  const cx = inset + radius;
+  const cap = CAP * size;
+  const last = stack.walls.length;
+  const time = stop?.time ?? Infinity;
+  const line = Math.max(1.25, size * 0.0048);
 
-  // Bottom to top: how present each layer is, and how tall its wall is
-  const presence = layers.map((_, index) => (index === 0 ? 1 : land((step - index) / 0.85)));
-  const walls = layers.map((_, index) => {
-    const open = index === 0 ? rows * pitch : WALL * size;
-    const closed = index === layers.length - 1 ? 0 : LOGO_WALL * size;
-    return mix(open, closed, closing) * UPRIGHT;
-  });
-  const gap = mix(GAP, LOGO_BAND, closing) * size * UPRIGHT;
-  const total = walls.reduce((sum, wall, index) => sum + (index === 0 ? wall : (wall + gap) * smooth(step - index)), 0);
-  const base = height / 2 + total / 2;
-
-  const rolled = smooth(step / 0.92);
-  const flat = 1 - rolled;
-  const solid = smooth((step - 0.72) / 0.35);
-  const cx = mix(mix(width / 2, homeX, smooth((step - 0.3) / 0.6)), scene.closedX, closing);
-
-  const outline = (alpha: number) => {
-    g.globalAlpha = alpha;
-    g.strokeStyle = palette.ink;
-    g.lineWidth = Math.max(1.25, size * 0.0048);
-  };
-  const wallPath = (top: number, bottom: number) => {
+  const lid = (y: number) => {
     g.beginPath();
-    g.ellipse(cx, bottom, radius, cap, 0, Math.PI, 0, true);
-    g.lineTo(cx + radius, top);
-    g.ellipse(cx, top, radius, cap, 0, 0, Math.PI);
+    g.ellipse(cx, y, radius, cap, 0, 0, Math.PI * 2);
+  };
+  const wallBetween = (head: number, foot: number) => {
+    g.beginPath();
+    g.ellipse(cx, foot, radius, cap, 0, Math.PI, 0, true);
+    g.lineTo(cx + radius, head);
+    g.ellipse(cx, head, radius, cap, 0, 0, Math.PI);
     g.closePath();
   };
   const shade = g.createLinearGradient(cx - radius, 0, cx + radius, 0);
@@ -112,177 +74,127 @@ export function drawStack(
   shade.addColorStop(0.62, `${palette.ink}00`);
   shade.addColorStop(1, palette.ink);
 
-  // A question stops at each layer in turn, from the app down to the documents
-  const lights = layers.map((_, index) => {
-    const at = (layers.length - 1 - index) / (layers.length - 0.4);
-    return query <= 0 || query >= 1 ? 0 : clamp(1 - Math.abs(query - at - 0.06) / 0.16) * (1 - closing);
-  });
-  const found = query > 0 ? smooth((query - 0.8) / 0.18) : 0;
+  // Bottom to top, so that each drum stands in front of the one below it
+  for (let layer = last; layer >= 0; layer -= 1) {
+    const head = inset + cap + layer * PITCH * size;
+    const foot = layer === last ? inset + (HEIGHT - CAP) * size : head + WALL * size;
+    const isHere = stop?.layer === layer;
+    const arrived = !stop ? 0 : isHere ? (layer === 0 ? 1 : smooth((time - TRAVEL_MS) / 160)) : 0;
 
-  const placements: Placement[] = [];
-  let bottom = base;
-  layers.forEach((layer, index) => {
-    const here = presence[index];
-    const drop = (1 - here) * size * 0.5;
-    const wall = walls[index];
-    const foot = bottom - drop;
-    const head = foot - wall;
-    const alpha = index === 0 ? solid : smooth((step - index) * 3.2);
+    wallBetween(head, foot);
+    g.fillStyle = palette.paper;
+    g.fill();
+    g.globalAlpha = 0.1;
+    g.fillStyle = shade;
+    g.fill();
+    g.globalAlpha = 1;
 
-    if (alpha > 0) {
-      wallPath(head, foot);
-      g.globalAlpha = alpha;
-      g.fillStyle = palette.paper;
-      g.fill();
-      g.globalAlpha = alpha * 0.1;
-      g.fillStyle = shade;
-      g.fill();
-    }
-
-    if (index === 0) {
-      drawDocuments(g, {
-        cx, middle: foot - wall / 2, pitch, rows, radius, sizes, matched, flat, solid,
-        spin: (1 - rolled) * 0.9 + 0.3 - step * 0.12, found, fade: 1 - smooth((step - 4) * 2.2), palette, width,
+    if (layer === last) {
+      drawDocuments(g, stack, {
+        cx, middle: (head + foot) / 2, radius, palette,
+        found: !stop ? 1 : isHere ? clamp((time - TRAVEL_MS) / FIND_MS) : 0,
       });
-    } else if (scene.showText && alpha > 0) {
-      const visible = alpha * (1 - smooth((step - 4) * 2.4));
-      if (visible > 0) {
-        drawWall(g, layer.wall, {
-          cx, head, wall, radius, font, size: size * 0.036, turn: (1 - here) * 1.1 - 0.02, alpha: visible, palette,
+    } else {
+      // A new question clears the walls below the app. Each one is written again when the question gets there.
+      const written = !stop || layer < stop.layer ? 1
+        : isHere ? (layer === 0 ? 1 : smooth((time - TRAVEL_MS) / WRITE_MS))
+        : stop.layer === 0 ? 1 - smooth(time / 220) : 0;
+      if (written > 0) {
+        drawWall(g, stack.walls[layer], {
+          cx, middle: (head + foot) / 2, radius, font, size: size * 0.036, palette, alpha: written,
+          turn: isHere ? (1 - written) * 0.9 : 0,
         });
       }
     }
 
-    if (alpha > 0) {
-      // The lid, with a slightly darker tone than the wall so the edge reads
-      g.beginPath();
-      g.ellipse(cx, head, radius, cap, 0, 0, Math.PI * 2);
+    lid(head);
+    g.fillStyle = palette.paper;
+    g.fill();
+    g.globalAlpha = 0.045;
+    g.fillStyle = palette.ink;
+    g.fill();
+    for (const [colour, width, alpha] of [[palette.ink, line, 1], [palette.accent, line * 2, arrived]] as const) {
+      if (alpha <= 0) continue;
       g.globalAlpha = alpha;
-      g.fillStyle = palette.paper;
-      g.fill();
-      g.globalAlpha = alpha * 0.045;
-      g.fillStyle = palette.ink;
-      g.fill();
-      outline(alpha);
-      wallPath(head, foot);
+      g.strokeStyle = colour;
+      g.lineWidth = width;
+      wallBetween(head, foot);
       g.stroke();
-      g.beginPath();
-      g.ellipse(cx, head, radius, cap, 0, 0, Math.PI * 2);
+      lid(head);
       g.stroke();
-      if (lights[index] > 0) {
-        g.globalAlpha = lights[index];
-        g.strokeStyle = palette.accent;
-        g.lineWidth *= 1.9;
-        wallPath(head, foot);
-        g.stroke();
-        g.beginPath();
-        g.ellipse(cx, head, radius, cap, 0, 0, Math.PI * 2);
-        g.stroke();
-      }
     }
 
-    placements.push({
-      y: head + wall / 2 + cap * 0.35,
-      opacity: (index === 0 ? solid : smooth((step - index - 0.25) * 2.4)) * (1 - smooth((step - 4) * 3)),
-    });
+    g.globalAlpha = 1;
+  }
 
-    // The next layer sits above a gap that closes into one of the logo's bands
-    bottom = head + drop - gap;
-    if (closing > 0 && index < layers.length - 1) {
-      g.globalAlpha = closing;
-      g.fillStyle = palette.ink;
-      wallPath(head - gap, head);
-      g.fill();
-    }
-    if (query > 0 && query < 1 && closing === 0 && index < layers.length - 1) {
-      // Between two drums the question itself comes into view
-      const leave = (layers.length - 2 - index) / (layers.length - 0.4) + 0.1;
-      const t = clamp((query - leave) / 0.2);
-      if (t > 0 && t < 1) {
-        g.globalAlpha = Math.sin(Math.PI * t);
-        g.fillStyle = palette.accent;
-        g.beginPath();
-        g.arc(cx, mix(head - gap - cap * 0.2, head, t), size * 0.024, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  });
-
-  if (closing > 0) drawBraces(g, cx, base - total / 2, size, closing, palette.accent);
-  g.globalAlpha = 1;
-  return placements;
+  // On its way, the question passes in front, from the edge of one drum to the edge of the next
+  const way = time / TRAVEL_MS;
+  if (stop && stop.layer > 0 && way < 1) {
+    const edge = inset + 2 * cap + stop.layer * PITCH * size;
+    g.fillStyle = palette.accent;
+    g.globalAlpha = clamp(Math.min(way, 1 - way) * 8);
+    g.beginPath();
+    g.arc(cx, mix(edge - GAP * size, edge, smooth(way)), size * 0.028, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+  }
 }
 
-function drawDocuments(g: CanvasRenderingContext2D, field: {
-  cx: number; middle: number; pitch: number; rows: number; radius: number; sizes: number[]; matched: Set<number>;
-  flat: number; solid: number; spin: number; found: number; fade: number; palette: Palette; width: number;
+function drawDocuments(g: CanvasRenderingContext2D, { sizes, matched }: Stack, drum: {
+  cx: number; middle: number; radius: number; palette: Palette; found: number;
 }) {
-  const { pitch, rows, radius, flat, solid, spin, palette } = field;
-  if (field.fade <= 0) return;
-  const circumference = COLUMNS * pitch;
-  const curl = (1 - flat) / radius;
-  const lean = Math.sin(TILT * (1 - flat));
-  const upright = Math.cos(TILT * (1 - flat));
-  const turn = spin * (1 - flat);
-  field.sizes.forEach((size, index) => {
-    const u = ((index % COLUMNS) + 0.5) * pitch - circumference / 2;
-    const v = (Math.floor(index / COLUMNS) + 0.5 - rows / 2) * pitch;
-    let x = u;
-    let z = 0;
-    let facing = 1;
-    if (curl > 1e-6) {
-      const angle = curl * u + turn;
-      x = (Math.sin(angle) - Math.sin(turn) * flat) / curl;
-      z = (Math.cos(angle) - 1) / curl + radius * (1 - flat);
-      facing = Math.cos(angle);
-    }
-    // Once the wall is solid, the far side is out of sight
-    const seen = facing >= 0 ? 1 : (0.2 + 0.8 * Math.max(0, 1 + facing * 1.6)) * (1 - solid);
-    if (seen <= 0) return;
-    const px = field.cx + x;
-    if (px < -20 || px > field.width + 20) return;
-    const py = field.middle + v * upright + z * lean;
-    const lit = field.matched.has(index) ? field.found : 0;
-    const r = Math.max(0.5, size * pitch * (1 + lit * 0.18));
-    g.beginPath();
-    g.ellipse(px, py, r * Math.max(0.18, Math.abs(facing)), r * mix(1, UPRIGHT, 1 - flat), 0, 0, Math.PI * 2);
-    if (lit < 1) {
-      g.globalAlpha = seen * field.fade * (1 - lit) * (field.matched.has(index) ? 1 : 1 - field.found * 0.5);
-      g.fillStyle = palette.dot;
+  const { cx, radius, palette, found } = drum;
+  const pitch = (2 * Math.PI * radius) / COLUMNS;
+  const rows = Math.ceil(sizes.length / COLUMNS);
+  sizes.forEach((size, index) => {
+    const column = (index % COLUMNS) + 0.5;
+    // The seam is at the back
+    const angle = (column / COLUMNS - 0.5) * 2 * Math.PI;
+    const facing = Math.cos(angle);
+    if (facing <= 0) return;
+    const x = cx + Math.sin(angle) * radius;
+    const y = drum.middle + (Math.floor(index / COLUMNS) + 0.5 - rows / 2) * pitch * UPRIGHT + facing * radius * LEAN;
+    const isMatch = matched.has(index);
+    // The search passes from left to right
+    const reached = smooth((found * 1.3 - (Math.sin(angle) + 1) / 2) / 0.3);
+    const paint = (colour: string, alpha: number) => {
+      if (alpha <= 0) return;
+      g.globalAlpha = alpha;
+      g.fillStyle = colour;
+      g.beginPath();
+      g.ellipse(x, y, Math.max(0.5, size * pitch) * Math.max(0.18, facing), Math.max(0.5, size * pitch) * UPRIGHT, 0, 0, Math.PI * 2);
       g.fill();
-    }
-    if (lit > 0) {
-      g.globalAlpha = seen * field.fade * lit;
-      g.fillStyle = palette.accent;
-      g.fill();
-    }
+    };
+    paint(palette.dot, isMatch ? 1 - reached : 1 - reached * 0.5);
+    if (isMatch) paint(palette.accent, reached);
   });
+  g.globalAlpha = 1;
 }
 
 /** Sets lines of code around the front of a drum, letter by letter */
-function drawWall(g: CanvasRenderingContext2D, lines: Token[][], label: {
-  cx: number; head: number; wall: number; radius: number; font: string; size: number; turn: number; alpha: number; palette: Palette;
+function drawWall(g: CanvasRenderingContext2D, lines: Token[][], wall: {
+  cx: number; middle: number; radius: number; font: string; size: number; turn: number; alpha: number; palette: Palette;
 }) {
-  const { cx, radius, size, palette } = label;
-  g.font = `500 ${size}px ${label.font}`;
+  const { cx, radius, size, palette } = wall;
+  g.font = `500 ${size}px ${wall.font}`;
   g.textBaseline = "middle";
   g.textAlign = "center";
   const advance = g.measureText("0").width;
-  const leading = size * 1.55;
+  const leading = size * 1.55 * UPRIGHT;
   const widest = Math.max(...lines.map((line) => line.reduce((sum, token) => sum + token.text.length, 0)));
   const start = (-widest * advance) / 2 / radius;
   const transform = g.getTransform();
   lines.forEach((line, row) => {
-    const y = label.head + label.wall / 2 + (row - (lines.length - 1) / 2) * leading * UPRIGHT;
+    const y = wall.middle + (row - (lines.length - 1) / 2) * leading;
     let column = 0;
     for (const token of line) {
       g.fillStyle = palette[token.kind];
       for (const letter of token.text) {
-        const angle = start + ((column + 0.5) * advance) / radius - label.turn;
+        const angle = start + ((column + 0.5) * advance) / radius + wall.turn;
         column += 1;
         const facing = Math.cos(angle);
         if (letter === " " || facing < 0.12) continue;
-        g.globalAlpha = label.alpha * clamp((facing - 0.12) * 4);
+        g.globalAlpha = wall.alpha * clamp((facing - 0.12) * 4);
         g.setTransform(transform);
         g.transform(facing, -Math.sin(angle) * LEAN, 0, UPRIGHT, cx + Math.sin(angle) * radius, y + facing * radius * LEAN);
         g.fillText(letter, 0, 0);
@@ -290,34 +202,5 @@ function drawWall(g: CanvasRenderingContext2D, lines: Token[][], label: {
     }
   });
   g.setTransform(transform);
-}
-
-function drawBraces(g: CanvasRenderingContext2D, cx: number, cy: number, size: number, closing: number, colour: string) {
-  const arrive = land((closing - 0.35) / 0.65);
-  if (arrive <= 0) return;
-  const away = (1 - arrive) * 0.35;
-  const { end, bend, notch, corner } = BRACE;
-  g.save();
-  g.globalAlpha = arrive;
-  g.strokeStyle = colour;
-  g.lineWidth = 0.1;
-  g.lineCap = "round";
-  g.translate(cx, cy);
-  g.scale(size, size);
-  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    g.save();
-    g.scale(sx, sy);
-    g.translate(-away, -away);
-    g.beginPath();
-    g.moveTo(end[0], end[1]);
-    g.arcTo(bend[0], bend[1], notch[0], notch[1], 0.1);
-    g.lineTo(notch[0], notch[1]);
-    g.lineTo(corner[0], corner[1]);
-    g.lineTo(notch[1], notch[0]);
-    g.arcTo(bend[1], bend[0], end[1], end[0], 0.1);
-    g.lineTo(end[1], end[0]);
-    g.stroke();
-    g.restore();
-  }
-  g.restore();
+  g.globalAlpha = 1;
 }

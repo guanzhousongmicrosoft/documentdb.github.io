@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FIELD_CANVAS_ID } from "../../lib/playground/boot";
-import { FieldRenderer, type View } from "../../lib/playground/renderer";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { FIELD_CANVAS_ID, openField } from "../../lib/playground/boot";
+import { radiusOf, type RowLayout } from "../../lib/playground/field";
+import { FieldRenderer, INTRO, type View } from "../../lib/playground/renderer";
+import type { GroupRow } from "../../lib/playground/run";
 import { withBasePath } from "../../services/sitePath";
 import type { Playground } from "./usePlayground";
 
@@ -19,15 +21,14 @@ type Props = {
 };
 
 export default function Field({ playground, onOpen }: Props) {
-  const { dots, outcome, runId, describe, open } = playground;
+  const { dots, outcome, runId, describe, open, largest } = playground;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<FieldRenderer | null>(null);
   const shownRun = useRef(runId);
   const [tip, setTip] = useState<Tip | null>(null);
   // Row labels need the measured layout, which only exists in the browser
-  const [bands, setBands] = useState<{ top: number; height: number }[]>([]);
-  const [columns, setColumns] = useState({ label: 0, value: 0 });
+  const [layout, setLayout] = useState<RowLayout | null>(null);
 
   const { rows } = outcome;
   const view = useMemo<View>(() => {
@@ -54,8 +55,7 @@ export default function Field({ playground, onOpen }: Props) {
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     const measure = () => {
       field.resize(space.clientWidth, latest.current.dots.length);
-      setBands(field.bands);
-      setColumns({ label: field.labelWidth, value: field.valueWidth });
+      setLayout(field.layout);
     };
     const setMotion = () => {
       field.still = motion.matches;
@@ -67,9 +67,9 @@ export default function Field({ playground, onOpen }: Props) {
     setMotion();
     measure();
     field.show(latest.current, "none");
-    // The script in the page may have started the entrance already; carry on from there
+    // The script in the page may have started the opening already; carry on from there
     element.dataset.live = "true";
-    if (!motion.matches) field.playIntro(window.fieldIntroStart ??= performance.now());
+    field.playIntro(openField(INTRO.length));
     const observer = new ResizeObserver(measure);
     observer.observe(space);
     motion.addEventListener("change", setMotion);
@@ -88,8 +88,7 @@ export default function Field({ playground, onOpen }: Props) {
     if (!field) return;
     field.show(view, shownRun.current === runId ? "none" : "scan");
     shownRun.current = runId;
-    setBands(field.bands);
-    setColumns({ label: field.labelWidth, value: field.valueWidth });
+    setLayout(field.layout);
     setTip(null);
   }, [view, runId]);
 
@@ -99,9 +98,9 @@ export default function Field({ playground, onOpen }: Props) {
   };
   const onPointerMove = (event: React.PointerEvent) => {
     if (event.pointerType === "touch") return;
-    const point = locate(event);
-    renderer.current?.point(point);
-    const dot = renderer.current?.nearest(point.x, point.y) ?? null;
+    const { x, y } = locate(event);
+    const dot = renderer.current?.nearest(x, y) ?? null;
+    renderer.current?.point(dot?.id ?? null);
     setTip((current) => (current?.id === dot?.id ? current : dot));
   };
   const onPointerLeave = () => {
@@ -118,10 +117,9 @@ export default function Field({ playground, onOpen }: Props) {
   };
 
   const store = tip ? describe(tip.id) : null;
-  const answered = view.lit.size;
 
   return (
-    <figure>
+    <figure className="field-frame">
       <div
         className="field"
         onPointerMove={onPointerMove}
@@ -140,20 +138,9 @@ export default function Field({ playground, onOpen }: Props) {
         />
         <noscript>
           {/* eslint-disable-next-line @next/next/no-img-element -- a build-time SVG that only loads without JavaScript */}
-          <img src={withBasePath("/field.svg")} alt="" className="absolute inset-0 h-full w-full" />
+          <img src={withBasePath("/field.svg")} alt="" className="absolute -left-3 -top-3 h-[calc(100%+1.5rem)] w-[calc(100%+1.5rem)] max-w-none" />
         </noscript>
-        {rows && bands.length === rows.length ? (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-[0.8125rem] leading-none sm:text-[0.9375rem]">
-            {rows.map((row, index) => (
-              <div key={row.key} className="absolute inset-x-0 flex items-center" style={{ top: bands[index].top, height: bands[index].height }}>
-                <span className="truncate pr-3 font-medium leading-tight" style={{ width: columns.label }}>{row.label}</span>
-                <span className="ml-auto text-right tabular-nums text-ink-2" style={{ width: columns.value }}>
-                  {row.value === null ? "" : short.format(row.value)}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        {rows && layout?.bands.length === rows.length ? <Groups outcome={outcome} rows={rows} layout={layout} /> : null}
         {tip && store ? (
           <div
             aria-hidden="true"
@@ -168,18 +155,75 @@ export default function Field({ playground, onOpen }: Props) {
           </div>
         ) : null}
       </div>
-      <figcaption className="mt-5 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 text-[0.9375rem] text-ink-2">
+      <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-x-10 gap-y-1.5 text-[0.9375rem] text-ink-2">
         <span>
           {rows
-            ? <>Each row is one group, and each dot is one store in it. Point at a dot to see which.</>
-            : <>Each dot is one of {count.format(dots.length)} sample stores. Bigger means more revenue. <strong className="font-semibold text-accent">Blue</strong> is in the answer.</>}
+            ? "Each row is a group of stores, the biggest first. Pick a dot to open its store."
+            : <>Each dot is a store, and bigger means more revenue. <span className="noscript:hidden">Pick one to open it.</span></>}
         </span>
-        <span className="font-semibold tabular-nums text-ink">
-          {rows
-            ? `${rows.length} groups, ${count.format(answered)} stores`
-            : `${count.format(answered)} of ${count.format(dots.length)}`}
-        </span>
+        {!rows && <Sizes largest={largest} />}
       </figcaption>
     </figure>
+  );
+}
+
+/** The name, the number of stores and the value of each group, in front of its dots */
+function Groups({ outcome, rows, layout }: { outcome: Playground["outcome"]; rows: GroupRow[]; layout: RowLayout }) {
+  const { headings } = outcome;
+  const { columns: [group, stores, worth], header, bands } = layout;
+  const unit = MONEY.test(headings?.value ?? "") ? "$" : "";
+  const line = (place: { top: number; height: number }, cells: [ReactNode, ReactNode, ReactNode], className: string) => (
+    <div className={`absolute inset-x-0 flex items-center ${className}`} style={place}>
+      <span className="truncate pr-1 leading-tight" style={{ width: group }}>{cells[0]}</span>
+      <span className="text-right" style={{ width: stores }}>{cells[1]}</span>
+      <span className="pr-4 text-right sm:pr-7" style={{ width: worth }}>{cells[2]}</span>
+    </div>
+  );
+  return (
+    <div
+      aria-hidden="true"
+      // The dots clear this part of the field first
+      className="pointer-events-none absolute inset-0 text-[0.8125rem] leading-none tabular-nums transition-opacity delay-[350ms] duration-200 motion-reduce:transition-none sm:text-[0.9375rem] starting:opacity-0"
+    >
+      {line(
+        { top: 0, height: header - 4 },
+        [heading(headings?.group), heading(headings?.count), heading(headings?.value)],
+        "border-b border-rule text-ink-2 sm:text-[0.875rem]",
+      )}
+      {rows.map((row, index) => (
+        <div key={row.key}>
+          {line(bands[index], [
+            <span key="group" className="font-medium">{row.label}</span>,
+            count.format(row.ids.length),
+            row.value === null ? "" : `${unit}${short.format(row.value)}`,
+          ], "")}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const MONEY = /revenue|sales|price|cost|amount|discount/i;
+
+/** `sales.averageRevenue` as "Average revenue" */
+function heading(path: string | null | undefined) {
+  if (!path) return "";
+  const words = path.split(".").pop()!.replace(/^_+/, "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return words === "id" ? "Group" : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const KEY = [20_000, 100_000, 200_000];
+
+/** What a size means, at the size it has in the field */
+function Sizes({ largest }: { largest: number }) {
+  return (
+    <span aria-hidden="true" className="flex flex-wrap items-center gap-x-5">
+      {KEY.map((revenue) => (
+        <span key={revenue} className="inline-flex items-center gap-2 tabular-nums">
+          <span className="field-size" style={{ "--size": radiusOf(revenue, largest) } as CSSProperties} />
+          ${short.format(revenue)}
+        </span>
+      ))}
+    </span>
   );
 }

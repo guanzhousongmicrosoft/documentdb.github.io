@@ -8,6 +8,7 @@ import matter from 'gray-matter';
 import { load as loadYaml } from 'js-yaml';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import Navbar from '../app/components/Navbar';
+import SiteFooter from '../app/components/SiteFooter';
 import { documentdbDiscordUrl } from '../app/services/externalLinks';
 import footer from '../blogs/_data/footer.json';
 import nav from '../blogs/_data/nav.json';
@@ -80,7 +81,13 @@ function listedPosts(html: string): string[] {
 describe('main site navigation', () => {
   it('renders every nav.json link as a crawlable link, even inside closed dropdowns', () => {
     const html = renderToStaticMarkup(createElement(Navbar));
-    expect(renderedLinks(html).filter(([href]) => href !== '/')).toEqual(expectedNav('', true));
+    // Besides them there is the logo, and the link that leads to the footer where menus cannot open
+    expect(renderedLinks(html).filter(([href]) => !['/', '#site-map'].includes(href))).toEqual(expectedNav('', true));
+  });
+
+  it('leads to the links of the footer when scripts are off', () => {
+    expect(renderToStaticMarkup(createElement(Navbar))).toContain('href="#site-map"');
+    expect(renderToStaticMarkup(createElement(SiteFooter))).toContain('<nav id="site-map"');
   });
 
   it('normalizes the configured trailing slash on the Compatibility link', () => {
@@ -181,6 +188,7 @@ describe.each([
   });
 
   it('offers each topic that finds several posts, and links tags on a post only to those', () => {
+    const topicsOf: Record<string, string[]> = {};
     for (const section of ['announcements', 'blogs'] as const) {
       const html = fs.readFileSync(path.join(destination, section, 'index.html'), 'utf8');
       const tagLists = [...html.matchAll(/data-tags="([^"]*)"/g)].map((match) => match[1].split('|'));
@@ -191,11 +199,14 @@ describe.each([
       for (const topic of topics) {
         expect(tagLists.filter((tags) => tags.includes(topic)).length, topic).toBeGreaterThan(1);
       }
-      for (const post of posts.filter((post) => post.section === section && post.day)) {
-        const page = fs.readFileSync(path.join(destination, post.href.slice(baseurl.length), 'index.html'), 'utf8');
-        for (const [, topic] of page.matchAll(new RegExp(`href="${baseurl}/${section}/\\?topic=([^"]+)"`, 'g'))) {
-          expect(topics).toContain(new URLSearchParams(`topic=${topic}`).get('topic'));
-        }
+      topicsOf[section] = topics;
+    }
+    for (const post of posts.filter((post) => post.day)) {
+      const page = fs.readFileSync(path.join(destination, post.href.slice(baseurl.length), 'index.html'), 'utf8');
+      const links = [...page.matchAll(new RegExp(`href="${baseurl}/(announcements|blogs)/\\?topic=([^"]+)"`, 'g'))];
+      expect(links.length, post.href).toBeGreaterThan(0);
+      for (const [, section, topic] of links) {
+        expect(topicsOf[section]).toContain(new URLSearchParams(`topic=${topic}`).get('topic'));
       }
     }
   });

@@ -13,6 +13,7 @@ import * as windows from "mingo/operators/window";
 import { Query } from "mingo/query";
 import type { Options } from "mingo/types";
 import { updateOne } from "mingo/updater";
+import { mistyped } from "./operatorNames";
 import {
   DATABASE_NAME,
   newObjectId,
@@ -32,6 +33,8 @@ const duplicate = (document: Doc) =>
   new QueryError(`A document with _id "${idOf(document)}" already exists. Choose another _id.`);
 
 export type GroupRow = { key: string; label: string; value: number | null; ids: string[] };
+/** The names of the columns, taken from the query. `value` is null when the groups are only counted. */
+export type GroupHeadings = { group: string; count: string; value: string | null };
 
 export type Outcome = {
   /** What the results area shows */
@@ -43,6 +46,9 @@ export type Outcome = {
   matched: string[];
   returned: string[];
   rows: GroupRow[] | null;
+  headings?: GroupHeadings;
+  /** True when each result is a document of the collection, and not something computed from several */
+  picked?: boolean;
   changed: boolean;
 };
 
@@ -364,7 +370,7 @@ export class Database {
       const names = statement.what === "dbs" ? [DATABASE_NAME] : [...this.collections.keys()];
       return { ...this.notice(statement.what === "dbs" ? "1 database" : count(names.length, "collection")), value: names };
     }
-    return this.answer(statement);
+    return this.answer(statement, text);
   }
 
   /** Runs queries that follow each other, and returns the answer to each */
@@ -374,16 +380,19 @@ export class Database {
       const indexes = /^createIndex(es)?$/.test(statement.calls[0].name);
       return indexes && index < all.length - 1
         ? this.notice("Skipped the index, which would not change the answer.")
-        : this.answer(statement);
+        : this.answer(statement, text);
     });
   }
 
-  private answer({ collection, calls }: CollectionStatement): Outcome {
+  private answer({ collection, calls }: CollectionStatement, text: string): Outcome {
     try {
       return this.collectionCall(collection, calls);
     } catch (error) {
       if (error instanceof QueryError) throw error;
       const operator = /\$[A-Za-z]+/.exec(error instanceof Error ? error.message : "")?.[0];
+      // Most often that is a slip of the finger, not a gap in the preview
+      const mistake = operator && mistyped(operator);
+      if (mistake) throw new QueryError(mistake, new RegExp(`\\${operator}\\b`).exec(text)?.index);
       throw new QueryError(
         operator
           ? `This preview cannot run ${operator}. A database on your machine can.`
@@ -432,7 +441,7 @@ export class Database {
         return {
           documents: found,
           summary: found.length ? "1 document returned" : "No document matches",
-          collection, matched: id, returned: id, rows: null, changed: false,
+          collection, matched: id, returned: id, rows: null, picked: true, changed: false,
         };
       }
       case "aggregate":
@@ -511,7 +520,7 @@ export class Database {
       summary: rows.length < matched.length
         ? `${number.format(rows.length)} of ${count(matched.length, "matching document")} returned`
         : `${number.format(matched.length)} of ${count(documents.length, "document")} match`,
-      collection, matched: matchedIds, returned: rows.map(idOf), rows: null, changed: false,
+      collection, matched: matchedIds, returned: rows.map(idOf), rows: null, picked: true, changed: false,
     };
   }
 
@@ -546,7 +555,8 @@ export class Database {
     const matchedIds = matched.map(idOf);
     const known = new Set(matchedIds);
     const kept = results.map((entry) => String(entry?._id)).filter((id) => known.has(id));
-    const rows = this.groups(matched, stages, position, results);
+    const groups = this.groups(collection, matched, stages, position, results);
+    const rows = groups?.rows ?? null;
     return {
       documents: results,
       summary: `${count(results.length, "result")} from ${count(matched.length, "document")}`,
@@ -554,12 +564,14 @@ export class Database {
       matched: matchedIds,
       returned: rows ? rows.flatMap((row) => row.ids) : kept.length ? kept : matchedIds,
       rows,
+      headings: groups?.headings,
+      picked: kept.length === results.length,
       changed: false,
     };
   }
 
   /** Follows a $group (or its shorthand) back to the documents behind each result */
-  private groups(matched: Doc[], stages: Doc[], position: number, results: Doc[]): GroupRow[] | null {
+  private groups(collection: string, matched: Doc[], stages: Doc[], position: number, results: Doc[]) {
     const stage = stages[position];
     const expression = stage?.$group !== undefined ? (stage.$group as Doc)._id : stage?.$sortByCount;
     if (expression === undefined || results.length === 0 || results.length > MAX_ROWS) return null;
@@ -569,20 +581,25 @@ export class Database {
       const key = groupKey((entry as Doc).key);
       members.set(key, [...(members.get(key) ?? []), idOf(entry as Doc)]);
     }
+    const ids = results.map((entry) => members.get(groupKey(entry._id)) ?? []);
+    if (ids.some((list) => list.length === 0)) return null;
+
+    const names = Object.keys(results[0]).filter((name) => name !== "_id" && typeof results[0][name] === "number");
+    // Every row says how many documents it has, so a field that counts them needs no column of its own
+    const counted = names.find((name) => results.every((entry, index) => entry[name] === ids[index].length));
     const sort = stages.slice(position + 1).find((later) => later.$sort)?.$sort as Doc | undefined;
-    const measure = [...Object.keys(sort ?? {}), ...Object.keys(results[0]).reverse()]
-      .find((name) => name !== "_id" && typeof results[0][name] === "number");
-    const rows = results.map((entry) => {
-      const key = groupKey(entry._id);
-      const value = measure ? entry[measure] : null;
+    const measure = [...Object.keys(sort ?? {}), ...names.reverse()].find((name) => name !== counted && names.includes(name));
+    const rows = results.map((entry, index): GroupRow => {
+      const value = measure === undefined ? null : entry[measure];
       return {
-        key,
+        key: groupKey(entry._id),
         label: groupLabel(entry._id),
         value: typeof value === "number" ? value : null,
-        ids: members.get(key) ?? [],
+        ids: ids[index],
       };
     });
-    return rows.every((row) => row.ids.length) ? rows : null;
+    const path = typeof expression === "string" && expression.startsWith("$") ? expression.slice(1) : "_id";
+    return { rows, headings: { group: path, count: counted ?? collection, value: measure ?? null } };
   }
 
   private write(collection: string, { name, args }: Call): Outcome {

@@ -4,11 +4,13 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useLastQuery } from "../lib/playground/lastQuery";
 import { highlightQuery } from "../lib/playground/print";
 import {
-  connectionString, firstDocumentCommand, PORT, questionCommand, removeCommand, SAMPLE_STORES, shellCommand, startCommand,
+  connectionString, firstDocumentCommand, passwordProblem, PORT, questionCommand, removeCommand, SAMPLE_STORES,
+  shellCommand, startCommand, userProblem,
 } from "../lib/quickStart";
 import { documentdbVsCodeLocalQuickStartDeepLink } from "../services/externalLinks";
 import CommandSnippet from "./CommandSnippet";
-import { ChoicesForm, link, note, setupColumns, Step, useDockerSetup } from "./install/dockerSetup";
+import Icon from "./Icon";
+import { ChoiceFields, link, note, setupColumns, TerminalChoice, useDockerSetup } from "./install/dockerSetup";
 
 const TABS = [
   { id: "command", label: "Docker command", description: "Run it yourself" },
@@ -48,7 +50,7 @@ export default function QuickStartTabs() {
       id={`quickstart-panel-${id}`}
       aria-labelledby={`quickstart-tab-${id}`}
       // A class, not the hidden attribute: without JavaScript both ways are on the page
-      className={`pt-10 lg:pt-14 ${id === activeTab ? "" : "hidden noscript:block"}`}
+      className={`pt-9 lg:pt-12 ${id === activeTab ? "" : "hidden noscript:block"}`}
     >
       {children}
     </div>
@@ -64,7 +66,7 @@ export default function QuickStartTabs() {
       <div
         role="tablist"
         aria-label="Ways to set up DocumentDB locally"
-        className="mt-10 flex flex-wrap gap-x-6 border-b border-control sm:gap-x-12 noscript:hidden"
+        className="mt-8 flex flex-wrap gap-x-6 border-b border-control sm:gap-x-12 noscript:hidden"
       >
         {TABS.map((tab) => {
           const isActive = tab.id === activeTab;
@@ -98,16 +100,35 @@ export default function QuickStartTabs() {
       {panel("command", <DockerCommand />)}
       {panel("guided", <GuidedSetup />)}
 
-      <p className="mt-16 border-t border-rule pt-6 text-ink-2">
+      <p className="mt-12 border-t border-rule pt-6 text-ink-2">
         No Docker? Install DocumentDB on Linux from its packages: {link("Linux packages guide", "/docs/getting-started/packages")}.
       </p>
     </div>
   );
 }
 
+/** What a step does, and the command for it next to that */
+function Row({ title, text, extra, quiet = false, children }: {
+  title: string; text: ReactNode; extra?: ReactNode; quiet?: boolean; children: ReactNode;
+}) {
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] xl:gap-x-20">
+      <div className="max-w-[42rem]">
+        <h3 className={quiet ? "t-subheading" : "t-subheading text-[1.375rem] sm:text-[1.5rem]"}>{title}</h3>
+        <p className={`mt-1.5 text-pretty text-ink-2 ${quiet ? "text-[0.9375rem] leading-normal" : ""}`}>{text}</p>
+        {extra}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
 function DockerCommand() {
   const { shown, form, snippet } = useDockerSetup();
   const lastQuery = useLastQuery();
+  const problem = form.ready
+    ? userProblem(form.choices.user) ?? passwordProblem(form.choices.password, form.choices.terminal)
+    : null;
 
   const question = useMemo(() => {
     const command = shown.samples ? questionCommand(lastQuery) : firstDocumentCommand;
@@ -115,62 +136,76 @@ function DockerCommand() {
   }, [shown.samples, lastQuery]);
 
   return (
-    // The command comes first and already works, so nobody has to pass the settings to reach it
-    <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)] lg:grid-rows-[auto_1fr] xl:gap-x-24">
-      <div className="min-w-0">
-        <h3 className="t-heading hidden noscript:block">Use the Docker command</h3>
-        <p className="mt-1.5 mb-8 hidden max-w-[42rem] text-ink-2 noscript:block">
+    <div className="space-y-10 lg:space-y-9">
+      <div className="hidden noscript:block">
+        <h3 className="t-heading">Use the Docker command</h3>
+        <p className="mt-1.5 max-w-[42rem] text-ink-2">
           Replace the user name and password with your own before you run these commands. The
           name <code className="font-mono">root</code> is reserved.
         </p>
-        <Step
-          title="Start it"
-          prominent
-          text={<>Paste this into a terminal. Docker downloads the image and starts the database, which is ready about 12 seconds later. Only this computer can reach it.</>}
-        >
-          {snippet(startCommand(shown), "the command that starts DocumentDB", true)}
-        </Step>
       </div>
-
-      <div className="min-w-0 noscript:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <ChoicesForm {...form} samplesNote="The same kind of data as at the top of this page, in full." />
-      </div>
-
-      <div className="min-w-0 space-y-12 lg:col-start-1">
-        <Step
-          title="Open a shell"
-          text={<>The container brings its own shell, mongosh. You get a prompt that ends in <code className="font-mono text-ink">test&gt;</code>. If it cannot connect, the database is still starting: run the command again.</>}
-        >
-          {snippet(shellCommand(shown), "the command that opens a shell")}
-        </Step>
-        <Step
-          title={shown.samples ? "Ask your question" : "Write a document"}
-          text={shown.samples
-            ? <>The query from the top of this page, as you last ran it. Paste it at the prompt: your own database has all {storeCount} stores.</>
-            : <>Your database starts empty. At the prompt, insert a document and read it back.</>}
-        >
-          <CommandSnippet
-            command={question.command}
-            tokens={question.tokens}
-            label={shown.samples ? "your query" : "the first document"}
-          />
-        </Step>
-        <Step
-          title="Or connect from code"
+      <Row
+        title="1. Start it"
+        text={<>
+          Paste this into a terminal. The database is ready about 12 seconds after the download. Only this computer can
+          reach it<span className="noscript:hidden">, with a password that your browser just made up</span>.
+        </>}
+        extra={<div className="mt-5"><TerminalChoice {...form} /></div>}
+      >
+        {/* The command already works, so the settings stay folded and nobody has to pass them */}
+        {snippet(startCommand(shown), "the command that starts DocumentDB", true)}
+        {problem && <p className="mt-3 max-w-[42rem] text-[0.9375rem] leading-normal text-pretty text-danger">This will not start yet. {problem}</p>}
+        <details className="group mt-2 noscript:hidden">
+          <summary className="-mx-2 flex min-h-11 list-none flex-wrap items-center gap-x-3 rounded-lg px-2 py-2 [&::-webkit-details-marker]:hidden">
+            <span className="inline-flex items-center gap-1 font-semibold text-accent">
+              <Icon name="chevron" className="-ml-1 size-5 -rotate-90 transition-transform duration-150 group-open:rotate-0 motion-reduce:transition-none" />
+              Customize
+            </span>
+            <span className={note}>User name, password, sample stores, telemetry</span>
+          </summary>
+          <fieldset disabled={!form.ready} className="mt-3 mb-2 min-w-0 noscript:hidden">
+            <legend className="sr-only">Settings for the command</legend>
+            <ChoiceFields {...form} inPairs samplesNote="The same kind of data as at the top of this page, in full." />
+          </fieldset>
+        </details>
+      </Row>
+      <Row
+        title="2. Open a shell"
+        text={<>The container brings its own shell, mongosh. You get a prompt that ends in <code className="font-mono text-ink">test&gt;</code>. If it cannot connect, the database is still starting: run the command again.</>}
+      >
+        {snippet(shellCommand(shown), "the command that opens a shell")}
+      </Row>
+      <Row
+        title={shown.samples ? "3. Ask your question" : "3. Write a document"}
+        text={shown.samples
+          ? <>The query from the top of this page, as you last ran it. Paste it at the prompt: your own database has all {storeCount} stores.</>
+          : <>Your database starts empty. At the prompt, insert a document and read it back.</>}
+      >
+        <CommandSnippet
+          command={question.command}
+          tokens={question.tokens}
+          label={shown.samples ? "your query" : "the first document"}
+        />
+      </Row>
+      <div className="space-y-8 border-t border-rule pt-8 lg:mt-12!">
+        <Row
+          quiet
+          title="Connect from code"
           text={<>Give this connection string to a MongoDB driver. The container signs its own certificate, so the string tells the driver to accept it. Do that only on your own computer.</>}
         >
           {snippet(connectionString(shown), "the connection string")}
-        </Step>
-        <Step
+        </Row>
+        <Row
+          quiet
           title="Remove it again"
           text={<>Deletes the container and the data in it. Do this too before you start again with other choices.</>}
         >
           <CommandSnippet command={removeCommand} label="the command that removes DocumentDB" />
-        </Step>
-        <p className={note}>
-          The {link("Docker setup guide", "/docs/getting-started/docker")} shows how to keep your data,
-          use a certificate, and fix a container that does not start.
-        </p>
+          <p className={`mt-4 ${note}`}>
+            The {link("Docker setup guide", "/docs/getting-started/docker")} shows how to keep your data,
+            use a certificate, and fix a container that does not start.
+          </p>
+        </Row>
       </div>
     </div>
   );

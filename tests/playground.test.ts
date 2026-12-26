@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ObjectId, parseStatement, QueryError, Timestamp, type Doc } from '../app/lib/playground/parse';
-import { linesOf, pathsIn, preview, print, textOf, highlightQuery, highlightSql } from '../app/lib/playground/print';
+import { alikeIn, linesOf, pathsIn, preview, print, textOf, highlightQuery, highlightSql } from '../app/lib/playground/print';
 import { questions } from '../app/lib/playground/questions';
 import { revive } from '../app/lib/playground/revive';
 import { Database } from '../app/lib/playground/run';
-import { toSql } from '../app/lib/playground/sql';
+import { writeSql } from '../app/lib/playground/sql';
 
 function argument(text: string) {
   const statement = parseStatement(text);
@@ -150,12 +150,18 @@ describe('query runner', () => {
 
   it.each([
     ['db.stores.aggregate([{ $search: { cosmosSearch: {} } }])', /cannot run \$search/],
-    ['db.stores.find({ name: { $nope: 1 } })', /cannot run \$nope/],
+    ['db.stores.find({ name: { $nope: 1 } })', /There is no operator \$nope/],
+    ['db.stores.aggregate([{ $mtach: { name: "Alder" } }])', /Did you mean \$match\?/],
     ['db.stores.createIndex({ name: 1 })', /does not run createIndex\(\)/],
     ['db.stores.aggregate([{ $out: "copy" }])', /\$out/],
     ['db.stores.fetch()', /does not know fetch\(\)/],
   ])('explains why it cannot run %s', (text, message) => {
     expect(problem(() => database.run(text)).message).toMatch(message);
+  });
+
+  it('points at the mistyped operator', () => {
+    const text = 'db.stores.find({\n  "sales.revenue": { $gtt: 100 }\n})';
+    expect(problem(() => database.run(text)).index).toBe(text.indexOf('$gtt'));
   });
 
   it('does not run code hidden in an operator', () => {
@@ -166,26 +172,45 @@ describe('query runner', () => {
 });
 
 describe('SQL view', () => {
+  // As a phone, a tablet and a wide screen show it
+  const widths = [38, 60, 94];
+
   it('doubles single quotes, so a value cannot end the SQL text', () => {
-    const sql = toSql(`db.stores.find({ name: "Ann's'); DROP TABLE x; --" })`)!;
-    expect(sql).toContain(`Ann''s''); DROP TABLE x; --`);
-    expect(sql.replace(/''/g, '').match(/'/g)).toHaveLength(4);
+    for (const width of widths) {
+      const { text } = writeSql(`db.stores.find({ name: "Ann's'); DROP TABLE x; --" })`, width)!;
+      expect(text).toContain(`Ann''s''); DROP TABLE x; --`);
+      expect(text.replace(/''/g, '').match(/'/g)).toHaveLength(4);
+    }
   });
 
   it('passes the filter, sort and limit on', () => {
-    const sql = toSql('db.stores.find({ a: ISODate("2026-01-31") }).sort({ a: -1 }).limit(5)')!;
-    expect(sql).toContain('documentdb_api_catalog.bson_aggregation_find');
-    expect(sql).toContain('"$date": "2026-01-31T00:00:00.000Z"');
-    expect(sql).toContain('"sort": { "a": -1 }');
-    expect(sql).toContain('"limit": 5');
+    const { text } = writeSql('db.stores.find({ a: ISODate("2026-01-31") }).sort({ a: -1 }).limit(5)')!;
+    expect(text).toContain('documentdb_api_catalog.bson_aggregation_find');
+    expect(text).toContain('"$date": "2026-01-31T00:00:00.000Z"');
+    expect(text).toContain('"sort": {"a": -1}');
+    expect(text).toContain('"limit": 5');
   });
 
-  it('has a statement for every question on the page', () => {
-    for (const { query } of questions) expect(toSql(query)).toMatch(/^SELECT /);
+  it('marks the parts that the visitor wrote', () => {
+    const { text, yours } = writeSql('db.stores.find({ a: 1 }).sort({ b: -1 }).limit(5)')!;
+    expect(yours.map(({ start, end }) => text.slice(start, end))).toEqual(['{"a": 1}', '{"b": -1}', '5']);
+  });
+
+  it('asks the same at every width, in lines that fit', () => {
+    const flat = (text: string) => text.replace(/\s+/g, '');
+    for (const { query } of questions) {
+      const wide = writeSql(query)!.text;
+      expect(wide).toMatch(/^SELECT /);
+      for (const width of widths) {
+        const { text } = writeSql(query, width)!;
+        expect(flat(text)).toBe(flat(wide));
+        expect(Math.max(...text.split('\n').map((line) => line.length))).toBeLessThanOrEqual(width);
+      }
+    }
   });
 
   it('returns null when there is no single statement', () => {
-    for (const text of ['show collections', 'db.stores.explain()', 'db.stores.find({']) expect(toSql(text)).toBeNull();
+    for (const text of ['show collections', 'db.stores.explain()', 'db.stores.find({']) expect(writeSql(text)).toBeNull();
   });
 });
 
@@ -226,7 +251,7 @@ describe('printing', () => {
 
   it('previews a document on one line, with the id last', () => {
     expect(textOf(preview(document)))
-      .toBe('{ name: "Alder \\"A\\"", sales: {…}, opened: ISODate("2024-01-02T00:00:00.000Z"), "odd key": null, _id: ObjectId("65f0") }');
+      .toBe('{ name: "Alder \\"A\\"", sales: {…}, opened: 2024-01-02, "odd key": null, _id: ObjectId("65f0") }');
   });
 
   it('brings the fields a query asks about to the front of the preview', () => {
@@ -235,10 +260,18 @@ describe('printing', () => {
       .toBe('{ name: "Alder", sales: { revenue: 300, … }, city: "Ash" }');
   });
 
+  it('puts what every row has in common last, because it does not tell them apart', () => {
+    const rows = [{ _id: 1, country: 'US', city: 'Ash' }, { _id: 2, country: 'US', city: 'Elm' }];
+    expect(alikeIn(rows)).toEqual(new Set(['country']));
+    expect(textOf(preview(rows[0], [], alikeIn(rows)))).toBe('{ city: "Ash", _id: 1, country: "US" }');
+    expect(alikeIn([rows[0]])).toEqual(new Set());
+  });
+
   it('highlights without changing the text', () => {
     for (const { query } of questions) {
       expect(textOf(highlightQuery(query))).toBe(query);
-      expect(textOf(highlightSql(toSql(query)!))).toBe(toSql(query));
+      const { text } = writeSql(query)!;
+      expect(textOf(highlightSql(text))).toBe(text);
     }
   });
 });
@@ -250,6 +283,30 @@ describe('sample data', () => {
     expect(sample).toHaveLength(1000);
     const database = new Database({ stores: sample });
     for (const { query } of questions) expect(database.run(query).returned.length).toBeGreaterThan(0);
+  });
+
+  it('answers the short lines for phones like the long ones', () => {
+    for (const { query, narrow } of questions) {
+      if (!narrow || query.includes('insertOne')) continue;
+      const answer = (text: string) => new Database({ stores: sample }).run(text).documents;
+      expect(answer(narrow)).toEqual(answer(query));
+    }
+  });
+
+  // [question, what the hint says to change, what to put there]
+  it.each([
+    ['over-100k', '100000', '200000'],
+    ['top-five', 'limit(5)', 'limit(50)'],
+    ['flash-sale', '/^Flash/', '/^Crazy/'],
+    ['flash-sale', '/^Flash/', '/Carnival/'],
+    ['companies', '$sum', '$avg'],
+  ])('finds something else after the change that the hint for %s suggests', (id, before, after) => {
+    const { query, hint } = questions.find((question) => question.id === id)!;
+    expect(hint).toContain(before);
+    const run = (text: string) => new Database({ stores: sample }).run(text).documents;
+    const changed = run(query.replace(before, after));
+    expect(changed!.length).toBeGreaterThan(0);
+    expect(changed).not.toEqual(run(query));
   });
 
   it('revives values once and leaves revived ones alone', () => {

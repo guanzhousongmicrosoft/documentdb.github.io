@@ -6,7 +6,7 @@ import type { InitialPlayground } from "../../lib/playground/initial";
 import { setLastQuery } from "../../lib/playground/lastQuery";
 import { QueryError, type Doc } from "../../lib/playground/parse";
 import { print, textOf } from "../../lib/playground/print";
-import { firstQuestion } from "../../lib/playground/questions";
+import { firstQuestion, questionOf } from "../../lib/playground/questions";
 import type { Database, Outcome } from "../../lib/playground/run";
 import { withBasePath } from "../../services/sitePath";
 
@@ -25,10 +25,14 @@ export type Playground = {
   outcome: Outcome;
   /** The query that produced `outcome` */
   answered: string;
+  /** The question behind `outcome`, in a few words */
+  title: string;
   /** Goes up with every answer, so the field knows when to animate */
   runId: number;
   dots: Dot[];
   total: number;
+  /** The highest revenue, which has the biggest dot */
+  largest: number;
   /** Null until the sample has loaded */
   describe: (id: string) => StoreSummary | null;
   /** Opens one document by writing the query that finds it */
@@ -38,6 +42,8 @@ export type Playground = {
   changed: boolean;
   reset: () => void;
 };
+
+const titleOf = (query: string) => questionOf(query)?.label ?? "Your query";
 
 const queryFor = (id: unknown) => `db.stores.findOne({ _id: ${textOf(print(id))} })`;
 
@@ -53,6 +59,7 @@ function placeholderDots(initial: InitialPlayground): Dot[] {
 export function usePlayground(initial: InitialPlayground): Playground {
   const [query, setQuery] = useState(firstQuestion.query);
   const [answered, setAnswered] = useState(firstQuestion.query);
+  const [title, setTitle] = useState(firstQuestion.label);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<QueryProblem | null>(null);
   const [runId, setRunId] = useState(0);
@@ -62,7 +69,7 @@ export function usePlayground(initial: InitialPlayground): Playground {
     const ids = initial.matched.map((index) => `#${index}`);
     return {
       documents: initial.documents, summary: initial.summary, collection: "stores",
-      matched: ids, returned: ids, rows: null, changed: false,
+      matched: ids, returned: ids, rows: null, picked: true, changed: false,
     };
   });
   const loading = useRef<Promise<Database> | null>(null);
@@ -85,17 +92,18 @@ export function usePlayground(initial: InitialPlayground): Playground {
     return loading.current;
   }, []);
 
-  const show = useCallback((database: Database, result: Outcome, text: string) => {
+  const show = useCallback((database: Database, result: Outcome, text: string, name: string) => {
     setStores([...database.documents("stores")]);
     setOutcome(result);
     setAnswered(text);
+    setTitle(name);
     setChanged(database.changed);
     setProblem(null);
     setRunId((value) => value + 1);
   }, []);
 
   /** Loads the sample, then runs the query that `choose` returns, unless a later request overtook this one */
-  const answer = useCallback(async (choose: (database: Database) => string) => {
+  const answer = useCallback(async (choose: (database: Database) => string, name?: string) => {
     const ticket = (latest.current += 1);
     setBusy(true);
     const database = await load().catch(() => null);
@@ -107,7 +115,7 @@ export function usePlayground(initial: InitialPlayground): Playground {
     }
     const statement = choose(database);
     try {
-      show(database, database.run(statement), statement);
+      show(database, database.run(statement), statement, name ?? titleOf(statement));
       setLastQuery(statement);
     } catch (error) {
       setProblem(
@@ -167,15 +175,18 @@ export function usePlayground(initial: InitialPlayground): Playground {
 
   const open = useCallback((id: string) => {
     const store = byId.get(id);
-    if (store) run(queryFor(store._id));
-  }, [byId, run]);
+    if (!store) return;
+    const text = queryFor(store._id);
+    setQuery(text);
+    answer(() => text, "The store you picked");
+  }, [byId, answer]);
 
   const openRandom = useCallback(() => answer((database) => {
     const documents = database.documents("stores");
     const text = queryFor(documents[Math.floor(Math.random() * documents.length)]._id);
     setQuery(text);
     return text;
-  }), [answer]);
+  }, "A store at random"), [answer]);
 
   const reset = useCallback(() => answer((database) => {
     database.reset();
@@ -184,7 +195,7 @@ export function usePlayground(initial: InitialPlayground): Playground {
   }), [answer]);
 
   return {
-    query, setQuery, run, busy, problem, outcome, answered, runId, dots,
-    total: dots.length, describe, open, openRandom, changed, reset,
+    query, setQuery, run, busy, problem, outcome, answered, title, runId, dots,
+    total: dots.length, largest: initial.largest, describe, open, openRandom, changed, reset,
   };
 }

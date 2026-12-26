@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Doc } from "../../lib/playground/parse";
-import { linesOf, pathsIn, preview, print, textOf, type Token } from "../../lib/playground/print";
+import { alikeIn, linesOf, pathsIn, preview, print, textOf, type Token } from "../../lib/playground/print";
 import { revive } from "../../lib/playground/revive";
 import Icon from "../Icon";
 import { Tokens } from "./QueryEditor";
@@ -36,7 +36,9 @@ function Printed({ tokens }: { tokens: Token[] }) {
   );
 }
 
-export function Row({ value, position, only, paths }: { value: unknown; position: number; only: boolean; paths: string[] }) {
+export function Row({ value, position, only, paths, alike }: {
+  value: unknown; position: number; only: boolean; paths: string[]; alike?: Set<string>;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const short = print(value, SHORT);
@@ -59,7 +61,8 @@ export function Row({ value, position, only, paths }: { value: unknown; position
           name="chevron"
           className={`-ml-0.5 h-5 w-5 text-accent motion-safe:transition-transform motion-safe:duration-150 ${open ? "" : "-rotate-90"}`}
         />
-        <span className="code min-w-0 truncate"><Tokens tokens={document ? preview(document, paths) : print(value, Infinity)} /></span>
+        {/* Long lines fade out, because an ellipsis would sit next to the ones in the text */}
+        <span className="code min-w-0 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]"><Tokens tokens={document ? preview(document, paths, alike) : print(value, Infinity)} /></span>
       </button>
       <div id={id} hidden={!open} className="pb-5 pl-6.5">
         {open && <Printed tokens={print(value)} />}
@@ -74,6 +77,14 @@ function entriesOf({ documents, value }: Playground["outcome"]): unknown[] {
   if (value === undefined) return [];
   if (Array.isArray(value) && textOf(print(value, Infinity)).length > SHORT_LIST) return value;
   return [value];
+}
+
+/** The strong line above the dots has the count, so this only names what is listed */
+function headingOf({ documents, picked }: Playground["outcome"], shown: number, total: number) {
+  if (!documents) return "The answer";
+  const noun = picked ? "document" : "result";
+  if (total <= 1) return total === 1 ? `The ${noun}` : "Nothing found";
+  return shown < total ? `First ${shown} of ${number.format(total)} ${noun}s` : `All ${number.format(total)} ${noun}s`;
 }
 
 function useIsSlow(busy: boolean) {
@@ -94,7 +105,7 @@ type Answer = Pick<Playground, "outcome" | "answered" | "runId">
 
 type Props = {
   playground: Answer;
-  /** Leaves the announcement to the parent, and opens a short answer at once */
+  /** Under an example in the docs: says what the answer is, and opens a short one at once */
   embedded?: boolean;
 };
 
@@ -112,6 +123,7 @@ export default function Results({ playground, embedded = false }: Props) {
   const total = partial ? outcome.returned.length : entries.length;
   const shown = useMemo(() => entries.slice(0, count).map(revive), [entries, count]);
   const paths = useMemo(() => pathsIn(answered), [answered]);
+  const alike = useMemo(() => alikeIn(shown), [shown]);
   const left = total - shown.length;
   const empty = outcome.documents?.length === 0 || (Array.isArray(outcome.value) && outcome.value.length === 0);
   const touched = outcome.changed && outcome.collection === "stores" && outcome.returned.length === 1 ? outcome.returned[0] : null;
@@ -140,11 +152,14 @@ export default function Results({ playground, embedded = false }: Props) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1">
-        <p role={embedded ? undefined : "status"} aria-atomic="true" className="t-subheading m-0 min-h-11 content-center">
-          {/* A new key per answer, so that two equal answers in a row are both announced */}
-          <span key={runId}>{outcome.summary}</span>
-          {slow && <span className="ml-3 font-sans text-[0.9375rem] font-normal text-ink-2">Fetching the sample…</span>}
-        </p>
+        {embedded
+          ? <p className="t-subheading m-0 min-h-11 content-center">{outcome.summary}</p>
+          : (
+            <h3 className="t-subheading min-h-11 content-center">
+              {headingOf(outcome, shown.length, total)}
+              {slow && <span className="ml-3 font-sans text-[0.9375rem] font-normal text-ink-2">Fetching the sample…</span>}
+            </h3>
+          )}
         <div className="flex flex-wrap gap-x-6">
           {changed && (
             <button type="button" onClick={playground.reset} className={QUIET}>
@@ -153,7 +168,7 @@ export default function Results({ playground, embedded = false }: Props) {
             </button>
           )}
           {openRandom && (
-            <button type="button" onClick={openRandom} disabled={playground.total === 0} className={QUIET}>
+            <button type="button" onClick={openRandom} disabled={playground.total === 0} className={`${QUIET} noscript:hidden`}>
               <Icon name="shuffle" className="h-4.5 w-4.5" />
               Open one at random
             </button>
@@ -165,7 +180,7 @@ export default function Results({ playground, embedded = false }: Props) {
         <ul ref={list} className={embedded ? LIST_IN_TEXT : LIST}>
           {shown.map((value, index) => (
             <li key={`${answered}:${index}`} tabIndex={-1} className="m-0 p-0">
-              <Row value={value} position={index + 1} only={only} paths={paths} />
+              <Row value={value} position={index + 1} only={only} paths={paths} alike={alike} />
             </li>
           ))}
         </ul>
@@ -186,9 +201,9 @@ export default function Results({ playground, embedded = false }: Props) {
       )}
 
       {left > 0 && (!partial || query === answered) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 noscript:hidden">
           <button type="button" onClick={showMore} className="btn-quiet">Show {Math.min(STEP, left)} more</button>
-          <span className="text-[0.9375rem] text-ink-2">{number.format(shown.length)} of {number.format(total)} shown</span>
+          {embedded && <span className="text-[0.9375rem] text-ink-2">{number.format(shown.length)} of {number.format(total)} shown</span>}
         </div>
       )}
     </div>

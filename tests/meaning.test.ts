@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { countByWord, embed, embedStore, kindOf, nearest, readWords, subjectWords, type StoreText, type WordsFile } from '../app/lib/ai/meaning';
-import { labelled, MAP, packPlaces, placeQuestion, unpackPlaces } from '../app/lib/ai/places';
+import { countByWord, embed, embedStore, kindOf, learnFromStores, nearest, readWords, subjectWords, type StoreText, type WordsFile } from '../app/lib/ai/meaning';
+import { fitted, labelled, MAP, packPlaces, placeQuestion, unpackPlaces } from '../app/lib/ai/places';
 import storeMap from '../app/lib/ai/storeMap.json';
 
 const read = <T>(name: string) => JSON.parse(readFileSync(join(__dirname, '../public/data', name), 'utf8')) as T;
-const words = readWords(read<WordsFile>('words.json'));
+const fileWords = readWords(read<WordsFile>('words.json'));
 const stores = read<StoreText[]>('store-map.json');
-const vectors = stores.map((store) => embedStore(store, words));
+const vectors = stores.map((store) => embedStore(store, fileWords));
+// As the page does it
+const words = learnFromStores(fileWords, stores, vectors);
 const places = unpackPlaces(storeMap.places);
 const kindsFor = (question: string) => nearest(embed(question, words)!, vectors, 8).map(({ store }) => kindOf(stores[store][0]));
 
@@ -34,6 +36,27 @@ describe('nearest neighbours', () => {
 });
 
 describe('questions', () => {
+  // A name on the map is the first word that a reader tries
+  it.each(storeMap.areas.map(({ name }) => name))('finds the stores of the area "%s" first', (name) => {
+    const other: Record<string, string> = { Drinks: 'Beverage', Kitchen: 'Appliance' };
+    expect(kindsFor(name)[0].toLowerCase()).toContain((other[name] ?? name).replace(/(ies|es|s)$/, '').toLowerCase());
+  });
+
+  it.each([['tv', 'Smart TV'], ['dj', 'DJ'], ['VR headsets', 'VR'], ['pc', 'Computer']])(
+    'understands "%s"', (question, kind) => {
+      expect(kindsFor(question)[0]).toContain(kind);
+    });
+
+  it('takes a short name for the longer one that the vocabulary has', () => {
+    expect(subjectWords('ps5', words.index)).toEqual([{ word: 'ps5', known: 'playstation' }]);
+    expect(subjectWords('mp3', words.index)).toEqual([{ word: 'mp3', known: 'ipod' }]);
+  });
+
+  it('leaves out polite words and numbers, and names an unknown word as it was typed', () => {
+    expect(subjectWords('Hello, please show me 2 guitars, thanks', words.index)).toEqual([{ word: 'guitars', known: 'guitar' }]);
+    expect(subjectWords('a b52x', words.index)).toEqual([{ word: 'b52x', known: null }]);
+  });
+
   it('keeps the words that carry the subject and says which are unknown', () => {
     expect(subjectWords("Something for my dogs' snoregle?", words.index)).toEqual([
       { word: 'dogs', known: 'dog' }, { word: 'snoregle', known: null },
@@ -70,7 +93,7 @@ describe('the map', () => {
         expect((storeMap.stores as unknown as Record<string, StoreText>)[store]).toEqual(stores[store]);
       }
     }
-    expect(storeMap.words).toBe(words.index.size);
+    expect(storeMap.words).toBe(fileWords.index.size);
   });
 
   it('puts a question near its answers and its label inside the frame', () => {
@@ -81,5 +104,23 @@ describe('the map', () => {
     }
     expect(labelled('a label', { x: 20, y: 100 }, places).side).toBe('right');
     expect(labelled('a label', { x: MAP.width - 20, y: 100 }, places).side).toBe('left');
+  });
+
+  it('moves a label that is too long for its side of a phone, and keeps it on the map', () => {
+    const map = { width: 358, height: 365 };
+    const label = { width: 96, height: 22 };
+    const nearEdge = { x: 808, y: 440, side: 'right' as const, gap: 0 };
+    const { side, box } = fitted(nearEdge, label, map, 14, places, new Set());
+    expect(side).not.toBe('right');
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(map.width);
+    // With room it stays where it was put
+    expect(fitted({ ...nearEdge, x: 300 }, label, map, 14, places, new Set())).toMatchObject({ side: 'right', shift: 0 });
+  });
+
+  it('keeps a label off the answers when another side is free', () => {
+    const mark = { x: 400, y: 280 };
+    const answer = { x: 440, y: 280 };
+    expect(labelled('a label', mark, [mark, answer], [{ store: 1, score: 1 }]).side).not.toBe('right');
   });
 });

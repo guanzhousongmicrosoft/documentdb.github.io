@@ -1,199 +1,94 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { agentKitUrl, galleryRevision, samplePrompts, SAMPLES_GALLERY_URL } from "./promptContent";
-import styles from "./AgentPrompts.module.css";
-import { withBasePath } from "../../services/sitePath";
+import Icon from "../Icon";
+import NavAnchor from "../NavAnchor";
+import { galleryRevision, samplePrompts, SAMPLES_GALLERY_URL } from "./promptContent";
 
-type Link = { label: string; href: string };
-const slides = [{ id: "starter", label: "Starter" }, ...samplePrompts];
-
-export default function AgentPrompts({ primary, secondary }: { primary: Link; secondary: Link }) {
-  const [selected, setSelected] = useState(0);
-  const [expanded, setExpanded] = useState(true);
+/** One prompt at a time, with the one button that matters: it copies the text for a coding agent */
+export default function AgentPrompts() {
+  const [selected, setSelected] = useState<(typeof samplePrompts)[number]>(samplePrompts[0]);
   const [feedback, setFeedback] = useState<{ id: string; error: boolean } | null>(null);
-  const [rotating, setRotating] = useState(true);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [visible, setVisible] = useState(true);
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const slide = slides[selected];
-  const prompt = selected === 0 ? null : samplePrompts[selected - 1];
-  const currentFeedback = prompt && feedback?.id === prompt.id ? feedback : null;
-  const rotationActive = rotating && !hovered && !focused && visible && expanded;
+  const [open, setOpen] = useState(false);
+  const text = useRef<HTMLPreElement>(null);
+  const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timeout.current), []);
 
-  useEffect(() => {
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updateMotion = () => { if (motion.matches) setRotating(false); };
-    const updateVisibility = () => setVisible(!document.hidden);
-    updateMotion();
-    updateVisibility();
-    motion.addEventListener("change", updateMotion);
-    document.addEventListener("visibilitychange", updateVisibility);
-    return () => {
-      motion.removeEventListener("change", updateMotion);
-      document.removeEventListener("visibilitychange", updateVisibility);
-    };
-  }, []);
+  const current = feedback?.id === selected.id ? feedback : null;
+  const copied = current !== null && !current.error;
 
-  useEffect(() => {
-    if (!rotationActive) return;
-    const timer = window.setTimeout(() => {
-      setSelected((index) => (index + 1) % slides.length);
-      setFeedback(null);
-    }, 10000);
-    return () => window.clearTimeout(timer);
-  }, [rotationActive, selected]);
-
-  function selectSlide(index: number) {
-    setSelected((index + slides.length) % slides.length);
-    setFeedback(null);
-  }
-
-  async function copyPrompt() {
-    if (!prompt) return;
+  async function copy() {
+    clearTimeout(timeout.current);
     try {
-      await navigator.clipboard.writeText(prompt.prompt);
+      await navigator.clipboard.writeText(selected.prompt);
+      setFeedback({ id: selected.id, error: false });
+      timeout.current = setTimeout(() => setFeedback(null), 4000);
     } catch {
-      setFeedback({ id: prompt.id, error: true });
-      return;
+      // The text has to show before it can be selected
+      setOpen(true);
+      setFeedback({ id: selected.id, error: true });
+      requestAnimationFrame(() => {
+        if (text.current) window.getSelection()?.selectAllChildren(text.current);
+      });
     }
-    setFeedback({ id: prompt.id, error: false });
   }
 
   return (
-    <div className={styles.panel} role="region" aria-roledescription="carousel"
-      aria-label="DocumentDB starter and sample applications"
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-      }}>
-      <div className={styles.heading}>
-        <p className={styles.eyebrow}>DocumentDB. Built on PostgreSQL. MIT licensed.</p>
-        <h1 id="hero-heading">The Open-Source Document Database built on PostgreSQL</h1>
-        <p className={styles.description}>
-          <a href={agentKitUrl} target="_blank" rel="noopener noreferrer">Try Agent-Kit</a> with a prompt. Build a working app.
-        </p>
-      </div>
-
-      <div hidden={!expanded} className={styles.carouselNav}>
-        <button type="button" aria-label="Previous slide" aria-controls="sample-panel"
-          className={styles.arrow} onClick={() => selectSlide(selected - 1)}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="m10 4-4 4 4 4" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-        </button>
-        <div role="tablist" aria-label="Sample applications" className={styles.tabs}>
-        {slides.map((sample, index) => (
-          <button key={sample.id} ref={(element) => { buttons.current[index] = element; }}
-            type="button" role="tab" id={`tab-${sample.id}`} aria-controls="sample-panel"
-            aria-selected={selected === index} tabIndex={selected === index ? 0 : -1}
-            onClick={() => selectSlide(index)}
-            onKeyDown={(event) => {
-              const next = event.key === "ArrowRight" ? (index + 1) % slides.length
-                : event.key === "ArrowLeft" ? (index + slides.length - 1) % slides.length
-                  : event.key === "Home" ? 0 : event.key === "End" ? slides.length - 1 : null;
-              if (next === null) return;
-              event.preventDefault();
-              selectSlide(next);
-              buttons.current[next]?.focus();
-            }}>
+    <div>
+      <div role="group" aria-label="Choose an app" className="segments noscript:hidden">
+        {samplePrompts.map((sample) => (
+          <button key={sample.id} type="button" className="segment" aria-pressed={sample === selected} onClick={() => setSelected(sample)}>
             {sample.label}
           </button>
         ))}
-        </div>
-        <button type="button" aria-label="Next slide" aria-controls="sample-panel"
-          className={styles.arrow} onClick={() => selectSlide(selected + 1)}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="m6 4 4 4-4 4" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-        </button>
       </div>
 
-      <div role="tabpanel" id="sample-panel" aria-labelledby={`tab-${slide.id}`}
-        aria-roledescription="slide" data-carousel-slide={slide.id} className={styles.sample}>
-        <div className={styles.toolbar}>
-          <button type="button" onClick={() => setExpanded(!expanded)}
-            aria-expanded={expanded} aria-controls="prompt-content" className={styles.fold}>
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d={expanded ? "m4 10 4-4 4 4" : "m4 6 4 4 4-4"} stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-            {expanded ? "Under the Hood" : prompt ? "Show prompt" : "Show starter"}
+      <div className="mt-8 grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="min-w-0">
+          <h3 className="t-heading">{selected.title}</h3>
+          <p className="mt-2 max-w-[36rem] text-pretty text-ink-2">{selected.description}</p>
+          <button
+            type="button"
+            onClick={copy}
+            aria-label={`${copied ? "Copied" : "Copy"} the prompt: ${selected.label}`}
+            data-agent-prompt={selected.folder}
+            className="btn mt-6 min-w-44 noscript:hidden"
+          >
+            <Icon name={copied ? "check" : "copy"} />
+            {copied ? "Copied" : "Copy prompt"}
           </button>
-          <div className={styles.actions}>
-          {expanded && <button type="button" className={styles.rotation}
-            aria-label={rotating ? "Pause carousel rotation" : "Resume carousel rotation"}
-            onClick={() => setRotating(!rotating)}>
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              {rotating ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2.5 1 11 6l-8.5 5z" />}
-            </svg>
-          </button>}
-          {prompt && <button type="button" onClick={copyPrompt} aria-label={`Copy ${prompt.label} prompt`}
-            data-agent-prompt={prompt.folder} className={styles.copy}>
-            {currentFeedback && !currentFeedback.error ? "Copied" : "Copy prompt"}
-          </button>}
+          <p role="status" className={`mt-3 text-[0.9375rem] text-pretty ${current?.error ? "text-danger" : "text-ink-2"}`}>
+            {current?.error
+              ? "Your browser did not allow copying. The prompt below is selected, so you can copy it with the keyboard or the menu."
+              : copied ? "Now paste it into your coding agent, not into a shell." : "It goes into a coding agent that can run commands on your computer."}
+          </p>
+        </div>
+        <dl className="min-w-0 self-start border-t border-rule">
+          {[["You get", selected.expected], ["You need", selected.needs]].map(([term, detail]) => (
+            <div key={term} className="flex flex-wrap gap-x-4 border-b border-rule py-3">
+              <dt className="w-24 shrink-0 font-semibold">{term}</dt>
+              <dd className="min-w-0 flex-[1_1_10rem] text-pretty text-ink-2">{detail}</dd>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-x-4 border-b border-rule py-3">
+            <dt className="w-24 shrink-0 font-semibold">Source</dt>
+            <dd className="min-w-0 flex-[1_1_10rem]">
+              <NavAnchor
+                link={{ label: selected.folder, href: `${SAMPLES_GALLERY_URL}/tree/${galleryRevision}/${selected.folder}` }}
+                className="link [overflow-wrap:anywhere]"
+              />
+            </dd>
           </div>
-        </div>
-        <div className={styles.intro}>
-          {prompt ? <>
-            <h2>{prompt.title}</h2>
-            <p>{prompt.description}</p>
-          </> : <>
-            <h2><a href={withBasePath("/why-document-databases/")} target="_blank" rel="noopener noreferrer">
-              Why are there so many document databases?
-            </a></h2>
-            <p>A familiar document model. More choice in how you run it.</p>
-          </>}
-        </div>
-        <div id="prompt-content" hidden={!expanded} className={prompt ? styles.prompt : styles.summary}>
-          {prompt ? <textarea id="sample-prompt" readOnly value={prompt.prompt} aria-label="End-to-end sample prompt"
-            spellCheck={false} rows={5} /> : <div tabIndex={0} role="region" aria-label="Document database overview">
-            <p>Document databases keep profiles, product catalogs, and AI records close to the application&apos;s data model.
-              Nested fields and evolving attributes do not require a table for every shape. But the document model does not
-              dictate one engine, API, license, or cloud.</p>
-            <p>Open-source DocumentDB combines BSON documents and selected compatible driver operations with PostgreSQL&apos;s
-              mature database foundation and an MIT license. Start locally, test real queries and compatibility, then choose
-              self-hosting or managed operations. Choose documents for the application and hosting for the organization.</p>
-            <a href={withBasePath("/why-document-databases/")} target="_blank" rel="noopener noreferrer">
-              Read the full article &rarr;
-            </a>
-          </div>}
-        </div>
-        <nav aria-label="Explore DocumentDB" hidden={expanded} className={styles.links}>
-          <a href={withBasePath("/why-document-databases/")} target="_blank" rel="noopener noreferrer">
-            Why are there so many document databases?<span aria-hidden="true">&rarr;</span>
-          </a>
-          <a href={primary.href} data-campaign-link="primary" target="_blank" rel="noopener noreferrer">
-            {primary.label}<span aria-hidden="true">&rarr;</span>
-          </a>
-          <a href={secondary.href} data-campaign-link="secondary" target="_blank" rel="noopener noreferrer">
-            {secondary.label}<span aria-hidden="true">&rarr;</span>
-          </a>
-          <a href={agentKitUrl} target="_blank" rel="noopener noreferrer">
-            Agent-Kit<span aria-hidden="true">&rarr;</span>
-          </a>
-        </nav>
-        <p role="status" aria-live={rotationActive ? "off" : "polite"}
-          className={`${styles.status} ${currentFeedback?.error ? styles.error : ""}`}>
-          {currentFeedback?.error
-            ? expanded ? "Could not copy. Select the prompt text and copy it manually." : "Could not copy. Show the prompt and copy it manually."
-            : currentFeedback ? "Copied. Paste into your coding agent, not a shell."
-              : prompt?.expected ?? "Document model · PostgreSQL foundation · MIT licensed"}
-        </p>
+        </dl>
       </div>
 
-      <nav aria-label={prompt ? "Sample resources" : "Starter resources"} className={styles.resources}>
-        {prompt ? <>
-        <span>{prompt.stack}</span>
-        <div>
-          <a href={`${SAMPLES_GALLERY_URL}/tree/${galleryRevision}/${prompt.folder}`} target="_blank" rel="noopener noreferrer">Sample source</a>
-          <a href={agentKitUrl} target="_blank" rel="noopener noreferrer">Agent-Kit <span className={styles.preview}>preview</span></a>
-        </div>
-        </> : <a href={withBasePath("/docs/getting-started/")} target="_blank" rel="noopener noreferrer">
-          Getting-started tutorial &rarr;
-        </a>}
-      </nav>
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group mt-10 border-y border-rule">
+        <summary className="flex min-h-12 list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+          Read the whole prompt
+          <Icon name="chevron" className="h-4 w-4 group-open:rotate-180" />
+        </summary>
+        <pre ref={text} className="code max-w-[60rem] pt-2 pb-8 text-[0.875rem] whitespace-pre-wrap [overflow-wrap:anywhere]">{selected.prompt}</pre>
+      </details>
     </div>
   );
 }

@@ -16,12 +16,11 @@ export const samplePrompts = [
   {
     id: "retail",
     label: "Retail storefront",
-    eyebrow: "FULL-STACK APPLICATION",
-    title: "From product data to a working storefront.",
+    title: "From product data to a working storefront",
     description: "Seed a catalog, browse the shop, and test the APIs behind it. No model or cloud key needed.",
-    stack: "Node.js 22+ · Docker · Express",
+    needs: "Git, Node.js 22 or later, and Docker",
     folder: "retail-product-store-js",
-    expected: "8 products · search + filters · product details",
+    expected: "A shop with 8 products, search, category filters and product details",
     prompt: `${setup}
 
 Run retail-product-store-js end to end. Prerequisites: Git, Node.js 22+, and Docker.
@@ -34,12 +33,11 @@ Run retail-product-store-js end to end. Prerequisites: Git, Node.js 22+, and Doc
   {
     id: "memory",
     label: "AI memory",
-    eyebrow: "MCP + DOCUMENTDB",
-    title: "Give your AI a memory that lasts.",
+    title: "Give your AI a memory that lasts",
     description: "Run an authenticated MCP server. Save, retrieve, and remove synthetic memories backed by real documents.",
-    stack: "Node.js 22+ · Docker · optional Ollama",
+    needs: "Git, Node.js 22 or later, and Docker. Ollama is optional.",
     folder: "personal-memory-mcp-ts",
-    expected: "Authenticated MCP · save + retrieve · soft delete",
+    expected: "An MCP server with a token that saves, finds and deletes memories",
     prompt: `${setup}
 
 Run personal-memory-mcp-ts end to end. Prerequisites: Git, Node.js 22+, and Docker.

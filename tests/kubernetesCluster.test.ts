@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_DOCUMENTS, createCluster, describe as describeCluster, isReachable, next, resourceText, scale, settle,
+  MAX_DOCUMENTS, clear, createCluster, describe as describeCluster, isFull, isReachable, next, resourceText, scale, settle,
   startingSpec, stopPrimary, write, type Cluster, type Phase,
 } from '../app/lib/kubernetes/cluster';
 
@@ -73,11 +73,30 @@ describe('the drawn cluster', () => {
     expect(phases(scale(stopped, 1))).toEqual(['ready']);
   });
 
-  it('stops taking documents when the drawing is full', () => {
+  it('takes a document as soon as there is a new primary, and brings the old one back with a copy', () => {
+    const seen = stages(stopPrimary(createCluster(3)));
+    for (const stage of seen.filter(({ phase }) => phase === 'promoted' || phase === 'rejoining')) {
+      const [writing, copying, ready] = stages(write(stage));
+      expect(writing.phase).toBe('writing');
+      expect(describeCluster(writing)).toEqual({
+        headline: '2 of 3 instances ready',
+        detail: 'A document is on its way to documentdb-preview-2, the primary.',
+      });
+      expect(copying.instances.map(({ documents }) => documents)).toEqual([0, 1, 0]);
+      expect(ready).toMatchObject({ phase: 'ready', primary: 2 });
+      expect(ready.instances.map(({ state, documents }) => [state, documents])).toEqual([['ready', 1], ['ready', 1], ['ready', 1]]);
+    }
+  });
+
+  it('stops taking documents when the drawing is full, until they are removed', () => {
     let cluster = createCluster(1);
     for (let count = 0; count < MAX_DOCUMENTS + 3; count += 1) cluster = settle(write(cluster));
     expect(cluster.documents).toBe(MAX_DOCUMENTS);
-    expect(describeCluster(cluster).detail).toContain('no room for more documents');
+    expect(isFull(cluster)).toBe(true);
+    expect(describeCluster(cluster).detail).toContain('No replica can take over');
+    const empty = clear(cluster);
+    expect(empty).toEqual(createCluster(1));
+    expect(write(empty).documents).toBe(1);
   });
 
   it('prints a resource that can be applied', () => {

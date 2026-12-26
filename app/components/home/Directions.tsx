@@ -11,7 +11,7 @@ function RowLink({ href, children }: { href: string; children: string }) {
 const directions: { situation: string; answer: ReactNode }[] = [
   {
     situation: "I have a MongoDB app to move",
-    answer: <>The <RowLink href="/compatibility/">compatibility report</RowLink> lists the drivers and frameworks tested against each release.</>,
+    answer: <><RowLink href="/compatibility/">Paste one of its queries</RowLink> to see what works here, or look up its driver.</>,
   },
   {
     situation: "I already run PostgreSQL",

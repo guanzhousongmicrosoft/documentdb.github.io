@@ -41,43 +41,68 @@ export function gridPlace(index: number, grid: Grid, size: number): Place {
 }
 
 export type RowBand = { top: number; height: number };
-export type RowLayout = { places: Map<string, Place>; bands: RowBand[]; labelWidth: number; valueWidth: number };
+export type RowLayout = {
+  places: Map<string, Place>;
+  bands: RowBand[];
+  /** Height of the line with the column headings */
+  header: number;
+  /** Widths of the columns before the dots: the group, how many documents it has, and its value */
+  columns: [group: number, count: number, value: number];
+};
 
+/** Space between two dots of a row, in units of the grid pitch */
+const APART = 0.09;
+
+/**
+ * One row of dots per group, the largest first. The dots keep the size they have
+ * in the field, packed side by side. If the longest row is too long for that,
+ * they wrap or shrink, all by the same amount.
+ */
 export function rowsFor(rows: GroupRow[], sizes: Map<string, number>, width: number, height: number): RowLayout {
-  const labelWidth = width >= 760 ? 190 : Math.min(140, width * 0.36);
-  const valueWidth = width >= 760 ? 110 : 76;
-  const room = width - labelWidth - valueWidth;
-  const band = height / rows.length;
-  const longest = Math.max(...rows.map((row) => row.ids.length));
-  // Wrap each group onto as many lines as gives the largest dots
-  let lines = 1;
-  let pitch = 0;
-  for (let candidate = 1; candidate <= 6; candidate += 1) {
-    const fit = Math.min(room / Math.ceil(longest / candidate), (band * 0.86) / candidate);
-    if (fit > pitch) {
-      pitch = fit;
-      lines = candidate;
-    }
-  }
-  const perLine = Math.ceil(longest / lines);
+  const columns: RowLayout["columns"] = width >= 760 ? [204, 60, 112] : width >= 500 ? [164, 56, 92] : [126, 42, 78];
+  const start = columns.reduce((sum, column) => sum + column);
+  const room = width - start;
+  const header = 28;
+  const band = (height - header) / rows.length;
+  const pitch = width / columnsFor(width);
+  const radius = (id: string) => (sizes.get(id) ?? SMALLEST) * pitch;
+  const apart = APART * pitch;
+  const lengthOf = (row: GroupRow) => row.ids.reduce((sum, id) => sum + 2 * radius(id) + apart, 0);
+  const longest = Math.max(...rows.map(lengthOf));
+  const tallest = 2 * Math.max(...rows.flatMap((row) => row.ids.map(radius)));
+  // A wrapped line ends where the next dot no longer fits, which wastes a little of the room
+  const scales = [1, 2, 3, 4, 5, 6].map((lines) =>
+    Math.min(1, (room * lines * (lines > 1 ? 0.94 : 1)) / longest, (band * 0.92) / lines / tallest));
+  // One line per group compares best. Take more lines only for dots that are clearly larger.
+  const best = scales.findIndex((scale) => scale >= Math.max(...scales) * 0.8);
+  const scale = scales[best];
+  const leading = tallest * scale;
+
   const places = new Map<string, Place>();
   rows.forEach((row, rowIndex) => {
-    const used = Math.ceil(row.ids.length / perLine);
-    const top = band * rowIndex + (band - used * pitch) / 2;
     const largestFirst = [...row.ids].sort((a, b) => (sizes.get(b) ?? 0) - (sizes.get(a) ?? 0));
-    largestFirst.forEach((id, index) => {
-      places.set(id, {
-        x: labelWidth + ((index % perLine) + 0.5) * pitch,
-        y: top + (Math.floor(index / perLine) + 0.5) * pitch,
-        r: (sizes.get(id) ?? SMALLEST) * pitch * 0.86,
-      });
-    });
+    const lines: Place[][] = [[]];
+    let x = 0;
+    for (const id of largestFirst) {
+      const r = radius(id) * scale;
+      if (x + 2 * r > room && x > 0) {
+        lines.push([]);
+        x = 0;
+      }
+      const place = { x: start + x + r, y: 0, r };
+      lines[lines.length - 1].push(place);
+      places.set(id, place);
+      x += 2 * r + apart * scale;
+    }
+    const middle = header + band * (rowIndex + 0.5);
+    lines.forEach((line, index) => line.forEach((place) => {
+      place.y = middle + (index - (lines.length - 1) / 2) * leading;
+    }));
   });
   return {
     places,
-    bands: rows.map((_, index) => ({ top: band * index, height: band })),
-    labelWidth,
-    valueWidth,
+    bands: rows.map((_, index) => ({ top: header + band * index, height: band })),
+    header, columns,
   };
 }
 

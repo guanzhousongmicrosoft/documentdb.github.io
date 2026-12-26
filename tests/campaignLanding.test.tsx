@@ -29,57 +29,47 @@ describe('agent landing page', () => {
     expect(html).not.toContain('data-tracking');
   });
 
-  it('starts with the article summary, tutorial, and a paused poster', async () => {
+  it('offers each tested prompt with one button that copies it', async () => {
     const { html } = await render();
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain('data-carousel-slide="starter"');
-    expect(html).toContain('Why are there so many document databases?');
-    expect(html).toContain('Getting-started tutorial');
-    expect(html).toContain('data-mode="poster"');
-    expect(html).toContain('data-playing="false"');
-    expect(html).toContain('src="/images/campaign-film-poster.webp"');
-    expect(html).not.toContain('<canvas');
-  });
-
-  it('retains both tested application prompts and the published Agent-Kit source', async () => {
-    const { html } = await render();
+    expect(html.match(/data-agent-prompt="/g)).toHaveLength(1);
+    expect(html).toContain('>Copy prompt</button>');
+    expect(html).toContain(`href="${agentKitUrl}"`);
     for (const sample of samplePrompts) {
-      expect(html).toContain(`id="tab-${sample.id}"`);
+      expect(html).toContain(`>${sample.label}</button>`);
       expect(sample.prompt).toContain(`Clone ${agentKitUrl}`);
       expect(sample.prompt).toContain(agentKitRevision);
       expect(sample.prompt).toContain(galleryRevision);
     }
+    // The first prompt can be read without JavaScript
+    expect(html).toContain(samplePrompts[0].prompt.split('\n')[0]);
     expect(html).not.toMatch(/coming soon/i);
   });
 
-  it('preserves the four folded links and static-subpath asset URLs', async () => {
+  it('keeps its links below a static subpath', async () => {
     const { html } = await render('/preview');
-    const nav = html.match(/<nav aria-label="Explore DocumentDB"[\s\S]*?<\/nav>/)?.[0] ?? '';
-    expect(nav).toContain('hidden=""');
-    expect([...nav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1])).toEqual([
-      '/preview/why-document-databases/',
-      '/preview/docs/getting-started/',
-      '/preview/packages/',
-      agentKitUrl,
-    ]);
-    expect(html).toContain('src="/preview/images/campaign-film-poster.webp"');
+    expect(html).toContain('href="/preview/why-document-databases/"');
+    expect(html).toMatch(/href="\/preview\/docs\/getting-started\/" data-campaign-link="primary"/);
+    expect(html).toMatch(/href="\/preview\/packages\/" data-campaign-link="secondary"/);
   });
 });
 
-describe('landing navigation', () => {
-  it.each(['/campaigns/landing', '/campaigns/landing/'])('omits the navbar on %s', async (pathname) => {
-    pathnameMock.mockReturnValue(pathname);
-    const { default: Navbar } = await import('../app/components/Navbar');
-    expect(renderToStaticMarkup(createElement(Navbar))).toBe('');
-  });
-
-  it.each(['/', '/why-document-databases/', '/campaigns/landing-extra/'])('keeps the navbar on %s', async (pathname) => {
+describe('site navigation', () => {
+  it.each(['/', '/why-document-databases/', '/campaigns/landing/'])('has the toolbar on %s', async (pathname) => {
     pathnameMock.mockReturnValue(pathname);
     const { default: Navbar } = await import('../app/components/Navbar');
     const html = renderToStaticMarkup(createElement(Navbar));
     expect(html).toContain('<nav');
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*><img[^>]*alt=""[^>]*\/><span[^>]*>DocumentDB<\/span>/);
     expect(html).toContain('>Install</a>');
+  });
+
+  it('marks the menu that holds the current page', async () => {
+    pathnameMock.mockReturnValue('/why-document-databases/');
+    const { default: Navbar } = await import('../app/components/Navbar');
+    const html = renderToStaticMarkup(createElement(Navbar));
+    const marked = [...html.matchAll(/<button[^>]*data-current="true"[^>]*>([^<]*)/g)].map(([, label]) => label);
+    expect(marked).toEqual(['Learn']);
   });
 });
 
@@ -128,8 +118,8 @@ describe('local document database article', () => {
     expect(toc?.index).toBeGreaterThan(definition);
     const fragments = [...(toc?.[0] ?? '').matchAll(/href="#([^"]+)"/g)].map(([, fragment]) => fragment);
     expect(fragments.length).toBeGreaterThan(0);
-    // Every section of the text, but not the heading that belongs to the figure
-    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length);
+    // The figure, then every section of the text
+    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length + 1);
     for (const fragment of fragments) {
       expect(body).toContain(`id="${fragment}"`);
     }

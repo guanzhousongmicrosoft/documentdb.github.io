@@ -1,15 +1,27 @@
 // Draws the field of documents on a canvas and moves the dots when an answer
 // changes. It knows nothing about React; Field.tsx feeds it.
-import { gridFor, gridPlace, rowsFor, type Dot, type RowBand } from "./field";
+import { gridFor, gridPlace, rowsFor, type Dot, type RowLayout } from "./field";
 import { rollPoint } from "./roll";
 import type { GroupRow } from "./run";
 
 export const FIELD_MARGIN = 104;
-export const INTRO_MS = 1700;
-/** The drum holds still for a moment before it unrolls */
-export const INTRO_HOLD = 0.2;
-export const INTRO_SPIN = 1.25;
-export const INTRO_SCALE = 0.8;
+/** How strong a dot outside the answer is. Its size stays, because the size is data. */
+export const QUIET = 0.42;
+
+/** When the opening started and how long it lasts, in milliseconds */
+export type Intro = { start: number; length: number };
+/** The parts of the opening, as shares of its length */
+export const INTRO = {
+  length: 1000,
+  /** The drum stands still for a moment before it unrolls */
+  hold: 0.15,
+  /** The first answer starts to light up here, and crosses the field in `sweep` */
+  answer: 0.66,
+  sweep: 0.18,
+  /** How far the drum turns, and its size next to the field */
+  spin: 1.25,
+  scale: 0.8,
+};
 
 type State = { x: number; y: number; r: number; heat: number; fade: number };
 type Mark = { id: string; from: State; to: State; start: number; length: number; pop: boolean; gone: boolean };
@@ -36,14 +48,11 @@ export class FieldRenderer {
   private width = 0;
   private height = 0;
   private frame = 0;
-  private intro: number | null = null;
-  private lens = { x: 0, y: 0, power: 0, target: 0 };
+  private intro: Intro | null = null;
+  private pointed: string | null = null;
   private colours = { dot: "", lit: "", ring: "" };
-  private last = 0;
   pitch = 0;
-  bands: RowBand[] = [];
-  labelWidth = 0;
-  valueWidth = 0;
+  layout: RowLayout | null = null;
   still = false;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -61,14 +70,10 @@ export class FieldRenderer {
     cancelAnimationFrame(this.frame);
   }
 
-  /** `since` is when the inline script started the entrance, so the two join up */
-  playIntro(since: number) {
-    this.intro = since;
+  /** The inline script may have started the opening already. Both read the same clock. */
+  playIntro(intro: Intro) {
+    this.intro = intro;
     this.schedule();
-  }
-
-  get introRunning() {
-    return this.intro !== null;
   }
 
   resize(width: number, count: number) {
@@ -93,9 +98,8 @@ export class FieldRenderer {
     this.pitch = grid.pitch;
     const sizes = new Map(view.dots.map((dot) => [dot.id, dot.size]));
     const layout = view.rows ? rowsFor(view.rows, sizes, this.width, this.height) : null;
-    this.bands = layout?.bands ?? [];
-    this.labelWidth = layout?.labelWidth ?? 0;
-    this.valueWidth = layout?.valueWidth ?? 0;
+    this.layout = layout;
+    this.pointed = null;
     const regroup = Boolean(previous?.rows) !== Boolean(view.rows) || Boolean(view.rows && previous?.rows);
 
     const next = new Map<string, Mark>();
@@ -107,7 +111,7 @@ export class FieldRenderer {
       const to: State = {
         x: place.x,
         y: place.y,
-        r: hidden ? 0 : Math.max(SMALLEST_RADIUS, place.r * (quiet ? 0.72 : 1)),
+        r: hidden ? 0 : Math.max(SMALLEST_RADIUS, place.r),
         heat: lit ? 1 : 0,
         fade: quiet ? 1 : 0,
       };
@@ -176,15 +180,10 @@ export class FieldRenderer {
     return best;
   }
 
-  point(position: { x: number; y: number } | null) {
-    if (position) {
-      if (this.lens.power < 0.02) Object.assign(this.lens, position);
-      else {
-        this.lens.x = position.x;
-        this.lens.y = position.y;
-      }
-    }
-    this.lens.target = position ? 1 : 0;
+  /** Puts a ring around one dot, like the focus ring of a control */
+  point(id: string | null) {
+    if (id === this.pointed) return;
+    this.pointed = id;
     this.schedule();
   }
 
@@ -197,48 +196,38 @@ export class FieldRenderer {
     this.frame = 0;
     const { context: g, width, height } = this;
     if (!width) return;
-    const elapsed = Math.min(64, now - (this.last || now));
-    this.last = now;
     g.clearRect(0, 0, width, height + FIELD_MARGIN * 2);
-    if (this.intro !== null) {
-      this.paintIntro(now);
-      return;
+    if (this.intro && this.view) {
+      const progress = Math.min(1, (now - this.intro.start) / this.intro.length);
+      if (progress < 1) {
+        const { dots, lit } = this.view;
+        drawRolled(g, {
+          sizes: dots.map((dot) => dot.size),
+          lit: new Set(dots.flatMap((dot, index) => (lit.has(dot.id) ? [index] : []))),
+          columns: gridFor(dots.length, width).columns,
+          width, height, margin: FIELD_MARGIN, dot: this.colours.dot, accent: this.colours.lit, quiet: QUIET,
+        }, progress, rollPoint, INTRO);
+        this.schedule();
+        return;
+      }
+      this.intro = null;
     }
 
-    this.lens.power += (this.lens.target - this.lens.power) * (this.still ? 1 : 1 - Math.exp(-elapsed / 60));
-    if (Math.abs(this.lens.target - this.lens.power) < 0.01) this.lens.power = this.lens.target;
-    const reach = Math.max(this.pitch * 3.4, 44);
-    const power = this.still || this.view?.rows ? 0 : this.lens.power;
-    let moving = this.lens.power !== this.lens.target;
+    let moving = false;
     const lit: [number, number, number, number][] = [];
-
     for (const mark of this.marks.values()) {
       const state = this.at(mark, now);
       if (now < mark.start + mark.length) moving = true;
       else if (mark.gone) this.marks.delete(mark.id);
       if (state.r <= 0.05) continue;
-      let { x, y, r } = state;
-      if (power > 0) {
-        // Like the Dock: the dots under the pointer grow and make room
-        const dx = x - this.lens.x;
-        const dy = y - this.lens.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance < reach) {
-          const near = (1 - distance / reach) ** 2 * power;
-          r += near * Math.min(this.pitch * 0.42, r * 1.1 + 1.5);
-          const push = near * (distance / reach) * this.pitch * 1.5;
-          x += (dx / (distance || 1)) * push;
-          y += (dy / (distance || 1)) * push;
-        }
-      }
       if (state.heat < 1) {
-        g.globalAlpha = mix(1, 0.42, state.fade) * (1 - state.heat);
+        g.globalAlpha = mix(1, QUIET, state.fade) * (1 - state.heat);
         g.fillStyle = this.colours.dot;
         g.beginPath();
-        g.arc(x, y + FIELD_MARGIN, r, 0, Math.PI * 2);
+        g.arc(state.x, state.y + FIELD_MARGIN, state.r, 0, Math.PI * 2);
         g.fill();
       }
-      if (state.heat > 0) lit.push([x, y, r, state.heat]);
+      if (state.heat > 0) lit.push([state.x, state.y, state.r, state.heat]);
     }
     g.fillStyle = this.colours.lit;
     for (const [x, y, r, heat] of lit) {
@@ -248,60 +237,72 @@ export class FieldRenderer {
       g.fill();
     }
     g.globalAlpha = 1;
-    if (moving) this.schedule();
-    else this.last = 0;
-  };
-
-  private paintIntro(now: number) {
-    const progress = Math.min(1, (now - this.intro!) / INTRO_MS);
-    if (progress >= 1 || !this.view) {
-      this.intro = null;
-      // The first answer lights up as soon as the field lies flat
-      const view = this.view;
-      if (view) {
-        this.show({ ...view, lit: new Set(), quiet: () => false }, "none");
-        this.show(view, "scan");
-      }
-      return;
+    const pointed = this.pointed === null ? undefined : this.marks.get(this.pointed);
+    if (pointed) {
+      const { x, y, r } = this.at(pointed, now);
+      g.strokeStyle = this.colours.ring;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, y + FIELD_MARGIN, Math.max(r, 1.5) + 4, 0, Math.PI * 2);
+      g.stroke();
     }
-    const grid = gridFor(this.view.dots.length, this.width);
-    drawRolled(
-      this.context, this.view.dots.map((dot) => dot.size), grid.columns, this.width, this.height,
-      FIELD_MARGIN, progress, this.colours.dot, rollPoint, INTRO_HOLD, INTRO_SPIN, INTRO_SCALE,
-    );
-    this.schedule();
-  }
+    if (moving) this.schedule();
+  };
 }
 
+type RolledField = {
+  sizes: number[];
+  /** Positions of the documents in the first answer */
+  lit: Set<number>;
+  columns: number;
+  width: number;
+  height: number;
+  margin: number;
+  dot: string;
+  accent: string;
+  quiet: number;
+};
+
 /**
- * One frame of the entrance. The inline script on the home page runs this very
- * function, so it must not refer to anything outside itself.
+ * One frame of the opening: the drum unrolls into the field, and the first
+ * answer lights up from left to right while the field settles. The inline script
+ * on the home page runs this very function, so it must not refer to anything
+ * outside itself.
  */
 export function drawRolled(
-  g: CanvasRenderingContext2D, sizes: number[], columns: number, width: number, height: number,
-  margin: number, progress: number, colour: string, roll: typeof rollPoint,
-  hold: number, spin: number, scale: number,
+  g: CanvasRenderingContext2D, field: RolledField, progress: number, roll: typeof rollPoint, timing: typeof INTRO,
 ) {
+  const { sizes, lit, columns, width, height, margin } = field;
   const pitch = width / columns;
-  const t = Math.max(0, (progress - hold) / (1 - hold));
+  const t = Math.max(0, (progress - timing.hold) / (1 - timing.hold));
   const flat = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  const grow = Math.min(1, progress / (hold * 1.1));
-  const turn = spin + (1 - Math.min(1, progress / hold)) * 0.5;
-  const placed = sizes.map((size, index) => {
-    const row = Math.floor(index / columns);
-    const point = roll(((index % columns) + 0.5) * pitch - width / 2, (row + 0.5) * pitch - height / 2, width, flat, turn, scale);
-    // The drum fills from the bottom up
-    const filled = Math.max(0, Math.min(1, grow * 2.2 - (1 - row / (height / pitch)) * 1.2));
-    return { x: point[0], y: point[1], r: Math.max(0.6, size * pitch * point[2]) * filled, facing: point[3], depth: point[4] };
+  const dots = sizes.map((size, index) => {
+    const column = (index % columns) + 0.5;
+    const row = Math.floor(index / columns) + 0.5;
+    const point = roll(column * pitch - width / 2, row * pitch - height / 2, width, flat, timing.spin, timing.scale);
+    const facing = point[3];
+    const answered = (progress - timing.answer - (column / columns) * timing.sweep) / (1 - timing.answer - timing.sweep);
+    return {
+      x: width / 2 + point[0],
+      y: margin + height / 2 + point[1],
+      r: Math.max(0.6, size * pitch * point[2]),
+      squeeze: flat + (1 - flat) * Math.max(0.25, Math.abs(facing)),
+      depth: point[4],
+      // The far side of the drum shows through the gaps
+      strength: facing >= 0 ? 1 : 0.2 + 0.8 * Math.max(0, 1 + facing * 1.6),
+      isLit: lit.has(index),
+      heat: Math.max(0, Math.min(1, answered)),
+    };
   }).sort((a, b) => a.depth - b.depth);
-  g.fillStyle = colour;
-  for (const dot of placed) {
-    if (dot.r < 0.05) continue;
-    g.globalAlpha = dot.facing >= 0 ? 1 : 0.2 + 0.8 * Math.max(0, 1 + dot.facing * 1.6);
-    const squeeze = flat + (1 - flat) * Math.max(0.25, Math.abs(dot.facing));
+  const paint = (dot: (typeof dots)[number], alpha: number) => {
+    g.globalAlpha = dot.strength * alpha;
     g.beginPath();
-    g.ellipse(width / 2 + dot.x, margin + height / 2 + dot.y, dot.r * squeeze, dot.r, 0, 0, Math.PI * 2);
+    g.ellipse(dot.x, dot.y, dot.r * dot.squeeze, dot.r, 0, 0, Math.PI * 2);
     g.fill();
-  }
+  };
+  g.fillStyle = field.dot;
+  for (const dot of dots) paint(dot, dot.isLit ? 1 - dot.heat : 1 - dot.heat * (1 - field.quiet));
+  g.fillStyle = field.accent;
+  for (const dot of dots) if (dot.isLit && dot.heat > 0) paint(dot, dot.heat);
   g.globalAlpha = 1;
 }

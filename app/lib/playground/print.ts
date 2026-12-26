@@ -75,6 +75,7 @@ export const pathsIn = (query: string) => [...new Set(query.match(/[A-Za-z_][\w]
 
 function brief(value: unknown): Token[] {
   if (Array.isArray(value)) return [token("mark", `[${value.length}]`)];
+  if (value instanceof Date) return [token("date", value.toISOString().slice(0, 16).replace("T00:00", "").replace("T", " "))];
   return isObject(value) && lengthOf(flat(value)) > 40 ? [token("mark", "{…}")] : flat(value);
 }
 
@@ -90,14 +91,22 @@ function part(value: Doc, fields: string[]): Token[] {
   ];
 }
 
+/** The fields that have the same value in all of several documents, and so do not tell them apart */
+export function alikeIn(documents: unknown[]): Set<string> {
+  const [first, ...rest] = documents.filter(isObject);
+  if (!first || rest.length === 0) return new Set();
+  const written = (value: unknown) => textOf(flat(value));
+  return new Set(Object.keys(first).filter((key) => rest.every((other) => written(other[key]) === written(first[key]))));
+}
+
 /**
  * One line per document: scalars in full, nested values as {…} and [3]. The
  * fields a query asks about follow the name, so the line shows why it is there.
  */
-export function preview(document: Doc, paths: string[] = []): Token[] {
+export function preview(document: Doc, paths: string[] = [], alike: Set<string> = new Set()): Token[] {
   const asked = new Set(paths.map((path) => path.split(".")[0]));
-  // The id says little at a glance, so it goes last
-  const rank = (key: string) => (key === "name" ? 0 : key === "_id" ? 3 : asked.has(key) ? 1 : 2);
+  // The id and what every row has in common say little at a glance, so they go last
+  const rank = (key: string) => (key === "name" ? 0 : key === "_id" ? 3 : alike.has(key) ? 4 : asked.has(key) ? 1 : 2);
   const ordered = Object.entries(document).sort(([a], [b]) => rank(a) - rank(b));
   if (ordered.length === 0) return [token("mark", "{}")];
   return [
@@ -130,8 +139,9 @@ export function linesOf(tokens: Token[]): Token[][] {
 
 export const textOf = (tokens: Token[]) => tokens.map(({ text }) => text).join("");
 
-const SHELL = /(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\/(?![/*\s])(?:\\.|\[[^\]\n]*\]|[^/\\\n])+\/[a-z]*)|(\$[A-Za-z]+)|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b|([A-Za-z_][\w$]*)(?=\s*\()|([A-Za-z_][\w$]*)(?=\s*:)/g;
+const SHELL = /(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"(?=\s*:)|'(?:\\.|[^'\\\n])*'(?=\s*:))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\/(?![/*\s])(?:\\.|\[[^\]\n]*\]|[^/\\\n])+\/[a-z]*)|(\$[A-Za-z]+)|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b|([A-Za-z_][\w$]*)(?=\s*\()|([A-Za-z_][\w$]*)(?=\s*:)|([A-Za-z_][\w$]*)(?=\.)/g;
 const SQL = /(--[^\n]*)|('(?:''|[^'])*'?)|\b(SELECT|FROM|WHERE|LIMIT|ORDER BY|GROUP BY|AS|AND|OR)\b|(-?\b\d+(?:\.\d+)?\b)|([a-z_][\w.]*)(?=\s*\()/g;
+const JSON_IN_SQL = /("\$[A-Za-z]+"(?=\s*:))|("(?:\\.|[^"\\])*"(?=\s*:))|("(?:\\.|[^"\\])*"?)|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b/g;
 
 /** Cuts a text into tokens: `kinds` names the groups of `pattern` in their order */
 export function split(text: string, pattern: RegExp, kinds: TokenKind[]): Token[] {
@@ -147,5 +157,18 @@ export function split(text: string, pattern: RegExp, kinds: TokenKind[]): Token[
 }
 
 export const highlightQuery = (text: string) =>
-  split(text, SHELL, ["comment", "string", "string", "operator", "number", "constant", "name", "key"]);
-export const highlightSql = (text: string) => split(text, SQL, ["comment", "string", "operator", "number", "name"]);
+  split(text, SHELL, ["comment", "key", "string", "string", "operator", "number", "constant", "name", "key", "mark"]);
+
+/** The extension takes its arguments as JSON in a string, which reads better in the colors of a document */
+function jsonInSql(text: string): Token[] {
+  const end = text.length > 1 && text.endsWith("'") ? text.length - 1 : text.length;
+  return [
+    token("mark", "'"),
+    ...split(text.slice(1, end), JSON_IN_SQL, ["operator", "key", "string", "number", "constant"]),
+    ...(end < text.length ? [token("mark", "'")] : []),
+  ];
+}
+
+export const highlightSql = (text: string) =>
+  split(text, SQL, ["comment", "string", "operator", "number", "name"])
+    .flatMap((part) => (part.kind === "string" && /^'\s*[{[]/.test(part.text) ? jsonInSql(part.text) : part));
