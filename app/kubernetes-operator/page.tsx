@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import CommandSnippet from "../components/CommandSnippet";
 import Fleet from "../components/kubernetes/Fleet";
 import LiveCluster from "../components/kubernetes/LiveCluster";
+import Opening from "../components/film/Opening";
 import NavAnchor from "../components/NavAnchor";
 import { headingAnchor } from "../lib/docsAnchors";
 import { NAMESPACE } from "../lib/kubernetes/cluster";
@@ -171,22 +172,22 @@ function Title({ children }: { children: string }) {
 
 export default function KubernetesOperatorPage() {
   return (
-    <main>
-      <div className="wrap pb-[clamp(4.5rem,3rem+6vw,8rem)] pt-10">
-        <h1 className="t-display">DocumentDB on Kubernetes</h1>
-        <div className="mt-5 grid items-end gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,31.5rem)] xl:gap-x-14">
-          <p className="t-lead max-w-[38rem]">
-            Describe a cluster in a few lines of YAML. The operator creates it and keeps it running, on PostgreSQL underneath.
-          </p>
-          <p className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <a href={`#${headingAnchor("Install it")}`} className="btn">Install the operator</a>
-            <NavAnchor
-              link={{ label: "Follow the quick start", href: documentdbKubernetesOperatorQuickStartUrl }}
-              className="link inline-flex min-h-11 items-center font-semibold"
-            />
-          </p>
-        </div>
-        <div id="cluster" className="mt-10 scroll-mt-24">
+    <main className="film-page">
+      <Opening shapes={["cluster", "failover"]} screens={1.9}>
+        <h1 className="film-title">DocumentDB on Kubernetes</h1>
+        <p className="film-text">
+          Describe a cluster in a few lines of YAML. The operator creates it and keeps it running, on PostgreSQL underneath.
+        </p>
+        <p className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <a href={`#${headingAnchor("Install it")}`} className="btn">Install the operator</a>
+          <NavAnchor
+            link={{ label: "Follow the quick start", href: documentdbKubernetesOperatorQuickStartUrl }}
+            className="link inline-flex min-h-11 items-center font-semibold"
+          />
+        </p>
+      </Opening>
+      <div className="wrap pt-10 pb-[clamp(4.5rem,3rem+6vw,8rem)]">
+        <div id="cluster" className="mt-6 scroll-mt-24">
           <LiveCluster />
         </div>
       </div>

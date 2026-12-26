@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import CommandSnippet from "../components/CommandSnippet";
+import Opening from "../components/film/Opening";
 import NavAnchor from "../components/NavAnchor";
 import TelemetryNote from "../components/TelemetryNote";
 import VersionTracks from "../components/v1/VersionTracks";
@@ -81,16 +82,16 @@ const link = (label: string, href: string) => <NavAnchor className="link" link={
 
 export default function ReleasePage() {
   return (
-    <main>
-      <div className="wrap pt-12 pb-16 sm:pt-16 lg:pb-24">
-        <div className="grid items-end gap-x-14 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-          <h1 className="t-display max-[11rem]:text-[13vw]">DocumentDB 1.0</h1>
-          <p className="t-lead max-w-[36rem] xl:pb-1.5">
-            The first generally available version focuses on security, stability and correctness.
-            Released <time dateTime="2026-10-19">October 19, 2026</time>.
-          </p>
-        </div>
-        <section aria-labelledby="which" className="mt-12 lg:mt-14">
+    <main className="film-page">
+      <Opening shapes={["version"]}>
+        <h1 className="film-title">DocumentDB 1.0</h1>
+        <p className="film-text">
+          The first generally available version focuses on security, stability and correctness.
+          Released <time dateTime="2026-10-19">October 19, 2026</time>.
+        </p>
+      </Opening>
+      <div>
+        <section aria-labelledby="which" className="wrap pt-20 pb-16 lg:pt-28 lg:pb-24">
           <h2 id="which" className="t-heading">Which version is for you</h2>
           <p className={`mt-1.5 mb-8 max-w-[42rem] ${text}`}>
             1.0 is one of two tracks. Choose a release to see what it means and how to get it. The policy

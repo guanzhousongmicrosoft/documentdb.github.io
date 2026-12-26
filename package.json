@@ -30,7 +30,8 @@
     "react-markdown": "^10.1.0",
     "remark": "^15.0.1",
     "remark-gfm": "^4.0.1",
-    "strip-markdown": "^6.0.0"
+    "strip-markdown": "^6.0.0",
+    "three": "^0.188.0"
   },
   "overrides": {
     "string-width": "^5.1.2"
@@ -44,6 +45,7 @@
     "@types/pluralize": "^0.0.33",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.188.0",
     "autoprefixer": "^10.4.23",
     "eslint": "^10.8.0",
     "eslint-config-next": "^16.2.12",

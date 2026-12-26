@@ -1,4 +1,5 @@
 import RunIt from "../components/ai/RunIt";
+import Opening from "../components/film/Opening";
 import NavAnchor from "../components/NavAnchor";
 import { samples } from "../data/samples";
 import { withApiName } from "../services/apiName";
@@ -65,10 +66,10 @@ const firstSentence = (text: string) => /^.*?[.!?](?=\s+[A-Z]|$)/.exec(text)?.[0
 
 export default function AIPage() {
   return (
-    <main>
-      <section className="wrap pt-12 pb-20 sm:pt-16 lg:pb-28">
-        <h1 className="t-display max-w-[12em]">Stop juggling databases for AI</h1>
-        <p className="t-lead mt-6 max-w-[42rem]">
+    <main className="film-page">
+      <Opening shapes={["vectors"]}>
+        <h1 className="film-title">Stop juggling databases for AI</h1>
+        <p className="film-text">
           Documents, vectors, and search in one Mongo API compatible system. Run locally with Docker, use familiar drivers
           and tools, and keep documents plus embeddings together. No extra sync layer needed.
         </p>
@@ -76,7 +77,7 @@ export default function AIPage() {
           <a href="#quick-start" className="btn">Try it in four steps</a>
           <a href="#samples" className="btn-quiet">See AI samples</a>
         </p>
-      </section>
+      </Opening>
 
       <section aria-labelledby="one-document" className="chapter bg-sunken">
         <div className="wrap grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">

@@ -51,7 +51,7 @@ describe('home page', () => {
   it('has the parts of documentdb.io', () => {
     const headings = Array.from(html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g), ([, text]) => text.replace('&#x27;', "'"));
     expect(headings).toEqual([
-      'Run DocumentDB locally.', "What's new in 1.0.", 'Document flexibility meets PostgreSQL confidence.',
+      'Document flexibility meets PostgreSQL confidence.', 'Run DocumentDB locally.', "What's new in 1.0.",
       'Run DocumentDB on Kubernetes.', 'Built in the open.', 'In the press',
     ]);
     expect(html.match(/<h1/g)).toHaveLength(1);
