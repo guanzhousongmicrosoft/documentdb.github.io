@@ -1,115 +1,56 @@
-import Link from "next/link";
+import DocsFinder, { type MapArea } from "../components/docs/DocsFinder";
+import DocsIndex from "../components/docs/DocsIndex";
+import { guideGroups, referenceTypes } from "../components/docs/library";
+import NavAnchor from "../components/NavAnchor";
+import { startingPoints } from "../lib/search/starts";
 import { getArticleContent } from "../services/articleService";
 import { getMetadata } from "../services/metadataService";
 
 export function generateMetadata() {
-  const articleContent = getArticleContent();
+  const { landing } = getArticleContent();
   return getMetadata({
-    title: `${articleContent.landing.title} - DocumentDB`,
-    description: articleContent.landing.description,
-    path: '/docs/',
+    title: `${landing.title} - DocumentDB`,
+    description: landing.description,
+    path: "/docs/",
   });
 }
 
 export default function Docs() {
-  const articleContent = getArticleContent();
+  const guides = guideGroups();
+  const types = referenceTypes();
+  const areas: MapArea[] = [
+    { title: "Guides", groups: guides.map(({ title, pages }) => ({ title, pages: pages.map((page) => [page.title, page.href]) })) },
+    ...types.map(({ title, categories }): MapArea => ({
+      title,
+      groups: categories.map((category) => ({ title: category.title, pages: category.items.map((item) => [item.title, item.href]) })),
+    })),
+  ];
+  const everything = guides.map((group) => (group.title !== "Background" ? group : {
+    ...group,
+    pages: [
+      { title: "Why document databases?", href: "/why-document-databases" },
+      ...group.pages.map((page) => (page.href === "/docs/architecture" ? { ...page, title: `${page.title} (not written yet)` } : page)),
+      { title: "Sample apps", href: "/samples" },
+    ],
+  }));
 
   return (
-    <div className="min-h-screen bg-neutral-900 relative overflow-hidden">
-      {/* Artistic background elements */}
-      <div className="absolute inset-0 bg-gradient-to-br from-neutral-900 via-neutral-800 to-black"></div>
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-16 right-20 w-36 h-36 bg-blue-500 rounded-full blur-3xl animate-pulse"></div>
-        <div
-          className="absolute bottom-20 left-16 w-28 h-28 bg-purple-500 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: "1.5s" }}
-        ></div>
-        <div
-          className="absolute top-1/3 left-1/2 w-32 h-32 bg-green-500 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: "3s" }}
-        ></div>
-        <div
-          className="absolute bottom-1/3 right-1/4 w-24 h-24 bg-orange-500 rounded-full blur-2xl animate-pulse"
-          style={{ animationDelay: "0.8s" }}
-        ></div>
+    <main className="wrap pb-24 pt-10 sm:pt-14">
+      <DocsFinder
+        areas={areas}
+        starts={startingPoints.map(({ title, url }) => ({ title, href: url }))}
+        note={(
+          <>
+            This documents the open source project, not the managed services with similar names. Read{" "}
+            <NavAnchor link={{ label: "how the names differ", href: "/blogs/posts/documentdb-name-disambiguation/" }} className="link" />.
+          </>
+        )}
+      >
+        <h1 className="t-title mb-7">Documentation</h1>
+      </DocsFinder>
+      <div className="mt-20 border-t border-rule pt-10 lg:mt-24">
+        <DocsIndex guides={everything} types={types} />
       </div>
-
-      {/* Geometric shapes */}
-      <div className="absolute inset-0 pointer-events-none opacity-5">
-        <div
-          className="absolute top-1/4 left-1/6 w-16 h-16 border-2 border-blue-400 rotate-45 animate-spin"
-          style={{ animationDuration: "20s" }}
-        ></div>
-        <div
-          className="absolute bottom-1/4 right-1/6 w-12 h-12 border-2 border-purple-400 rotate-12 animate-spin"
-          style={{ animationDuration: "15s", animationDirection: "reverse" }}
-        ></div>
-        <div className="absolute top-3/4 left-1/3 w-8 h-8 border border-green-400 rounded-full animate-pulse"></div>
-      </div>
-
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        {/* Header */}
-        <div className="text-center mb-16">
-          <h1 className="text-4xl sm:text-6xl font-bold text-white mb-6">
-            {articleContent.landing.title}
-          </h1>
-          <p className="text-xl text-gray-400 max-w-3xl mx-auto mb-8">
-            {articleContent.landing.description}
-          </p>
-          <p className="text-sm text-gray-300 mb-6">
-            Documentation for the open-source project, not similarly named managed services.{" "}
-            <Link href="/blogs/posts/documentdb-name-disambiguation/" className="text-blue-300 underline underline-offset-4">DocumentDB naming guide</Link>
-          </p>
-          <div className="w-32 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-green-500 mx-auto rounded-full"></div>
-        </div>
-
-        {/* Documentation Grid */}
-        <div className="grid grid-cols-2 gap-6 max-w-2xl mx-auto">
-          {articleContent.landing.links.map((item) => {
-            const isExternal = item.link.startsWith("http");
-            const isReference = item.link === "/docs/reference";
-            const Wrapper = isExternal ? "a" : Link;
-            const wrapperProps = isExternal
-              ? { href: item.link, target: "_blank", rel: "noopener noreferrer" }
-              : { href: item.link };
-
-            return (
-              <Wrapper
-                key={item.link}
-                {...(wrapperProps as any)}
-                className="group relative cursor-pointer"
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-cyan-500/20 rounded-lg blur-md group-hover:blur-lg transition-all duration-500 opacity-0 group-hover:opacity-100"></div>
-                <div className="relative bg-neutral-800/80 backdrop-blur-sm rounded-lg border border-neutral-700/50 hover:border-blue-500/50 transition-all duration-500 group-hover:transform group-hover:scale-105 overflow-hidden h-40">
-                  <div className="p-4 h-full flex flex-col items-center justify-center text-center">
-                    <div className="w-10 h-10 bg-neutral-700/60 backdrop-blur-sm rounded-lg flex items-center justify-center mb-3 border border-neutral-600/30">
-                      <svg
-                        className="w-5 h-5 text-blue-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d={isReference
-                            ? "M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
-                            : "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                          }
-                        />
-                      </svg>
-                    </div>
-                    <h2 className="text-sm font-medium text-white group-hover:text-blue-300 transition-colors leading-tight">
-                      {item.title}
-                    </h2>
-                  </div>
-                </div>
-              </Wrapper>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+    </main>
   );
 }

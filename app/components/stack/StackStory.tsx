@@ -59,7 +59,7 @@ const layers: Layer[] = steps.map(({ id, code, sql }) => ({ id, wall: code ? lin
 function Code({ step }: { step: Step }) {
   if (!step.code) return null;
   return (
-    <pre className="code mt-5 whitespace-pre-wrap text-[0.875rem] [overflow-wrap:anywhere] lg:sr-only">
+    <pre className="code mt-5 whitespace-pre-wrap text-[0.875rem] [overflow-wrap:anywhere] lg:sr-only noscript:not-sr-only noscript:mt-5! noscript:whitespace-pre-wrap!">
       <code>{(step.sql ? highlightSql : highlightQuery)(step.code).map((token, index) => (
         <span key={index} className={`tok-${token.kind}`}>{token.text}</span>
       ))}</code>
@@ -86,6 +86,8 @@ export default function StackStory({ sizes, matched }: { sizes: string; matched:
     let font = "monospace";
     let scene = sceneFor(1, 1, { left: 0, right: 1 }, 0);
     let labelLeft = 0;
+    // On a very short screen the drawing scrolls with the page and shows the whole stack
+    let pinned = true;
     let shown = 0;
     let started: number | null = null;
     let asked = false;
@@ -111,7 +113,8 @@ export default function StackStory({ sizes, matched }: { sizes: string; matched:
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
       g.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const wide = matchMedia("(min-width: 64rem)").matches;
+      pinned = getComputedStyle(stage.current!).position === "sticky";
+      const wide = pinned && matchMedia("(min-width: 64rem)").matches;
       const frameBox = story.current!.querySelector<HTMLElement>(".stack-steps")!;
       const inset = parseFloat(getComputedStyle(frameBox).paddingLeft);
       const box = frameBox.getBoundingClientRect();
@@ -125,6 +128,7 @@ export default function StackStory({ sizes, matched }: { sizes: string; matched:
 
     /** Where the reader is, as a step number. It rests while a block is being read. */
     const target = () => {
+      if (!pinned) return 4;
       const wide = matchMedia("(min-width: 64rem)").matches;
       const line = wide ? window.innerHeight * 0.5 : window.innerHeight * 0.72;
       const centres = blocks.map((block) => {
@@ -238,7 +242,7 @@ export default function StackStory({ sizes, matched }: { sizes: string; matched:
                 <p className="mt-3 text-ink-2">{step.text}</p>
                 <Code step={step} />
                 {step.id === "app" ? (
-                  <button type="button" className="btn-quiet mt-6 bg-paper" onClick={() => send.current()}>
+                  <button type="button" className="btn-quiet mt-6 bg-paper noscript:hidden" onClick={() => send.current()}>
                     Send a query through it
                   </button>
                 ) : null}

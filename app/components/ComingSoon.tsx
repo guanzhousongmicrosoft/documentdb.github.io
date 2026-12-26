@@ -1,113 +1,80 @@
-export default function ComingSoon() {
+import type { ReactNode } from "react";
+import Drum, { LID } from "./figures/Drum";
+import NavAnchor from "./NavAnchor";
+
+const width = 184;
+const lid = width * LID;
+const columns = 21;
+
+type Layer = { name: string; text: string; wall: number; dots?: boolean };
+
+// The same words as the story on the home page, from the app down to the disk
+const layers: Layer[] = [
+  { name: "Your app", text: "It keeps the MongoDB driver it already uses and points it at the gateway.", wall: 34 },
+  { name: "Gateway", text: "It listens for MongoDB drivers on port 10260 and turns every request into a call to the extension.", wall: 34 },
+  {
+    name: "DocumentDB extension",
+    text: "It adds the document type to PostgreSQL, along with query operators and indexes for single fields, lists, text, places and vectors.",
+    wall: 34,
+  },
+  { name: "PostgreSQL", text: "It stores each document as BSON in a table. Transactions, backups and monitoring work the way they do for any other table.", wall: 92, dots: true },
+];
+
+/** Documents on the wall of a drum: evenly spaced around it, so they crowd together toward its edges */
+function WallDots({ wall }: { wall: number }) {
+  const radius = width / 2 - 1;
+  const rows = Math.floor((wall - 8) / 11);
   return (
-    <div className="relative mb-8">
-      {/* Main container with glow effect */}
-      <div className="relative w-full max-w-80 h-80 mx-auto">
-        {/* Background glow */}
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-cyan-500/20 rounded-2xl blur-xl"></div>
+    <g className="fill-(--dot)">
+      {Array.from({ length: rows * columns }, (_, index) => {
+        const angle = ((index % columns) + 0.5) / columns * Math.PI - Math.PI / 2;
+        const y = lid / 2 + 12 + Math.floor(index / columns) * 11 + Math.cos(angle) * (lid / 2);
+        return <ellipse key={index} cx={(width / 2 + Math.sin(angle) * radius).toFixed(1)} cy={y.toFixed(1)} rx={(2.4 * Math.cos(angle)).toFixed(2)} ry="2.4" />;
+      })}
+    </g>
+  );
+}
 
-        {/* JSON Document container */}
-        <div className="relative w-full h-full bg-gradient-to-br from-neutral-800/90 via-neutral-900/90 to-black/90 backdrop-blur-sm rounded-2xl border border-neutral-700/50 overflow-hidden p-6">
-          {/* JSON Content */}
-          <div className="h-full flex flex-col justify-center font-mono text-sm">
-            <div className="text-yellow-400">{'{'}</div>
-            <div className="ml-4 text-blue-400">
-              &quot;status&quot;<span className="text-white">:</span>{' '}
-              <span className="text-green-400">&quot;building&quot;</span>
-              <span className="text-white">,</span>
-            </div>
-            <div className="ml-4 text-blue-400">
-              &quot;progress&quot;<span className="text-white">:</span>{' '}
-              <span className="text-orange-400">75</span>
-              <span className="text-white">,</span>
-            </div>
-            <div className="ml-4 text-blue-400">
-              &quot;architecture&quot;<span className="text-white">:</span>{' '}
-              <span className="text-yellow-400">{'{'}</span>
-            </div>
-            <div className="ml-8 text-blue-400">
-              &quot;layers&quot;<span className="text-white">:</span>{' '}
-              <span className="text-yellow-400">[</span>
-            </div>
-            <div className="ml-12 text-green-400">
-              &quot;DocumentDB API&quot;<span className="text-white">,</span>
-            </div>
-            <div className="ml-12 text-green-400">
-              &quot;DocumentDB Core&quot;<span className="text-white">,</span>
-            </div>
-            <div className="ml-12 text-green-400">
-              &quot;DocumentDB Gateway&quot;
-            </div>
-            <div className="ml-8 text-yellow-400">
-              ]<span className="text-white">,</span>
-            </div>
-            <div className="ml-8 text-blue-400">
-              &quot;coming_soon&quot;<span className="text-white">:</span>{' '}
-              <span className="text-green-400">true</span>
-            </div>
-            <div className="ml-4 text-yellow-400">
-              {'}'}
-              <span className="text-white">,</span>
-            </div>
-            <div className="ml-4 text-blue-400">
-              &quot;tools&quot;<span className="text-white">:</span>{' '}
-              <span className="text-yellow-400">[</span>
-              <span className="inline-block ml-2 animate-bounce">
-                🔨
-              </span>
-              <span className="inline-block ml-1 animate-pulse">
-                ⚙️
-              </span>
-              <span
-                className="inline-block ml-1 animate-bounce"
-                style={{ animationDelay: '0.5s' }}
-              >
-                🔧
-              </span>
-              <span className="text-yellow-400">]</span>
-            </div>
-            <div className="text-yellow-400">{'}'}</div>
+function Layers() {
+  return (
+    <ol className="mt-10">
+      {layers.map(({ name, text, wall, dots }) => (
+        <li key={name} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-5 sm:min-h-[7.25rem] sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-x-10">
+          <svg viewBox={`-1 -1 ${width + 2} ${wall + lid + 2}`} className="w-full" aria-hidden="true">
+            <Drum x={width / 2} y={0} width={width} wall={wall} />
+            {dots ? <WallDots wall={wall} /> : null}
+          </svg>
+          <div className="py-3">
+            <h2 className="t-subheading">{name}</h2>
+            <p className="mt-1 text-pretty text-[0.9375rem] leading-normal text-ink-2 sm:text-[1.0625rem]">{text}</p>
           </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-          {/* Construction helmet on JSON */}
-          <div className="absolute top-4 right-6 text-2xl animate-bounce">
-            👷‍♂️
-          </div>
+const linkTo = (label: string, href: string) => <NavAnchor link={{ label, href }} className="link" />;
 
-          {/* Construction cone */}
-          <div className="absolute bottom-6 right-8 text-xl animate-pulse">
-            🚧
-          </div>
-
-          {/* Blueprints */}
-          <div
-            className="absolute bottom-4 left-6 text-lg animate-pulse"
-            style={{ animationDelay: '1s' }}
-          >
-            📐
-          </div>
-
-          {/* Floating construction particles */}
-          <div className="absolute top-12 left-12 w-1 h-1 bg-orange-400 rounded-full animate-ping"></div>
-          <div
-            className="absolute top-20 right-16 w-1 h-1 bg-yellow-400 rounded-full animate-ping"
-            style={{ animationDelay: '0.7s' }}
-          ></div>
-          <div
-            className="absolute bottom-20 left-16 w-1 h-1 bg-orange-400 rounded-full animate-ping"
-            style={{ animationDelay: '1.4s' }}
-          ></div>
-
-          {/* Progress indicator */}
-          <div className="absolute top-4 left-4 flex items-center space-x-1">
-            <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-            <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-            <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-            <div className="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></div>
-            <div className="w-2 h-2 bg-gray-600 rounded-full"></div>
-          </div>
-        </div>
-      </div>
-    </div>
+/** A page that has an address but no text yet: says so, shows what is known, and leads to pages that exist */
+export default function ComingSoon({ title, section }: { title: string; section: string }) {
+  let body: ReactNode = <p className="t-lead max-w-[36rem]">This page is not written yet. Until it is, {linkTo("the documentation", "/docs")} lists every page that exists.</p>;
+  if (section === "architecture") {
+    body = (
+      <>
+        <p className="t-lead max-w-[36rem]">This page is not written yet. In short, a request from your app passes through these layers:</p>
+        <Layers />
+        <p className="mt-12 max-w-[40rem] text-pretty text-ink-2">
+          What exists today: {linkTo("the components", "/docs/postgres-api")} and what each one does, {linkTo("the SQL functions", "/docs/postgres-api/functions")},{" "}
+          {linkTo("DocumentDB Local", "/docs/documentdb-local")}, which runs all of this in one container, and {linkTo("the source code", "https://github.com/documentdb/documentdb")}.
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="prose"><h1>{title}</h1></div>
+      {body}
+    </>
   );
 }

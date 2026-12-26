@@ -34,23 +34,14 @@ export default function MovedNotice({ href, title }: MovedNoticeProps) {
   }, [href, router]);
 
   return (
-    <div className="min-h-screen bg-neutral-900 py-16">
-      <div className="mx-auto max-w-2xl px-4 text-center sm:px-6">
-        <h1 className="mb-4 text-3xl font-bold text-white">This page has moved</h1>
-        <p className="mb-8 text-gray-300">
-          Its content now lives in{" "}
-          <Link href={href} className="text-blue-400 underline hover:text-blue-300">
-            {title}
-          </Link>
-          . You should be redirected automatically.
-        </p>
-        <Link
-          href={href}
-          className="inline-flex items-center justify-center rounded-md border border-blue-400 bg-blue-500/10 px-5 py-2 text-sm font-semibold text-blue-200 transition-colors hover:bg-blue-500/20"
-        >
-          Continue to {title}
-        </Link>
-      </div>
-    </div>
+    <main className="wrap min-h-[60vh] pb-24 pt-10 sm:pt-14">
+      <h1 className="t-title">This page has moved</h1>
+      <p className="t-lead mt-5 max-w-[34rem]">
+        You can now read this in the {title}. It should open by itself in a moment.
+      </p>
+      <Link href={href} className="btn mt-8">
+        Open the {title}
+      </Link>
+    </main>
   );
 }

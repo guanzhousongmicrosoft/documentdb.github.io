@@ -818,10 +818,10 @@ describe('release channels', () => {
     const source = readRepoFile('app/packages/page.tsx');
     expect(source).toContain('useReleaseInfo("latest")');
     expect(source).toContain('useReleaseInfo("stable")');
-    expect(source).toMatch(/buildAptInstallCommand\(packages\.target, packages\.arch, packages\.pg\)/);
-    expect(source).toMatch(/buildRpmInstallCommand\(packages\.target, packages\.arch, packages\.pg\)/);
-    expect(source).toContain('<code className="text-gray-300">stable</code> ({stableRelease.tagName})');
-    expect(source).toContain(buildRpmInstallCommand('rocky9', 'auto', '18', 'stable').match(/baseurl=[^']+/)?.[0]);
+    expect(source).toMatch(/buildAptInstallCommand\(packages\.target, packages\.arch, packages\.pg, channel\)/);
+    expect(source).toMatch(/buildRpmInstallCommand\(packages\.target, packages\.arch, packages\.pg, channel\)/);
+    expect(source).toContain('const start: State = { place: "docker", channel: "latest"');
+    expect(source).toContain('<code>stable</code> serves {stable.release.tagName}');
     expect(source).toContain('href="/docs/getting-started/packages#clean-host-installer"');
   });
 

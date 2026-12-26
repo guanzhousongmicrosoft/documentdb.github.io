@@ -1,64 +1,47 @@
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import ReferenceTable from '../../../../components/Grid';
-import Breadcrumb from '../../../../components/Breadcrumb';
-import Markdown from '../../../../components/Markdown';
-import { getReferencesByTypeGroupedByCategory, getAllTypeCategoryCombinations, isValidTypeCategoryCombination, getCategoryDescription } from '../../../../services/referenceService';
+import { capitalCase } from "change-case";
+import { notFound } from "next/navigation";
+import pluralize from "pluralize";
+import DocsPage from "../../../../components/docs/DocsPage";
+import { categoryHeading, referenceTypes } from "../../../../components/docs/library";
+import ReferenceList from "../../../../components/docs/ReferenceList";
 import { getMetadata, sanitizeMarkdown } from "../../../../services/metadataService";
-import pluralize from 'pluralize';
-import { capitalCase } from 'change-case';
+import { getAllTypeCategoryCombinations, getCategoryDescription } from "../../../../services/referenceService";
 
-export const generateStaticParams = async (): Promise<{ type: string, category: string }[]> => {
+type PageProps = { params: Promise<{ type: string; category: string }> };
+
+export const generateStaticParams = async (): Promise<{ type: string; category: string }[]> => {
   return getAllTypeCategoryCombinations();
 };
 
-export async function generateMetadata({ params }: { params: Promise<{ type: string; category: string }> }) {
+export async function generateMetadata({ params }: PageProps) {
   const { type, category } = await params;
-  const title = `${capitalCase(category)} ${capitalCase(pluralize(type))}`;
-  const description = getCategoryDescription(type, category);
   return getMetadata({
-    title: `${title} - DocumentDB MQL Reference`,
-    description: await sanitizeMarkdown(description),
+    title: `${capitalCase(category)} ${capitalCase(pluralize(type))} - DocumentDB MQL Reference`,
+    description: await sanitizeMarkdown(getCategoryDescription(type, category)),
     path: `/docs/reference/${type}/${category}/`,
-    extraKeywords: ['reference', type, category]
+    extraKeywords: ["reference", type, category],
   });
 }
 
-export default async function CommandReferencePage({ params }: { params: Promise<{ type: string, category: string }> }) {
+export default async function ReferenceCategoryPage({ params }: PageProps) {
   const { type, category } = await params;
-  if (!isValidTypeCategoryCombination(type, category)) {
-    notFound();
-  }
-  const grouped = getReferencesByTypeGroupedByCategory(type);
-  const items = grouped[category] || [];
-  if (items.length === 0) {
-    notFound();
-  }
-  const description = getCategoryDescription(type, category);
+  const section = referenceTypes().find(({ slug }) => slug === type);
+  const shown = section?.categories.filter(({ slug }) => slug === category);
+  if (!section || !shown?.length) notFound();
+  const description = await sanitizeMarkdown(getCategoryDescription(type, category));
   return (
-    <article>
-      <Breadcrumb type={type} category={category} />
-      <div className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-4 capitalize">
-          MongoDB Query Language (MQL) {capitalCase(category)} {capitalCase(pluralize(type))}
-        </h1>
-        <div className="w-24 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-green-500 rounded-full mb-6"></div>
-        {description && (
-          <div className="text-gray-400 text-lg mb-6">
-            <Markdown
-              content={description}
-              sourcePath={`/docs/reference/${type}/${category}/_metadata.description.md`}
-            />
-          </div>
-        )}
+    <DocsPage
+      crumbs={[
+        { label: "Documentation", href: "/docs" },
+        { label: "Query language", href: "/docs/reference" },
+        { label: section.title, href: section.href },
+      ]}
+    >
+      <div className="prose">
+        <h1>{categoryHeading(category, type)}</h1>
+        {description ? <p>{description}</p> : null}
       </div>
-      <section className="mb-6">
-        <div className="bg-neutral-800/50 backdrop-blur-sm rounded-lg border border-neutral-700/50 p-6">
-          <div className="mt-4">
-            <ReferenceTable items={items} />
-          </div>
-        </div>
-      </section>
-    </article>
+      <ReferenceList sections={[{ title: section.title, href: section.href, categories: shown }]} />
+    </DocsPage>
   );
 }

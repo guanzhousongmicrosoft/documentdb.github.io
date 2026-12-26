@@ -1,129 +1,63 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  compareVersions,
-  evidenceStates,
-  fetchReport,
-  filterResults,
-  getEvidence,
-  reportSource,
-  type Evidence,
-  type Report,
-  type Result,
-} from "./report";
-
-const evidenceColors: Record<Evidence, string> = {
-  Working: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-  Failing: "border-red-500/30 bg-red-500/10 text-red-300",
-  Stale: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  "Not tested": "border-neutral-600 bg-neutral-800 text-neutral-300",
-};
-
-const dateFormat = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-const controlClass = "mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-neutral-100 focus-visible:outline-2 focus-visible:outline-blue-400";
-const linkClass = "font-medium text-blue-300 underline underline-offset-4 hover:text-blue-200";
-const buttonClass = "cursor-pointer rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm font-medium text-neutral-100 hover:border-neutral-500 hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-blue-400";
-
-function RunTime({ value }: { value: string | null }) {
-  return value
-    ? <time dateTime={value}>{dateFormat.format(new Date(value))} UTC</time>
-    : <span>None</span>;
-}
-
-function EvidenceBadge({ state }: { state: Evidence }) {
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${evidenceColors[state]}`}>
-      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-      {state}
-    </span>
-  );
-}
-
-function ResultCard({ result, evidence }: { result: Result; evidence: Evidence }) {
-  return (
-    <article className="min-w-0 rounded-xl border border-neutral-800 bg-neutral-900/80">
-      <div className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-xl font-semibold break-words">
-              <a href={result.repository} className="hover:text-blue-300 hover:underline">{result.integration_label}</a>
-            </h3>
-            <p className="mt-1 font-mono text-xs break-all text-neutral-400">{result.profile}</p>
-          </div>
-          <div className="text-right">
-            <EvidenceBadge state={evidence} />
-            {evidence === "Stale" && (
-              <p className="mt-1 text-xs text-neutral-400">Last conclusive: {result.previous_state}</p>
-            )}
-          </div>
-        </div>
-        <dl className="mt-5 grid grid-cols-2 gap-3 rounded-lg bg-neutral-950/80 px-3 py-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-neutral-400">Client version</dt>
-            <dd className="mt-1 font-medium break-words">{result.upstream_version}</dd>
-          </div>
-          <div>
-            <dt className="text-neutral-400">DocumentDB release</dt>
-            <dd className="mt-1 font-medium break-words">{result.documentdb_release_tag}</dd>
-          </div>
-          <div>
-            <dt className="text-neutral-400">Scenarios passed</dt>
-            <dd className="mt-1 font-medium tabular-nums">{result.passed} / {result.expected}</dd>
-          </div>
-        </dl>
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-neutral-400">Last conclusive result</dt>
-            <dd className="mt-1 text-neutral-200"><RunTime value={result.conclusive_at} /></dd>
-          </div>
-          <div>
-            <dt className="text-neutral-400">Latest attempt</dt>
-            <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <strong className="font-medium">{result.latest_attempt_state}</strong>
-              {result.last_attempt && (
-                <span className="text-neutral-400"><RunTime value={result.last_attempt} /></span>
-              )}
-            </dd>
-          </div>
-        </dl>
-        {result.error && (
-          <p className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm break-words text-amber-200">
-            <strong>Latest attempt diagnostic:</strong> {result.error}
-          </p>
-        )}
-      </div>
-      {(result.scenarios.length > 0 || result.run_url) && (
-        <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3 border-t border-neutral-800 px-5 py-3 text-sm">
-          {result.scenarios.length > 0 && (
-            <details className="min-w-0 grow">
-              <summary className="w-fit cursor-pointer font-medium text-neutral-200 hover:text-white">
-                Scenarios ({result.scenarios.length})
-              </summary>
-              <ul className="mt-3 list-disc space-y-1 pl-5 font-mono text-xs break-words text-neutral-300">
-                {result.scenarios.map((scenario) => <li key={scenario}>{scenario}</li>)}
-              </ul>
-            </details>
-          )}
-          {result.run_url && <a href={result.run_url} className={linkClass}>View latest run</a>}
-        </div>
-      )}
-    </article>
-  );
-}
+import Matrix from "../components/compatibility/Matrix";
+import { RunTime } from "../components/compatibility/ResultDetail";
+import Icon from "../components/Icon";
+import NavAnchor from "../components/NavAnchor";
+import { fieldFrame, fieldInput } from "../components/search/fieldFrame";
+import { describeRun, fetchReport, getEvidence, reportSource, searchResults, type Evidence, type Report } from "./report";
 
 type LoadState = { kind: "loading" } | { kind: "error" } | { kind: "ready"; report: Report };
-const emptyFilters = { query: "", release: "", evidence: "" };
+
+const examples = ["index", "update", "aggregate", "Python"];
+
+function LatestRun({ report }: { report: Report }) {
+  const workflow = report.latest_workflow;
+  return (
+    <div className="max-w-[70ch] text-[0.9375rem] text-ink-2">
+      <p>
+        {workflow ? (
+          <>
+            Last run: <RunTime value={workflow.started_at} />. {describeRun(report)}{" "}
+            <NavAnchor link={{ label: "See the run on GitHub", href: workflow.run_url }} className="link" />
+          </>
+        ) : "No run has finished yet."}
+        {report.preview && " This is a preview of the report."}
+      </p>
+      {workflow && workflow.errors.length > 0 && (
+        <details className="mt-1">
+          <summary className="min-h-8">What the run reported</summary>
+          <ul className="mt-1 list-disc space-y-1 pl-5 [overflow-wrap:anywhere]">
+            {workflow.errors.map((error, index) => <li key={index}>{error}</li>)}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** What each mark means, for the marks that are on the page */
+function Legend({ states, searching }: { states: Set<Evidence>; searching: boolean }) {
+  const mark = "mr-1.5 inline-block h-3 w-3 align-[-0.0625rem] overflow-visible";
+  return (
+    <p className="flex flex-wrap gap-x-6 gap-y-1">
+      <span>
+        Each dot is one test. <span className="pointer-coarse:hidden">Point at it for its name, or choose</span>
+        <span className="hidden pointer-coarse:inline">Choose</span> a result to list them all.
+      </span>
+      {searching && <span><svg viewBox="0 0 12 12" className={mark} aria-hidden="true"><circle cx="6" cy="6" r="6" className="fill-accent" /></svg>Matches your search</span>}
+      {states.has("Failing") && <span><svg viewBox="0 0 12 12" className={mark} aria-hidden="true"><path d="m1.5 1.5 9 9m0-9-9 9" className="stroke-danger" strokeWidth="2.5" strokeLinecap="round" /></svg>Did not pass</span>}
+      {states.has("Stale") && <span><svg viewBox="0 0 12 12" className={mark} aria-hidden="true"><circle cx="6" cy="6" r="5" className="fill-paper stroke-ink-3" strokeWidth="1.75" /></svg>Passed, but out of date</span>}
+      {states.has("Not tested") && <span><svg viewBox="0 0 12 12" className={mark} aria-hidden="true"><circle cx="6" cy="6" r="3" className="fill-[var(--dot)]" /></svg>Not tested yet</span>}
+    </p>
+  );
+}
 
 export default function CompatibilityDashboard() {
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [request, setRequest] = useState(0);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [query, setQuery] = useState("");
   const [now, setNow] = useState(0);
 
   useEffect(() => {
@@ -145,124 +79,118 @@ export default function CompatibilityDashboard() {
     return () => window.clearInterval(timer);
   }, [load.kind]);
 
-  const report = load.kind === "ready" ? load.report : null;
-  const results = report?.integrations ?? [];
-  const workflow = report?.latest_workflow;
-  const releases = Array.from(new Map(
-    results.map((result) => [result.documentdb_version, result.documentdb_release_tag]),
-  )).sort(([a], [b]) => compareVersions(b, a));
-  const visible = filterResults(results, filters, now);
-  const counts = { Working: 0, Failing: 0, Stale: 0, "Not tested": 0 };
-  for (const result of results) counts[getEvidence(result, now)]++;
-
-  return (
-    <section aria-label="Compatibility results" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      {load.kind === "loading" && (
-        <p role="status" className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 text-neutral-300">
-          Loading compatibility results...
-        </p>
-      )}
-      {load.kind === "error" && (
-        <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-6">
-          <p role="alert" className="text-neutral-200">Could not load the compatibility report.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
-            <button type="button" className={buttonClass} onClick={() => {
+  if (load.kind === "loading") {
+    return <p role="status" className="min-h-[36rem] noscript:hidden text-ink-2">Loading the newest results from GitHub…</p>;
+  }
+  if (load.kind === "error") {
+    return (
+      <div role="alert" className="max-w-[60ch]">
+        <h2 className="t-heading">The results did not load</h2>
+        <p className="mt-2 text-ink-2">They come from GitHub, which did not answer. Check your connection and try again, or read the report there.</p>
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
               setLoad({ kind: "loading" });
               setRequest((attempt) => attempt + 1);
-            }}>Try again</button>
-            <a href={reportSource} className={linkClass}>View report on GitHub</a>
-          </div>
+            }}
+          >
+            Try again
+          </button>
+          <NavAnchor link={{ label: "View report on GitHub", href: reportSource }} className="link inline-flex min-h-11 items-center font-semibold" />
         </div>
-      )}
-      {report && (
-        <>
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Latest workflow</h2>
-                <p className="mt-1 text-sm text-neutral-300">
-                  {workflow ? <>Started <RunTime value={workflow.started_at} /> &middot; <span className="capitalize">{workflow.conclusion.replaceAll("_", " ")}</span></>
-                    : "No completed workflow has been published."}
-                </p>
-              </div>
-              {workflow && <a href={workflow.run_url} className={`text-sm ${linkClass}`}>View workflow</a>}
-            </div>
-            {report.preview && <p className="mt-3 text-sm text-amber-200">Preview report</p>}
-            {workflow && workflow.errors.length > 0 && (
-              <div className="mt-3 text-sm break-words text-amber-200">
-                <p className="font-semibold">Workflow diagnostics</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {workflow.errors.map((error, index) => <li key={index}>{error}</li>)}
-                </ul>
-              </div>
-            )}
-          </div>
-          {results.length === 0 ? (
-            <p role="status" className="mt-6 text-neutral-300">No compatibility results have been published yet.</p>
-          ) : (
-            <>
-              <dl aria-label="Evidence summary across all published results" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {evidenceStates.map((state) => (
-                  <div key={state} className="rounded-xl border border-neutral-800 bg-neutral-900 p-3">
-                    <dt><EvidenceBadge state={state} /></dt>
-                    <dd className="mt-1 text-2xl font-semibold tabular-nums">{counts[state]}</dd>
-                  </div>
-                ))}
-              </dl>
-              <h2 className="mt-6 text-2xl font-semibold tracking-tight">Tested integrations</h2>
-              <p className="mt-2 text-sm text-neutral-300">
-                The status badge reflects the last conclusive evidence. A newer attempt may not have completed the tests.
-              </p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                <label className="text-sm font-medium text-neutral-200">
-                  Search integrations
-                  <input type="search" placeholder="Name, version, or profile" value={filters.query} className={controlClass}
-                    onChange={(event) => setFilters({ ...filters, query: event.target.value })} />
-                </label>
-                <label className="text-sm font-medium text-neutral-200">
-                  DocumentDB release
-                  <select value={filters.release} className={controlClass}
-                    onChange={(event) => setFilters({ ...filters, release: event.target.value })}>
-                    <option value="">All releases</option>
-                    {releases.map(([version, tag]) => <option key={version} value={version}>{tag}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm font-medium text-neutral-200">
-                  Evidence status
-                  <select value={filters.evidence} className={controlClass}
-                    onChange={(event) => setFilters({ ...filters, evidence: event.target.value })}>
-                    <option value="">All statuses</option>
-                    {evidenceStates.map((state) => <option key={state}>{state}</option>)}
-                  </select>
-                </label>
-              </div>
-              <div className="my-3 flex min-h-9 flex-wrap items-center justify-between gap-3">
-                <p role="status" className="text-sm text-neutral-400">
-                  Showing {visible.length} of {results.length} results
-                </p>
-                {(filters.query || filters.release || filters.evidence) && (
-                  <button type="button" className={buttonClass} onClick={() => setFilters(emptyFilters)}>Clear filters</button>
-                )}
-              </div>
-              {visible.length === 0 ? (
-                <p className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 text-neutral-300">
-                  No results match these filters.
-                </p>
-              ) : (
-                <div className="grid items-start gap-4 lg:grid-cols-2">
-                  {visible.map((result) => (
-                    <ResultCard
-                      key={JSON.stringify([result.integration, result.documentdb_version, result.upstream_version, result.profile])}
-                      result={result}
-                      evidence={getEvidence(result, now)}
-                    />
-                  ))}
-                </div>
-              )}
-            </>
+      </div>
+    );
+  }
+
+  const { report } = load;
+  const results = report.integrations;
+  if (results.length === 0) {
+    return (
+      <div className="space-y-3">
+        <p role="status">No results have been published yet.</p>
+        <LatestRun report={report} />
+      </div>
+    );
+  }
+
+  const matches = searchResults(results, query);
+  const searching = matches.some(({ tests }) => tests.size > 0);
+  const drivers = new Set(matches.map(({ result }) => result.integration)).size;
+  const every = new Set(results.map(({ integration }) => integration)).size;
+  const most = Math.max(0, ...matches.map(({ tests }) => tests.size));
+  const least = Math.min(...matches.map(({ tests }) => tests.size));
+  const where = drivers === every ? `in all ${every} drivers and frameworks` : `in ${drivers} of ${every} drivers and frameworks`;
+  const answer = !query.trim()
+    ? `${every} drivers and frameworks`
+    : matches.length === 0
+      ? "Nothing found"
+      : searching
+        ? `${least === most ? most : `${least} to ${most}`} ${most === 1 ? "test" : "tests"}${drivers > 1 ? " each" : ""}, ${where}`
+        : `${drivers} of ${every} drivers`;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className={`${fieldFrame} w-full sm:max-w-[26rem]`}>
+          <Icon name="search" className="h-5 w-5 text-ink-3" />
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setQuery("");
+            }}
+            aria-label="Find a driver or a test"
+            placeholder="Find a driver or a test"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            className={fieldInput}
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 hover:text-ink">
+              <Icon name="close" className="h-4 w-4" />
+              <span className="sr-only">Clear the search field</span>
+            </button>
           )}
-        </>
-      )}
-    </section>
+        </div>
+        <p className="flex flex-wrap items-center gap-x-4 text-[0.9375rem] text-ink-2">
+          Try
+          {examples.map((example) => (
+            <button
+              key={example}
+              type="button"
+              aria-pressed={query === example}
+              onClick={() => setQuery(query === example ? "" : example)}
+              className="min-h-11 rounded-sm font-semibold text-accent decoration-1 underline-offset-4 hover:underline aria-pressed:underline"
+            >
+              {example}
+            </button>
+          ))}
+        </p>
+      </div>
+
+      <div className="mt-8">
+        {matches.length > 0 ? <Matrix results={results} matches={matches} now={now} /> : (
+          <div className="border-y border-rule py-10">
+            <h2 className="t-heading">No driver or test matches “{query.trim()}”</h2>
+            <p className="mt-2 max-w-[56ch] text-ink-2">
+              That means it has not been tested here. It does not mean that it fails.
+            </p>
+            <button type="button" onClick={() => setQuery("")} className="btn-quiet mt-5">Show all drivers</button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 text-[0.9375rem] text-ink-2">
+        <Legend states={new Set(matches.map(({ result }) => getEvidence(result, now)))} searching={searching} />
+        <p role="status" className="font-semibold text-ink">{answer}</p>
+      </div>
+      <div className="mt-10"><LatestRun report={report} /></div>
+    </>
   );
 }

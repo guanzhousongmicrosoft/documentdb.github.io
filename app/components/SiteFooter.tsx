@@ -49,11 +49,11 @@ export default function SiteFooter() {
         </nav>
 
         <div className="mt-12 flex flex-col gap-x-10 gap-y-5 border-t border-rule pt-8 md:flex-row md:items-center lg:mt-16">
-          <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2 self-start font-display text-[1.1875rem] font-bold tracking-tight md:self-center">
+          <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2 self-start font-display text-[1.1875rem] font-bold tracking-tight max-[11rem]:text-[1rem] md:self-center">
             <Image src={withBasePath("/images/documentdb-logo-128.png")} alt="" width={32} height={32} unoptimized className="h-8 w-8" />
             DocumentDB
           </Link>
-          <p className="max-w-[44rem] text-pretty text-[0.875rem] text-ink-3">
+          <p className="max-w-[44rem] text-pretty text-[0.875rem] text-ink-3 [overflow-wrap:anywhere]">
             {copyright} {policies}{" "}
             <a href="https://lfprojects.org" className="link">https://lfprojects.org</a>.
           </p>

@@ -12,7 +12,13 @@ const count = new Intl.NumberFormat("en-US");
 const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
-export default function Field({ playground }: { playground: Playground }) {
+type Props = {
+  playground: Playground;
+  /** Called when a dot opens its document, which appears elsewhere on the page */
+  onOpen?: () => void;
+};
+
+export default function Field({ playground, onOpen }: Props) {
   const { dots, outcome, runId, describe, open } = playground;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -105,7 +111,10 @@ export default function Field({ playground }: { playground: Playground }) {
   const onClick = (event: React.MouseEvent) => {
     const point = locate(event);
     const dot = renderer.current?.nearest(point.x, point.y);
-    if (dot) open(dot.id);
+    // Until the sample has loaded there is no document to open
+    if (!dot || !describe(dot.id)) return;
+    open(dot.id);
+    onOpen?.();
   };
 
   const store = tip ? describe(tip.id) : null;

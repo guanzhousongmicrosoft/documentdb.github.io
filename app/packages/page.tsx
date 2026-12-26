@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import CommandSnippet from "../components/CommandSnippet";
-import TelemetryNote from "../components/TelemetryNote";
 import StaticInstallGuides from "../components/StaticInstallGuides";
+import Blueprint from "../components/install/Blueprint";
+import DockerSteps from "../components/install/DockerSteps";
+import { note, setupColumns, Step, useDockerSetup } from "../components/install/dockerSetup";
+import FirstClients from "../components/install/FirstClients";
+import { KubernetesSteps, PostgresSteps, VsCodeSteps } from "../components/install/OtherPlaces";
+import PlaceList from "../components/install/PlaceList";
+import { readAddress, type Place } from "../components/install/places";
 import {
   aptTargetLabels,
   aptTargetPgVersions,
@@ -24,10 +30,9 @@ import {
   selectInstallTarget,
   type SelectionResult,
 } from "../lib/installSelection";
-import { useReleaseInfo } from "../lib/releaseInfo";
-import {
-  documentdbVsCodeLocalQuickStartDeepLink,
-} from "../services/externalLinks";
+import { firstDocumentCommand } from "../lib/quickStart";
+import { highlightQuery } from "../lib/playground/print";
+import { useReleaseInfo, type ReleaseChannel } from "../lib/releaseInfo";
 
 const dockerCommand = `docker run -dt --pull always --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
@@ -35,11 +40,9 @@ const dockerCommand = `docker run -dt --pull always --name documentdb \\
   -e PASSWORD='<YOUR_PASSWORD>' \\
   ghcr.io/documentdb/documentdb/documentdb-local:latest`;
 
-const nextGuides = [
-  { title: "VS Code", href: "/docs/getting-started/vscode-quickstart" },
-  { title: "Python", href: "/docs/getting-started/python-setup" },
-  { title: "Node.js", href: "/docs/getting-started/nodejs-setup" },
-] as const;
+const shellCommand = `mongosh localhost:10260 -u admin -p \\
+  --authenticationMechanism SCRAM-SHA-256 \\
+  --tls --tlsAllowInvalidCertificates`;
 
 const packageRoles = [
   { name: "documentdb-N", role: "The complete stack for PostgreSQL major N. Owns that instance's service lifecycle." },
@@ -49,353 +52,325 @@ const packageRoles = [
   { name: "documentdb-common", role: "The shared setup wizard, service templates, helpers, and optional sample data." },
 ];
 
-const linkClass = "text-blue-300 underline decoration-blue-300/40 underline-offset-4 hover:text-blue-200";
-// Touch screens get 16px selects in any orientation, since iOS zooms into smaller form fields
-const selectClass = "mt-2 w-full rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-3 text-sm pointer-coarse:text-base text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
-const panelClass = "rounded-xl border border-neutral-700 bg-neutral-800/60 p-4 sm:p-6";
-const stepClass = "mt-8 text-xl font-bold text-white";
-const stepTextClass = "mb-3 mt-2 text-sm leading-6 text-gray-300";
-const vscodeGuideUrl = "/docs/getting-started/vscode-quickstart";
+const releasesUrl = "https://github.com/documentdb/documentdb/releases";
+const codeText = "[&_code]:font-mono [&_code]:text-[0.92em] [&_code]:text-ink [&_code]:[overflow-wrap:anywhere]";
 
-// Same two Docker workflows, with the same names, as the homepage quick start.
-const dockerSetups = [
-  { value: "command", title: "Docker command", description: "Run it yourself" },
-  { value: "guided", title: "Guided setup", description: "VS Code extension" },
-] as const;
-type DockerSetup = (typeof dockerSetups)[number]["value"];
+type State = { place: Place; channel: ReleaseChannel; result: SelectionResult };
+const start: State = { place: "docker", channel: "latest", result: { selection: defaultInstallSelection, error: null } };
 
-function InstallLocation({ onChange }: { onChange: (result: SelectionResult) => void }) {
+function InstallLocation({ onChange }: { onChange: (search: string) => void }) {
   const search = useSearchParams().toString();
-  useEffect(() => onChange(parseInstallSelection(search)), [onChange, search]);
+  useEffect(() => onChange(search), [onChange, search]);
   return null;
 }
 
 export default function PackagesPage() {
-  // The commands install from latest; stable is only named beside them.
-  const { release, status: releaseStatus, error: releaseError } = useReleaseInfo("latest");
-  const { release: stableRelease } = useReleaseInfo("stable");
-  const [state, setState] = useState<SelectionResult | null>(null);
-  const [dockerSetup, setDockerSetup] = useState<DockerSetup>("command");
+  const latest = useReleaseInfo("latest");
+  const stable = useReleaseInfo("stable");
+  const [state, setState] = useState<State>(start);
+  const setup = useDockerSetup();
+  const readSearch = useCallback((search: string) => setState(readAddress(search)), []);
 
-  // A broken link still shows the method it asked for, with commands withheld.
-  const selection = state?.selection ?? (state?.error ? state.recovery : defaultInstallSelection);
-  const { method, packages } = selection;
-  const { family, target, pg, arch } = packages;
-  const selectionReady = state !== null && state.error === null;
-  // The commands install from the package repository, so only a confirmed gap in the release withholds them.
-  const packagesMissing = releaseStatus === "live" && !releaseHasPackages(release, packages);
-  const canInstall = selectionReady && !packagesMissing;
-  const targetLabel = packages.family === "apt" ? aptTargetLabels[packages.target] : rpmTargetLabels[packages.target];
-  const selectedPackageNames = `documentdb-${pg}`;
-  const packagingGuideUrl = `https://github.com/documentdb/documentdb/blob/${release.tagName}/packaging/README.md`;
-  const setupCommand = buildSetupCommand(pg);
-  const installCommand = packages.family === "apt"
-    ? buildAptInstallCommand(packages.target, packages.arch, packages.pg)
-    : buildRpmInstallCommand(packages.target, packages.arch, packages.pg);
+  const { place, channel, result } = state;
+  const { error } = result;
+  // A broken link still shows the place it asked for, with commands withheld
+  const selection = result.selection ?? result.recovery;
+  const { packages } = selection;
 
-  function choose(result: SelectionResult) {
-    setState(result);
-    if (!result.selection) return;
+  function choose(next: Partial<State>) {
+    const chosen = { ...state, ...next };
+    setState(chosen);
+    if (!chosen.result.selection) return;
     const url = new URL(window.location.href);
-    for (const key of installQueryKeys) url.searchParams.delete(key);
-    for (const [key, value] of new URLSearchParams(installSelectionUrlQuery(result.selection))) {
+    for (const key of [...installQueryKeys, "channel"]) url.searchParams.delete(key);
+    const method = chosen.place === "packages" ? "packages" : "docker";
+    for (const [key, value] of new URLSearchParams(installSelectionUrlQuery({ ...chosen.result.selection, method }))) {
       url.searchParams.set(key, value);
     }
+    url.searchParams.set("method", chosen.place);
+    if (chosen.channel === "stable") url.searchParams.set("channel", "stable");
     window.history.replaceState(null, "", url);
   }
 
-  function changeChoice(key: "method" | "pg" | "arch", value: string) {
-    const params = new URLSearchParams(installSelectionQuery(selection));
+  function changePackages(key: "pg" | "arch", value: string) {
+    const params = new URLSearchParams(installSelectionQuery({ ...selection, method: "packages" }));
     params.set(key, value);
-    choose(parseInstallSelection(params.toString()));
+    choose({ result: parseInstallSelection(params.toString()) });
   }
 
-  const firstQuerySteps = (
-    <>
-      <p className={stepTextClass}>
-        Pick a client. Each guide connects to the instance you just started
-        {method === "packages" ? " as admin" : ""}, inserts a document, and reads it back.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {nextGuides.map((guide) => (
-          <Link key={guide.href} href={guide.href} className="rounded-lg border border-neutral-700 bg-neutral-900/70 px-4 py-3 font-semibold text-white transition hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-blue-400">
-            {guide.title}
-          </Link>
-        ))}
+  return (
+    <main className="pt-10 sm:pt-14">
+      <Suspense fallback={null}>
+        <InstallLocation onChange={readSearch} />
+      </Suspense>
+      <div className="wrap pb-12">
+        <h1 className="t-title">Install DocumentDB</h1>
+        <div className="mt-8 grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
+          <PlaceList value={place} onChange={(next) => choose({ place: next, result: { selection, error: null } })} />
+          <Blueprint place={place} pg={packages.pg} samples={setup.shown.samples} />
+        </div>
       </div>
-    </>
+
+      <section aria-label="Steps" className="bg-sunken py-12">
+        <noscript>
+          <div className="wrap"><StaticInstallGuides dockerCommand={dockerCommand} /></div>
+        </noscript>
+        <div className="wrap noscript:hidden">
+          {error ? (
+            <div role="alert" className="max-w-[42rem]">
+              <h2 className="t-heading">These settings are not available</h2>
+              <p className="mt-2 text-pretty text-ink-2">{error} No installation commands are shown for this link.</p>
+              <button type="button" onClick={() => choose({ result: { selection, error: null } })} className="btn mt-6">
+                {place === "packages" ? "Use supported Linux package settings" : "Use default settings"}
+              </button>
+            </div>
+          ) : (
+            <>
+              <h2 className="sr-only">Steps</h2>
+              {place === "docker" && <DockerSteps setup={setup} tag={latest.release.tagName} />}
+              {place === "vscode" && <VsCodeSteps />}
+              {place === "packages" && linuxSteps()}
+              {place === "postgresql" && <PostgresSteps />}
+              {place === "kubernetes" && <KubernetesSteps />}
+            </>
+          )}
+        </div>
+      </section>
+
+      <div className="wrap chapter space-y-20 lg:space-y-28">
+        <section aria-labelledby="upgrade" className={setupColumns}>
+          <h2 id="upgrade" className="t-heading">Already running it</h2>
+          <div className="grid gap-x-16 gap-y-10 md:grid-cols-2">
+            <div>
+              <h3 className="t-subheading">From packages</h3>
+              <p className="mt-1.5 text-pretty text-ink-2">
+                Back up your data before moving to 1.3, and upgrade the whole stack together. 1.0 does not run
+                correctly on data that 1.3 has updated.
+              </p>
+              <Link href="/docs/linux-packages#upgrading" className="link mt-1 inline-flex min-h-11 items-center">Upgrade the packages</Link>
+            </div>
+            <div>
+              <h3 className="t-subheading">In a container</h3>
+              <p className="mt-1.5 text-pretty text-ink-2">
+                Back up the volume before upgrading from 1.0 or 1.2 to 1.3. Going back to an older image on the
+                updated volume is not supported.
+              </p>
+              <Link href="/docs/documentdb-local#upgrading-the-image" className="link mt-1 inline-flex min-h-11 items-center">Upgrade the image</Link>
+            </div>
+          </div>
+        </section>
+        {downloads()}
+      </div>
+    </main>
   );
 
-  return (
-    <div className="min-h-screen bg-neutral-900 py-10 sm:py-14">
-      <Suspense fallback={null}>
-        <InstallLocation onChange={setState} />
-      </Suspense>
-      <div className="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
-        <header className="text-center">
-          <h1 className="text-4xl font-extrabold text-white sm:text-5xl">Install DocumentDB</h1>
-          <p className="mt-4 text-lg text-gray-300">Start a local database and run your first query in a few minutes.</p>
-          <p className="mt-3 text-sm text-gray-300">
-            Complete static guides:{" "}
-            <Link href="/docs/getting-started/docker" className={linkClass}>Docker quickstart</Link>
-            {" · "}
-            <Link href="/docs/getting-started/packages" className={linkClass}>Linux packages quickstart</Link>.
-          </p>
-        </header>
+  function linuxSteps() {
+    const { family, target, pg, arch } = packages;
+    const { release, status, error: releaseError } = channel === "latest" ? latest : stable;
+    // The commands install from the package repository, so only a confirmed gap in the release withholds them.
+    const missing = status === "live" && !releaseHasPackages(release, packages);
+    const installCommand = packages.family === "apt"
+      ? buildAptInstallCommand(packages.target, packages.arch, packages.pg, channel)
+      : buildRpmInstallCommand(packages.target, packages.arch, packages.pg, channel);
 
-        <section aria-label="Installation method" className="grid gap-3 sm:grid-cols-2">
-          {([
-            { value: "docker", title: "Docker container", description: "Recommended for evaluation and development." },
-            { value: "packages", title: "Linux packages", description: "For environments without Docker or when you need control over PostgreSQL, topology, services, and configuration." },
-          ] as const).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={state !== null && method === item.value}
-              onClick={() => changeChoice("method", item.value)}
-              className={`rounded-xl border px-5 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-                state !== null && method === item.value ? "border-blue-400 bg-blue-500/15" : "border-neutral-700 bg-neutral-800/60 hover:bg-neutral-800"
-              }`}
+    return (
+      <div className={setupColumns}>
+        <fieldset className="min-w-0 self-start lg:[@media(min-height:44rem)]:sticky lg:[@media(min-height:44rem)]:top-24">
+          <legend className="t-heading">Your server</legend>
+          <p className="mt-1.5 text-pretty text-ink-2">Change something here, and the commands follow.</p>
+          <div className="mt-7 space-y-6">
+            <Field label="Linux distribution">
+              {(id) => (
+                <select id={id} value={target} onChange={(event) => choose({ result: selectInstallTarget({ ...selection, method: "packages" }, event.target.value) })} className="input">
+                  {Object.entries({ ...aptTargetLabels, ...rpmTargetLabels }).map(([value, label]) => (
+                    <option value={value} key={value}>{label}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Segments
+              label="PostgreSQL"
+              value={pg}
+              options={[...aptTargetPgVersions.ubuntu24].reverse().map((value) => ({ value, label: value }))}
+              onChange={(value) => changePackages("pg", value)}
+            />
+            <Segments
+              label="Channel"
+              value={channel}
+              options={[{ value: "latest", label: "latest" }, { value: "stable", label: "stable" }]}
+              onChange={(value) => choose({ channel: value })}
             >
-              <span className="block text-lg font-semibold text-white">{item.title}</span>
-              <span className="mt-1 block text-sm text-gray-300">{item.description}</span>
-            </button>
-          ))}
-        </section>
-
-        <noscript>
-          <p className="text-gray-200">
-            Use the standalone instructions below without JavaScript, or follow the{" "}
-            <Link href="/docs/getting-started/packages" className={linkClass}>Linux quickstart</Link>{" "}
-            or <Link href="/docs/getting-started/docker" className={linkClass}>Docker quickstart</Link>.
-          </p>
-        </noscript>
-
-        {state?.error && (
-          <div role="alert" className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-5 text-amber-100">
-            <p>{state.error} No installation commands are shown for this link.</p>
-            <button
-              type="button"
-              onClick={() => choose({ selection: state.recovery, error: null })}
-              className="mt-3 rounded-md border border-amber-300 px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              {state.recovery.method === "packages" ? "Use supported Linux package settings" : "Use default settings"}
-            </button>
+              {channel === "latest"
+                ? <><code>latest</code> serves {latest.release.tagName} and gets each new release first.</>
+                : <><code>stable</code> serves {stable.release.tagName} and takes new releases later than <code>latest</code>.</>}
+            </Segments>
+            <Field label="Processor">
+              {(id) => (
+                <select id={id} value={arch} onChange={(event) => changePackages("arch", event.target.value)} className="input">
+                  <option value="auto">Detect it on the server</option>
+                  {(family === "apt" ? ["amd64", "arm64"] : ["x86_64", "aarch64"]).map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              )}
+            </Field>
           </div>
-        )}
+        </fieldset>
 
-        {/* Standalone guides must not imply that an unvalidated query selected a target. */}
-        {state === null ? (
-          <StaticInstallGuides />
-        ) : method === "packages" ? (
-          <section className={panelClass} aria-label="Linux packages installation">
-            <label htmlFor="install-target" className="block text-sm font-medium text-gray-200">Linux distribution</label>
-            <select id="install-target" value={target} onChange={(event) => choose(selectInstallTarget(selection, event.target.value))} className={selectClass}>
-              {Object.entries({ ...aptTargetLabels, ...rpmTargetLabels }).map(([value, label]) => (
-                <option value={value} key={value}>{label}</option>
-              ))}
-            </select>
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm text-blue-300">
-                Advanced options: PostgreSQL {pg}, {arch === "auto" ? "automatic architecture" : arch}
-              </summary>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                <label htmlFor="install-pg" className="text-sm text-gray-200">
-                  PostgreSQL major
-                  <select id="install-pg" value={pg} onChange={(event) => changeChoice("pg", event.target.value)} className={selectClass}>
-                    {aptTargetPgVersions.ubuntu24.map((value) => <option key={value} value={value}>{value}{value === "18" ? " (recommended)" : ""}</option>)}
-                  </select>
-                </label>
-                <label htmlFor="install-arch" className="text-sm text-gray-200">
-                  Host architecture
-                  <select id="install-arch" value={arch} onChange={(event) => changeChoice("arch", event.target.value)} className={selectClass}>
-                    <option value="auto">Detect on the Linux host (recommended)</option>
-                    {(family === "apt" ? ["amd64", "arm64"] : ["x86_64", "aarch64"]).map((value) => <option key={value} value={value}>{value}</option>)}
-                  </select>
-                </label>
-              </div>
-            </details>
-
-            <p className="mt-4 text-sm text-gray-300">
-              Already running DocumentDB from packages?{" "}
-              <Link href="/docs/linux-packages#upgrading" className={linkClass}>Upgrade in place</Link> instead.
-            </p>
-            {releaseStatus === "loading" ? (
-              <p role="status" className="mt-2 text-sm text-gray-400">Checking the published package release...</p>
-            ) : releaseStatus === "fallback" ? (
-              <div role="alert" className="mt-3 rounded-lg border border-amber-400/40 p-4 text-sm text-amber-100">
-                <p>Cannot confirm the current repository release. {releaseError}</p>
-                <p className="mt-2">
-                  The commands below install from the <code>latest</code> channel. Last known
-                  release: {release.tagName}.{" "}
-                  <a href="https://github.com/documentdb/documentdb/releases" className={linkClass}>Browse release assets</a>{" "}
-                  or <button type="button" onClick={() => window.location.reload()} className={linkClass}>retry the lookup</button>.
+        <div className={`min-w-0 space-y-12 ${codeText}`}>
+          <Step
+            title="1. Install it"
+            prominent
+            text={<>Adds the PostgreSQL repository and the DocumentDB <code>{channel}</code> channel{family === "rpm" && ", plus EPEL and CRB"}, then installs PostgreSQL, the extension, and the gateway.</>}
+          >
+            {missing ? (
+              <p role="alert" className="note" data-kind="warning">
+                The published release does not have every package for this selection. Choose another
+                distribution or a specific processor, or <a href={release.releaseUrl} className="link">see what the release has</a>.
+              </p>
+            ) : <CommandSnippet command={installCommand} label="the installation command" />}
+            <div className={`mt-4 max-w-[42rem] space-y-3 ${note}`}>
+              {status === "fallback" && (
+                <p role="status">
+                  The current release could not be confirmed. {releaseError} The last one known
+                  is <a href={release.releaseUrl} className="link">{release.tagName}</a>. Compare it with
+                  the <a href={releasesUrl} className="link">releases on GitHub</a>.
                 </p>
-              </div>
-            ) : (
-              <p role="status" className="mt-2 text-sm text-gray-400">
-                Release <a href={release.releaseUrl} className={linkClass}>{release.tagName}</a>
-                {" · "}{targetLabel}{" · "}{arch === "auto" ? "AMD64 / ARM64" : arch}
+              )}
+              <p>
+                <code>{family === "apt" ? "apt upgrade" : "dnf upgrade"}</code> later follows the channel to new releases. For
+                one release that is never upgraded, use the{" "}
+                <Link href="/docs/getting-started/packages#clean-host-installer" className="link">installer</Link> with <code>--version</code>.
               </p>
-            )}
-            {selectionReady && packagesMissing && (
-              <p role="alert" className="mt-3 rounded-lg border border-amber-400/40 p-4 text-sm text-amber-100">
-                The complete package set for this selection is not present in the published release.
-                Choose another target or a specific available architecture, or{" "}
-                <a href={release.releaseUrl} className={linkClass}>inspect the release assets</a>.
-              </p>
-            )}
+              {family === "apt" && (
+                <p>
+                  In a clean Ubuntu container as <code>root</code>, run <code>export DEBIAN_FRONTEND=<wbr />noninteractive</code> first
+                  and drop <code>sudo</code>, or <code>tzdata</code> hangs the install.
+                </p>
+              )}
+            </div>
+          </Step>
 
-            <h2 className={stepClass}>1. Install</h2>
-            <p className={stepTextClass}>Adds the PostgreSQL repository and the DocumentDB <code>latest</code> channel (plus EPEL and CRB on EL9), then installs PostgreSQL, the extension, and the gateway.</p>
-            {canInstall ? <CommandSnippet command={installCommand} label={`${family.toUpperCase()} installation`} /> : (
-              <p className="text-sm text-gray-400">No command is shown for this selection.</p>
-            )}
-            {canInstall && (
-              <p className="mt-2 text-sm text-gray-400">
-                <code className="text-gray-300">latest</code> serves {release.tagName}, and{" "}
-                <code className="text-gray-300">{family === "apt" ? "apt upgrade" : "dnf upgrade"}</code> follows it to
-                new releases. For <code className="text-gray-300">stable</code> ({stableRelease.tagName}),{" "}
-                {family === "apt" ? (
-                  <>write <code className="text-gray-300">stable</code> in place of <code className="text-gray-300">latest</code> in the DocumentDB line.</>
-                ) : (
-                  <>use <code className="break-all text-gray-300">baseurl=https://documentdb.io/rpm/rhel9</code>.</>
-                )}{" "}
-                For one release that is never upgraded, use the{" "}
-                <Link href="/docs/getting-started/packages#clean-host-installer" className={linkClass}>installer</Link> with{" "}
-                <code className="text-gray-300">--version</code>.
-              </p>
-            )}
-            {family === "apt" && (
-              <p className="mt-2 text-sm text-gray-400">
-                In a clean Ubuntu container as <code className="text-gray-300">root</code>, run{" "}
-                <code className="text-gray-300">export DEBIAN_FRONTEND=<wbr />noninteractive</code> first and drop{" "}
-                <code className="text-gray-300">sudo</code>, or <code className="text-gray-300">tzdata</code> hangs the install.
-              </p>
-            )}
-
-            <h2 className={stepClass}>2. Set up</h2>
-            <p className={stepTextClass}>
-              On a clean host, setup creates a private PostgreSQL instance, asks for an admin password, and starts DocumentDB on port 10260.
-              Firewall that port first; it listens on all interfaces.
-              If a purge or restore left data behind, setup asks before reusing it and setting the admin password.
-            </p>
-            {canInstall && <CommandSnippet command={setupCommand} label="Setup" />}
-            <p className="mt-2 text-sm text-gray-400">
+          <Step
+            title="2. Set it up"
+            text={<>
+              Firewall port 10260 first: the gateway listens on all interfaces. On a clean host, setup creates a private
+              PostgreSQL instance, asks for an admin password, and starts DocumentDB. If a purge or restore left data
+              behind, setup asks before reusing it and setting the admin password.
+            </>}
+          >
+            {!missing && <CommandSnippet command={buildSetupCommand(pg)} label="the setup command" />}
+            <p className={`mt-4 max-w-[42rem] ${note}`}>
               Want sample data? Add <code>--load-sample-data</code> to seed the{" "}
               <code>StoreData</code> database; it needs one extra tool, covered in the{" "}
-              <Link href="/docs/getting-started/packages#set-up-and-connect" className={linkClass}>Linux quickstart</Link>.
-              Automating? Use{" "}
-              <Link href="/docs/linux-packages#unattended-setup" className={linkClass}>unattended setup</Link>.
+              <Link href="/docs/getting-started/packages#set-up-and-connect" className="link">Linux quickstart</Link>.
+              Automating? Use <Link href="/docs/linux-packages#unattended-setup" className="link">unattended setup</Link>.
             </p>
+          </Step>
 
-            <h2 className={stepClass}>3. Run your first query</h2>
-            {firstQuerySteps}
-            <p className="mt-6 text-sm text-gray-300">
-              Existing PostgreSQL, extension-only installs, services, and cleanup:{" "}
-              <Link href="/docs/linux-packages" className={linkClass}>full Linux guide</Link>.
-            </p>
-          </section>
-        ) : (
-          <section className={panelClass} aria-label="Docker installation">
-            <div role="group" aria-label="Docker setup" className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-700 bg-neutral-900/80 p-1">
-              {dockerSetups.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={dockerSetup === item.value}
-                  onClick={() => setDockerSetup(item.value)}
-                  className={`min-h-14 rounded-lg px-4 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${
-                    dockerSetup === item.value ? "bg-neutral-700 text-white" : "text-gray-300 hover:text-white"
-                  }`}
-                >
-                  {item.title}
-                  <span className="mt-1 block text-xs font-normal text-gray-400">{item.description}</span>
-                </button>
-              ))}
-            </div>
-
-            {dockerSetup === "guided" ? (
-              <>
-                <h2 className={stepClass}>1. Set up in VS Code</h2>
-                <p className={stepTextClass}>With Docker running, the DocumentDB extension creates your database and saves a connection.</p>
-                <a
-                  href={documentdbVsCodeLocalQuickStartDeepLink}
-                  aria-describedby="install-vscode-caption"
-                  className="inline-flex items-center justify-center rounded-md bg-blue-500 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-                >
-                  Set up in VS Code
-                </a>
-                <p id="install-vscode-caption" className="mt-3 text-sm text-gray-400">
-                  Don&apos;t have VS Code?{" "}
-                  <a href="https://code.visualstudio.com/" className={linkClass}>Download it</a> first.
-                </p>
-                <h2 className={stepClass}>2. Run your first query</h2>
-                <p className={stepTextClass}>
-                  When setup finishes, select Open Connection, then follow the{" "}
-                  <Link href={vscodeGuideUrl} className={linkClass}>VS Code quickstart</Link>.
-                </p>
-              </>
-            ) : (
-              <>
-                <h2 className={stepClass}>1. Start DocumentDB</h2>
-                <p className={stepTextClass}>
-                  Replace the username and password. Use a name such as <code>admin</code>. The image rejects
-                  built-in role names such as <code>root</code> and reapplies the supplied password on every start by default.
-                </p>
-                {selectionReady && <CommandSnippet command={dockerCommand} label="Docker" />}
-                {selectionReady && <TelemetryNote />}
-                <p className="mt-2 text-sm text-gray-400">
-                  Wait for <code>=== DocumentDB is ready ===</code> in <code>docker logs documentdb</code>.
-                  For <code>PASSWORD_FILE</code>, existing volumes and image versions, see the{" "}
-                  <Link href="/docs/getting-started/docker" className={linkClass}>Docker quickstart</Link>.
-                </p>
-                <h2 className={stepClass}>2. Run your first query</h2>
-                {firstQuerySteps}
-              </>
-            )}
-          </section>
-        )}
-
-        <details id="downloads" className={panelClass}>
-          <summary className="cursor-pointer font-semibold text-white">Downloads, versions, and troubleshooting</summary>
-          <p className="mt-4 text-sm leading-6 text-gray-300">
-            <a href="https://github.com/documentdb/documentdb/releases" className={linkClass}>GitHub release assets</a>{" "}
-            have individual DEB/RPM files and checksums. Install the matching package set together:
+          <Step
+            title="3. Ask it something"
+            text={<>Open <a href="https://www.mongodb.com/docs/mongodb-shell/" className="link">mongosh</a> on the server and enter the admin password. Accept the self-signed certificate only on the machine itself.</>}
+          >
+            <CommandSnippet command={shellCommand} label="the command that opens a shell" />
+            <p className={`mt-6 mb-4 ${note}`}>Then insert a document and read it back.</p>
+            <CommandSnippet command={firstDocumentCommand} tokens={highlightQuery(firstDocumentCommand)} label="the first document" />
+            <FirstClients />
+          </Step>
+          <p className={`max-w-[42rem] ${note}`}>
+            Services, certificates, cleanup, and an existing PostgreSQL are in
+            the <Link href="/docs/linux-packages" className="link">full Linux guide</Link>.
           </p>
-          <dl className="mt-3 space-y-3 text-sm">
-            {packageRoles.map((entry) => (
-              <div key={entry.name}>
-                <dt className="break-words font-mono text-blue-300">{entry.name}</dt>
-                <dd className="mt-1 text-gray-400">{entry.role}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-4 text-sm leading-6 text-gray-300">
-            To pin a version, list what is available first. APT and RPM use different version syntax, and
-            individual subpackages can carry different version strings. Use the version reported for{" "}
-            <code>{selectedPackageNames}</code>.
-          </p>
-          {selectionReady && (
-            <div className="mt-3">
-              <CommandSnippet
-                command={family === "apt" ? `apt-cache madison ${selectedPackageNames}` : `dnf --showduplicates list ${selectedPackageNames}`}
-                label="List package versions"
-              />
-            </div>
-          )}
-          <p className="mt-4 text-sm text-gray-400">
-            Other OS and PostgreSQL combinations are build-on-demand; see the{" "}
-            <a href={packagingGuideUrl} className={linkClass}>packaging guide</a>. Ubuntu 22.04, Debian, EL8, and
-            PostgreSQL 16 were retired in v0.116.
-          </p>
-          <p className="mt-4 text-sm text-gray-300">
-            Stuck? <Link href="/docs/getting-started/docker" className={linkClass}>Docker quickstart</Link>
-            {" · "}<Link href="/docs/getting-started/packages" className={linkClass}>Linux quickstart</Link>
-            {" · "}<Link href="/docs/linux-packages" className={linkClass}>Linux operations and troubleshooting</Link>
-          </p>
-        </details>
+        </div>
       </div>
+    );
+  }
+
+  function downloads() {
+    const packageName = `documentdb-${packages.pg}`;
+    const { tagName } = latest.release;
+    return (
+      <section id="downloads" aria-labelledby="downloads-title" className={setupColumns}>
+        <h2 id="downloads-title" className="t-heading">Downloads, versions, and troubleshooting</h2>
+        <div className={`min-w-0 space-y-12 ${codeText}`}>
+          <div>
+            <h3 className="t-subheading">Single packages</h3>
+            <p className="mt-1.5 max-w-[42rem] text-pretty text-ink-2">
+              Each <a href={releasesUrl} className="link">GitHub release</a> has the DEB and RPM files with checksums.
+              Install the matching set together:
+            </p>
+            <dl className="mt-5 border-t border-rule">
+              {packageRoles.map(({ name, role }) => (
+                <div key={name} className="grid gap-x-8 border-b border-rule py-3 md:grid-cols-[17rem_minmax(0,1fr)]">
+                  <dt className="font-mono text-[0.9375rem] [overflow-wrap:anywhere]">{name}</dt>
+                  <dd className="text-[0.9375rem] leading-normal text-pretty text-ink-2">{role}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div>
+            <h3 className="t-subheading">A particular version</h3>
+            <p className="mt-1.5 mb-4 max-w-[42rem] text-pretty text-ink-2">
+              List what is available first. APT and RPM write versions differently, and
+              individual subpackages can carry different version strings. Use the version reported
+              for <code>{packageName}</code>.
+            </p>
+            <CommandSnippet
+              command={packages.family === "apt" ? `apt-cache madison ${packageName}` : `dnf --showduplicates list ${packageName}`}
+              label="the command that lists package versions"
+            />
+          </div>
+          <div>
+            <h3 className="t-subheading">Another system</h3>
+            <p className="mt-1.5 max-w-[42rem] text-pretty text-ink-2">
+              Other Linux and PostgreSQL combinations are built on demand, as
+              the <a href={`https://github.com/documentdb/documentdb/blob/${tagName}/packaging/README.md`} className="link">packaging guide</a> describes.
+              Ubuntu 22.04, Debian, EL8, and PostgreSQL 16 were retired in v0.116.
+            </p>
+          </div>
+          <div>
+            <h3 className="t-subheading">Something is not working</h3>
+            <p className="mt-1.5 max-w-[42rem] text-pretty text-ink-2">
+              Start with the guide for your setup: <Link href="/docs/getting-started/docker" className="link">Docker</Link>,{" "}
+              <Link href="/docs/getting-started/packages" className="link">Linux packages</Link>, or{" "}
+              <Link href="/docs/linux-packages" className="link">running the Linux services</Link>.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+}
+
+function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block font-semibold">{label}</label>
+      {children(id)}
+    </div>
+  );
+}
+
+type SegmentsProps<Value extends string> = {
+  label: string;
+  value: Value;
+  options: { value: Value; label: string }[];
+  onChange: (value: Value) => void;
+  children?: ReactNode;
+};
+
+function Segments<Value extends string>({ label, value, options, onChange, children }: SegmentsProps<Value>) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="mb-1.5 font-semibold">{label}</p>
+      <div className="segments grid w-full grid-cols-2 bg-rule dark:bg-paper">
+        {options.map((option) => (
+          <button key={option.value} type="button" className="segment min-h-11" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {children && <p aria-live="polite" className={`mt-2 ${note} ${codeText}`}>{children}</p>}
     </div>
   );
 }

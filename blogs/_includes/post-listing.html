@@ -1,64 +1,103 @@
-{% assign section_local_posts = site.posts | where: "section", page.section %}
-{% assign section_external_posts = site.data.posts | where: "section", page.section %}
-{% assign featured_local_posts = section_local_posts | where: "featured", true %}
-{% assign featured_external_posts = section_external_posts | where: "featured", true %}
-{% assign local_posts = section_local_posts | where_exp: "post", "post.featured != true" %}
-{% assign external_posts = section_external_posts | where_exp: "post", "post.featured != true" %}
+{%- include topics.html section=page.section -%}
+{%- comment -%}The release announcement stays first in its section, however many posts follow it{%- endcomment -%}
+{%- assign pinned = section_local | where: "url", site.release_announcement_url -%}
+{%- assign newest_first = section_local | where_exp: "post", "post.url != site.release_announcement_url" -%}
+{%- assign local_posts = pinned | concat: newest_first -%}
+{%- assign total = local_posts.size | plus: section_external.size -%}
 
-<section class="blog-hero">
-  <p class="blog-hero__kicker">{{ page.kicker }}</p>
-  <h1 class="blog-hero__title">{{ page.title }}</h1>
-  <p class="blog-hero__description">{{ page.description }}</p>
-  {% if page.section == 'announcements' %}
-    <a class="blog-hero__cta" href="{{ site.release_announcement_url | relative_url }}">Read the DocumentDB 1.0 announcement <span aria-hidden="true">&rarr;</span></a>
-  {% endif %}
+<header class="list-header">
+  <h1 class="t-title">{{ page.title }}</h1>
+  <p class="t-lead">{{ page.intro | default: page.description }}</p>
+</header>
+
+{%- comment -%}
+A post is a document, and the topics are a query over them. The filter needs
+JavaScript, so blog.css hides it where there is none.
+{%- endcomment %}
+<div class="finder">
+  <label class="finder__query"><span class="tok-mark finder__collection">db.posts.</span><b class="tok-key">find</b><span class="tok-mark">({ </span><span class="tok-key">tags</span><span class="tok-mark">: </span><span class="finder__choice"><select aria-label="Show posts about" autocomplete="off">
+    <option value="">any topic</option>
+    {%- for topic in section_topics %}
+    <option value="{{ topic | escape }}">{{ topic | escape }}</option>
+    {%- endfor %}
+  </select>{% include nav-icon.html name='chevron' %}</span><span class="tok-mark"> })</span></label>
+  <p class="finder__answer">
+    <span class="finder__dots" aria-hidden="true">{% for post in local_posts %}<i></i>{% endfor %}{% for post in section_external %}<i></i>{% endfor %}</span>
+    <span role="status">{{ total }} of {{ total }} posts</span>
+  </p>
+</div>
+
+<div class="post-group">
+  <ul class="post-list">
+    {%- for post in local_posts %}
+    {% include post-entry.html post=post lead=forloop.first level=2 %}
+    {%- endfor %}
+  </ul>
+</div>
+
+{%- if section_external.size > 0 %}
+<section class="post-group" aria-labelledby="external-posts">
+  <h2 class="t-heading" id="external-posts">Written elsewhere</h2>
+  <p class="post-group__intro">Articles about DocumentDB on other sites.</p>
+  <ul class="post-list">
+    {%- for post in section_external %}
+    {% include post-entry.html post=post level=3 %}
+    {%- endfor %}
+  </ul>
 </section>
+{%- endif %}
 
-{% if featured_local_posts.size > 0 or featured_external_posts.size > 0 %}
-  <section class="posts-group" aria-labelledby="featured-posts-title">
-    <div class="posts-group__header">
-      <h2 class="posts-group__title" id="featured-posts-title">Featured</h2>
-      <p class="posts-group__description">Highlights from the DocumentDB team and community.</p>
-    </div>
+<p class="list-end">
+  {%- if page.section == 'announcements' -%}
+  <a class="link" href="{{ '/blogs/' | relative_url }}">Blog posts</a>
+  {%- else -%}
+  <a class="link" href="{{ '/announcements/' | relative_url }}">Announcements</a>
+  {%- endif %}
+  <a class="link" href="{{ '/blogs/feed.xml' | relative_url }}">RSS feed</a>
+</p>
 
-    <div class="posts-list" aria-label="Featured {{ page.section }}">
-      {% for post in featured_local_posts %}
-        {% include post-card.html post=post featured=true %}
-      {% endfor %}
+<script>
+  (function () {
+    var header = document.querySelector(".site-header");
+    var select = document.querySelector(".finder select");
+    var status = document.querySelector(".finder [role=status]");
+    var dots = document.querySelectorAll(".finder__dots i");
+    var entries = Array.prototype.slice.call(document.querySelectorAll(".post-entry"));
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-      {% for post in featured_external_posts %}
-        {% include post-card.html post=post featured=true %}
-      {% endfor %}
-    </div>
-  </section>
-{% endif %}
+    function filter() {
+      var topic = select.value;
+      var found = 0;
+      entries.forEach(function (entry, index) {
+        var matches = !topic || entry.dataset.tags.split("|").indexOf(topic) >= 0;
+        entry.hidden = !matches;
+        dots[index].className = matches ? "" : "is-out";
+        if (matches) found += 1;
+      });
+      document.querySelectorAll(".post-group").forEach(function (group) {
+        group.hidden = !group.querySelector(".post-entry:not([hidden])");
+      });
+      select.dataset.chosen = topic;
+      status.textContent = found + " of " + entries.length + " posts";
+    }
 
-{% if local_posts.size > 0 %}
-  <section class="posts-group" aria-labelledby="published-here-title">
-    <div class="posts-group__header">
-      <h2 class="posts-group__title" id="published-here-title">Published here</h2>
-      <p class="posts-group__description">Posts from the DocumentDB team.</p>
-    </div>
+    // The address keeps the topic, so a tag on a post can link to it. An unknown one shows everything.
+    function read() {
+      select.value = new URLSearchParams(window.location.search).get("topic") || "";
+      if (select.selectedIndex < 0) select.value = "";
+      filter();
+    }
 
-    <div class="posts-list" aria-label="Repository-authored {{ page.section }}">
-      {% for post in local_posts %}
-        {% include post-card.html post=post featured=false %}
-      {% endfor %}
-    </div>
-  </section>
-{% endif %}
-
-{% if external_posts.size > 0 %}
-  <section class="posts-group" aria-labelledby="external-posts-title">
-    <div class="posts-group__header">
-      <h2 class="posts-group__title" id="external-posts-title">From around the web</h2>
-      <p class="posts-group__description">Curated partner and community articles hosted outside this repository.</p>
-    </div>
-
-    <div class="posts-list" aria-label="External {{ page.section }}">
-      {% for post in external_posts %}
-        {% include post-card.html post=post featured=false %}
-      {% endfor %}
-    </div>
-  </section>
-{% endif %}
+    entries.forEach(function (entry, index) { entry.style.viewTransitionName = "post-" + index; });
+    select.addEventListener("change", function () {
+      var address = window.location.pathname + (select.value ? "?topic=" + encodeURIComponent(select.value) : "");
+      window.history.replaceState(null, "", address);
+      if (!document.startViewTransition || calm.matches) return filter();
+      // Only for the moment: a named toolbar would lose its blur
+      header.style.viewTransitionName = "toolbar";
+      document.startViewTransition(filter).finished.finally(function () { header.style.viewTransitionName = ""; });
+    });
+    window.addEventListener("pageshow", read);
+    read();
+  })();
+</script>

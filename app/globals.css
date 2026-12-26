@@ -81,7 +81,7 @@
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     @media (prefers-reduced-transparency: no-preference) {
       .toolbar {
-        background: color-mix(in srgb, var(--paper) 78%, transparent);
+        background: color-mix(in srgb, var(--paper) 92%, transparent);
         -webkit-backdrop-filter: saturate(180%) blur(20px);
         backdrop-filter: saturate(180%) blur(20px);
       }
@@ -171,8 +171,8 @@
   .btn-quiet:active {
     background: var(--sunken);
   }
-  .btn:disabled,
-  .btn-quiet:disabled {
+  .btn:is(:disabled, [aria-disabled="true"]),
+  .btn-quiet:is(:disabled, [aria-disabled="true"]) {
     opacity: 0.55;
   }
   @media (forced-colors: active) {
@@ -181,10 +181,10 @@
     }
   }
   @media (hover: hover) {
-    .btn:hover:not(:disabled) {
+    .btn:hover:not(:disabled, [aria-disabled="true"]) {
       background: var(--accent-press);
     }
-    .btn-quiet:hover:not(:disabled) {
+    .btn-quiet:hover:not(:disabled, [aria-disabled="true"]) {
       background: var(--sunken);
     }
   }
@@ -342,6 +342,41 @@
     }
     .stack-step:last-child {
       min-height: calc(100svh - 3.875rem);
+    }
+  }
+  /* A drawing that stays put leaves no room for the text on a phone held
+     sideways or at 400% zoom, so there it stands above the text, complete. */
+  @media (max-height: 30rem) {
+    .stack {
+      display: block;
+    }
+    .stack-stage {
+      position: relative;
+      top: 0;
+      height: 24rem;
+    }
+    .stack-step,
+    .stack-step:last-child {
+      min-height: 0;
+      padding-bottom: 2.5rem;
+    }
+    .stack-start {
+      display: none;
+    }
+  }
+  @media (scripting: none) {
+    .stack-stage,
+    .stack-start {
+      display: none;
+    }
+    .stack-steps {
+      padding-top: 3.5rem;
+      padding-bottom: 3rem;
+    }
+    .stack-step,
+    .stack-step:last-child {
+      min-height: 0;
+      padding-bottom: 2.5rem;
     }
   }
 

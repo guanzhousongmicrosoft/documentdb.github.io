@@ -1,68 +1,40 @@
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import ReferenceTable from '../../../components/Grid';
-import Breadcrumb from '../../../components/Breadcrumb';
-import Markdown from '../../../components/Markdown';
-import { getReferencesByTypeGroupedByCategory, getTypeDescription } from '../../../services/referenceService';
+import { capitalCase } from "change-case";
+import { notFound } from "next/navigation";
+import pluralize from "pluralize";
+import DocsPage from "../../../components/docs/DocsPage";
+import { referenceTypes } from "../../../components/docs/library";
+import ReferenceList from "../../../components/docs/ReferenceList";
 import { getMetadata, sanitizeMarkdown } from "../../../services/metadataService";
-import pluralize from 'pluralize';
-import { capitalCase } from 'change-case';
+import { getTypeDescription } from "../../../services/referenceService";
 
-const allowed_types = ['operators', 'commands'];
+type PageProps = { params: Promise<{ type: string }> };
 
 export const generateStaticParams = async (): Promise<{ type: string }[]> => [
-  { type: 'operators' },
-  { type: 'commands' }
+  { type: "operators" },
+  { type: "commands" },
 ];
 
-export async function generateMetadata({ params }: { params: Promise<{ type: string }> }) {
+export async function generateMetadata({ params }: PageProps) {
   const { type } = await params;
-  const title = capitalCase(pluralize(type));
-  const description = getTypeDescription(type);
   return getMetadata({
-    title: `${title} - DocumentDB MQL Reference`,
-    description: await sanitizeMarkdown(description),
+    title: `${capitalCase(pluralize(type))} - DocumentDB MQL Reference`,
+    description: await sanitizeMarkdown(getTypeDescription(type)),
     path: `/docs/reference/${type}/`,
-    extraKeywords: ['reference', type]
+    extraKeywords: ["reference", type],
   });
 }
 
-export default async function CommandReferencePage({ params }: { params: Promise<{ type: string }> }) {
-  const type = (await params).type;
-  if (!allowed_types.includes(type)) {
-    notFound();
-  }
-  const grouped = getReferencesByTypeGroupedByCategory(type);
-  const description = getTypeDescription(type);
+export default async function ReferenceTypePage({ params }: PageProps) {
+  const { type } = await params;
+  const section = referenceTypes().find(({ slug }) => slug === type);
+  if (!section) notFound();
   return (
-    <article>
-      <Breadcrumb type={type} />
-      <div className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-bold text-white mb-4 capitalize">
-          MongoDB Query Language (MQL) {capitalCase(pluralize(type))}
-        </h1>
-        <div className="w-24 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-green-500 rounded-full mb-6"></div>
-        {description && (
-          <div className="text-gray-400 text-lg mb-6">
-            <Markdown
-              content={description}
-              sourcePath={`/docs/reference/${type}/_metadata.description.md`}
-            />
-          </div>
-        )}
+    <DocsPage crumbs={[{ label: "Documentation", href: "/docs" }, { label: "Query language", href: "/docs/reference" }]}>
+      <div className="prose mb-8">
+        <h1>{section.title}</h1>
+        <p>{await sanitizeMarkdown(getTypeDescription(type))}</p>
       </div>
-      {Object.entries(grouped).map(([category, items]) => (
-        <section key={category} className="mb-6">
-          <div className="bg-neutral-800/50 backdrop-blur-sm rounded-lg border border-neutral-700/50 p-6">
-            <Link href={`/docs/reference/${type}/${category}`} className="text-xl font-semibold text-white capitalize">
-              {capitalCase(category)}
-            </Link>
-            <div className="mt-4">
-              <ReferenceTable items={items} />
-            </div>
-          </div>
-        </section>
-      ))}
-    </article>
+      <ReferenceList sections={[section]} filter />
+    </DocsPage>
   );
 }

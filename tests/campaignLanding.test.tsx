@@ -78,7 +78,7 @@ describe('landing navigation', () => {
     const { default: Navbar } = await import('../app/components/Navbar');
     const html = renderToStaticMarkup(createElement(Navbar));
     expect(html).toContain('<nav');
-    expect(html).toContain('DocumentDB Logo');
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*><img[^>]*alt=""[^>]*\/><span[^>]*>DocumentDB<\/span>/);
     expect(html).toContain('>Install</a>');
   });
 });
@@ -89,7 +89,8 @@ describe('local document database article', () => {
     const html = renderToStaticMarkup(createElement(article.default));
     expect(article.metadata.alternates?.canonical).toBe('/why-document-databases/');
     expect(html).toContain('Why are there so many document databases?');
-    expect(html.match(/<table/g)).toHaveLength(3);
+    // The text's tables; the figure draws some of its own
+    expect(html.match(/<table class="table"/g)).toHaveLength(3);
     const body = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)?.[0];
     expect(body).toContain('Start with the application, keep deployment choices open');
     expect(body).not.toContain('Get started with DocumentDB');
@@ -98,18 +99,37 @@ describe('local document database article', () => {
     expect(cta).toContain('href="/packages"');
   });
 
+  it('shows the nesting figure and draws the text diagrams, keeping their words', async () => {
+    const article = await import('../app/why-document-databases/page');
+    const html = renderToStaticMarkup(createElement(article.default));
+    expect(html).toContain('One store is one document');
+    const lists = html.match(/<ol\b[\s\S]*?<\/ol>/g) ?? [];
+    const steps = lists.map((list) => [...list.matchAll(/<li\b[\s\S]*?<\/li>/g)].map(([step]) => step.replace(/<[^>]+>/g, '')));
+    expect(steps).toHaveLength(2);
+    expect(steps[0]).toEqual([
+      'Application using a MongoDB driver',
+      'MongoDB wire protocol',
+      'DocumentDB Rust gateway',
+      'PostgreSQL queries and DocumentDB functions',
+      'BSON types, document operations, and indexes',
+      'PostgreSQL',
+    ]);
+    expect(steps[1]).toContain('Document database');
+  });
+
   it('uses the SEO title and puts the definition before the linked section index', async () => {
     const article = await import('../app/why-document-databases/page');
     const html = renderToStaticMarkup(createElement(article.default));
     const body = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)?.[0] ?? '';
-    const toc = body.match(/<nav aria-label="Table of contents"[\s\S]*?<\/nav>/);
+    const toc = body.match(/<nav aria-label="On this page"[\s\S]*?<\/nav>/);
     const definition = body.indexOf('A document database stores and queries records');
     expect(article.metadata.title).toBe('Why Document Databases? History, Benefits, and Trade-offs');
     expect(definition).toBeGreaterThan(body.indexOf('</h1>'));
     expect(toc?.index).toBeGreaterThan(definition);
     const fragments = [...(toc?.[0] ?? '').matchAll(/href="#([^"]+)"/g)].map(([, fragment]) => fragment);
     expect(fragments.length).toBeGreaterThan(0);
-    expect(fragments).toHaveLength([...body.matchAll(/<h2\b/g)].length);
+    // Every section of the text, but not the heading that belongs to the figure
+    expect(fragments).toHaveLength([...body.matchAll(/<h2 id=/g)].length);
     for (const fragment of fragments) {
       expect(body).toContain(`id="${fragment}"`);
     }

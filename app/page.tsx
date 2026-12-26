@@ -43,7 +43,7 @@ export default function Home() {
         </div>
       </div>
 
-      <section id="run-with-docker" aria-labelledby="run" className="chapter bg-sunken">
+      <section id="run-with-docker" aria-labelledby="run" className="chapter scroll-mt-[-2.5rem] bg-sunken lg:scroll-mt-[-5rem]">
         <div className="wrap">
           <h2 id="run" className="t-title">Run it on your machine</h2>
           <QuickStartTabs />

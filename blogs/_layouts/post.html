@@ -1,58 +1,140 @@
 ---
 layout: default
 ---
-{% assign category = site.data.categories[page.category] %}
+{%- assign section_path = '/' | append: page.section | append: '/' | relative_url -%}
+{%- include topics.html section=page.section -%}
+{%- comment -%}Wide tables scroll inside their own frame{%- endcomment -%}
+{%- assign body = content | replace: '<table>', '<div class="table-scroll"><table class="table">' | replace: '</table>', '</table></div>' -%}
+{%- assign parts = body | split: '<h2 id="' -%}
 
-<article class="blog-post">
-  <p class="blog-post__back">
-    {% if page.section == 'announcements' %}
-      <a href="{{ '/announcements/' | relative_url }}">&larr; Back to all announcements</a>
-    {% else %}
-      <a href="{{ '/blogs/' | relative_url }}">&larr; Back to all blog posts</a>
-    {% endif %}
-  </p>
-
-  <header class="blog-post__header">
-    <p class="blog-post__eyebrow">{{ category.label | default: "DocumentDB Blog" }}</p>
-    <h1 class="blog-post__title">{{ page.title }}</h1>
-
-    <div class="blog-post__meta">
+<article class="post">
+  <header class="post-header">
+    <p class="post-back">
+      {%- if page.section == 'announcements' %}
+      <a href="{{ '/announcements/' | relative_url }}">{% include nav-icon.html name='back' %}All announcements</a>
+      {%- else %}
+      <a href="{{ '/blogs/' | relative_url }}">{% include nav-icon.html name='back' %}All blog posts</a>
+      {%- endif %}
+    </p>
+    <h1 class="t-title">{{ page.title | escape }}</h1>
+    {%- if page.description %}
+    <p class="t-lead">{{ page.description | escape }}</p>
+    {%- endif %}
+    <p class="post-meta">
       <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>
-      {% if page.last_modified_at %}<span>Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: "%B %-d, %Y" }}</time></span>{% endif %}
-      {% if page.author %}<span>{{ page.author }}</span>{% endif %}
-    </div>
-
-    {% if page.description %}
-      <p class="blog-post__lead">{{ page.description }}</p>
-    {% endif %}
-
-    {% if page.tags and page.tags.size > 0 %}
-      <div class="blog-post__tags">
-        {% for tag in page.tags %}
-          <span class="blog-post__tag">{{ tag }}</span>
-        {% endfor %}
-      </div>
-    {% endif %}
+      {%- if page.last_modified_at %}<span>Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: "%B %-d, %Y" }}</time></span>{% endif %}
+      {%- if page.author %}<span>{{ page.author | escape }}</span>{% endif %}
+    </p>
   </header>
 
-  {% if page.cover_image %}
-    {% if page.cover_image contains '://' %}
-      {% assign cover_image_src = page.cover_image %}
-    {% else %}
-      {% assign cover_image_src = page.cover_image | relative_url %}
-    {% endif %}
-    <div class="blog-post__hero">
-      <img
-        class="blog-post__hero-image"
-        src="{{ cover_image_src }}"
-        alt="{{ page.cover_image_alt | default: page.title | escape }}"
-      >
-    </div>
-  {% endif %}
+  {%- if page.cover_image %}
+  {%- if page.cover_image contains '://' %}
+    {%- assign cover_image_src = page.cover_image %}
+  {%- else %}
+    {%- assign cover_image_src = page.cover_image | relative_url %}
+  {%- endif %}
+  <img class="post-cover" src="{{ cover_image_src }}" alt="{{ page.cover_image_alt | default: page.title | escape }}">
+  {%- endif %}
 
-  <div class="blog-post__content-shell">
-    <div class="blog-post__content">
-      {{ content }}
+  <div class="post-columns">
+    {%- if parts.size > 3 %}
+    <nav class="toc" aria-label="On this page">
+      <details>
+        <summary>On this page{% include nav-icon.html name='chevron' %}</summary>
+        <p class="toc__title">On this page</p>
+        <ul>
+          {%- for part in parts offset: 1 %}
+          {%- assign heading_id = part | split: '"' | first %}
+          {%- assign heading_start = heading_id | append: '">' %}
+          <li><a href="#{{ heading_id }}">{{ part | split: '</h2>' | first | remove_first: heading_start | strip_html }}</a></li>
+          {%- endfor %}
+        </ul>
+      </details>
+    </nav>
+    {%- endif %}
+
+    <div class="post-text">
+      <div class="prose">
+{{ body }}
+      </div>
+
+      {%- comment -%}What a post would look like in the database this site is about{%- endcomment %}
+      <section class="post-record" aria-labelledby="post-record">
+        <h2 class="t-subheading" id="post-record">This post as a document</h2>
+        <pre class="code"><span class="tok-mark">{</span>
+{%- capture end_field %}<span class="tok-mark">,</span></span>{% endcapture -%}
+{%- capture colon %}<span class="tok-mark">: </span>{% endcapture -%}
+<span class="post-record__field"><span class="tok-key">title</span>{{ colon }}<span class="tok-string">{{ page.title | jsonify | escape }}</span>{{ end_field }}
+{%- if page.author -%}
+<span class="post-record__field"><span class="tok-key">author</span>{{ colon }}<span class="tok-string">{{ page.author | jsonify | escape }}</span>{{ end_field }}
+{%- endif -%}
+<span class="post-record__field"><span class="tok-key">date</span>{{ colon }}<span class="tok-date">ISODate("{{ page.date | date: '%Y-%m-%d' }}")</span>{{ end_field }}
+{%- if page.tags.size > 0 -%}
+<span class="post-record__field"><span class="tok-key">tags</span>{{ colon }}<span class="tok-mark">[</span>
+{%- for tag in page.tags -%}
+  {%- if section_topics contains tag -%}
+  <a class="tok-string" href="{{ section_path }}?topic={{ tag | url_encode }}">"{{ tag | escape }}"</a>
+  {%- else -%}
+  <span class="tok-string">"{{ tag | escape }}"</span>
+  {%- endif -%}
+  {%- unless forloop.last %}<span class="tok-mark">, </span>{% endunless -%}
+{%- endfor -%}
+<span class="tok-mark">]</span></span>
+{%- endif -%}
+<span class="tok-mark">}</span></pre>
+        {%- assign linked_tags = page.tags | where_exp: "tag", "section_topics contains tag" %}
+        {%- if linked_tags.size > 0 %}
+        <p>Choose a linked tag to find the posts that share it.</p>
+        {%- endif %}
+      </section>
     </div>
   </div>
+
+  {%- comment -%}site.posts runs from the newest to the oldest{%- endcomment -%}
+  {%- for post in section_local -%}
+    {%- if post.url == page.url -%}
+      {%- assign newer_index = forloop.index0 | minus: 1 -%}
+      {%- assign older_index = forloop.index -%}
+      {%- if newer_index >= 0 %}{% assign newer = section_local[newer_index] %}{% endif -%}
+      {%- assign older = section_local[older_index] -%}
+    {%- endif -%}
+  {%- endfor %}
+  <nav class="post-neighbours" aria-label="More posts">
+    {%- if older %}
+    <a href="{{ older.url | relative_url }}"><span>Previous post</span><strong>{{ older.title | escape }}</strong></a>
+    {%- endif %}
+    {%- if newer %}
+    <a class="post-neighbours__next" href="{{ newer.url | relative_url }}"><span>Next post</span><strong>{{ newer.title | escape }}</strong></a>
+    {%- endif %}
+  </nav>
 </article>
+
+{%- if parts.size > 3 %}
+<script>
+  // Marks the section being read. The last heading above a line near the top of the window wins.
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
+    var headings = links.map(function (link) { return document.getElementById(decodeURIComponent(link.hash.slice(1))); });
+    var waiting = false;
+    function mark() {
+      waiting = false;
+      var current = -1;
+      headings.forEach(function (heading, index) {
+        if (heading && heading.getBoundingClientRect().top < 160) current = index;
+      });
+      links.forEach(function (link, index) {
+        if (index === current) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      });
+    }
+    window.addEventListener("scroll", function () {
+      if (!waiting) window.requestAnimationFrame(mark);
+      waiting = true;
+    }, { passive: true });
+    mark();
+    links.forEach(function (link) {
+      link.addEventListener("click", function () { link.closest("details").open = false; });
+    });
+  })();
+</script>
+{%- endif %}

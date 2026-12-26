@@ -98,21 +98,23 @@ export function usePlayground(initial: InitialPlayground): Playground {
   const answer = useCallback(async (choose: (database: Database) => string) => {
     const ticket = (latest.current += 1);
     setBusy(true);
+    const database = await load().catch(() => null);
+    if (ticket !== latest.current) return;
+    setBusy(false);
+    if (!database) {
+      setProblem({ message: "The sample data did not load. Check your connection, then run the query again." });
+      return;
+    }
+    const statement = choose(database);
     try {
-      const database = await load();
-      if (ticket !== latest.current) return;
-      const statement = choose(database);
       show(database, database.run(statement), statement);
       setLastQuery(statement);
     } catch (error) {
-      if (ticket !== latest.current) return;
       setProblem(
         error instanceof QueryError
           ? { message: error.message, index: error.index }
-          : { message: "The sample data did not load. Check your connection, then run the query again." },
+          : { message: "This preview cannot run that query. A database on your machine can." },
       );
-    } finally {
-      if (ticket === latest.current) setBusy(false);
     }
   }, [load, show]);
 

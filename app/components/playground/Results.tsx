@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Doc } from "../../lib/playground/parse";
 import { linesOf, pathsIn, preview, print, textOf, type Token } from "../../lib/playground/print";
 import { revive } from "../../lib/playground/revive";
@@ -15,12 +15,15 @@ const SHORT = 100;
 /** Lists up to this many characters print as one value; longer ones get a line per entry */
 const SHORT_LIST = 400;
 
+/** Inside a page of text, an answer up to this many lines is shown whole and a longer one closed */
+const SHORT_ANSWER = 32;
+
 const number = new Intl.NumberFormat("en-US");
 
 /** Printed text whose lines wrap to a little more than their own indent */
 function Printed({ tokens }: { tokens: Token[] }) {
   return (
-    <pre className="code whitespace-pre-wrap [overflow-wrap:anywhere]">
+    <pre className="code m-0 overflow-visible rounded-none bg-transparent p-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
       {linesOf(tokens).map((line, index) => {
         const indent = (/^ */.exec(textOf(line))?.[0].length ?? 0) + 2;
         return (
@@ -33,15 +36,15 @@ function Printed({ tokens }: { tokens: Token[] }) {
   );
 }
 
-function Row({ value, position, only, paths }: { value: unknown; position: number; only: boolean; paths: string[] }) {
+export function Row({ value, position, only, paths }: { value: unknown; position: number; only: boolean; paths: string[] }) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   const short = print(value, SHORT);
   if (only || short.every(({ text }) => !text.includes("\n"))) {
     return <div className="py-3"><Printed tokens={only ? print(value) : short} /></div>;
   }
   // An entry of a list can be a list itself
   const document = Array.isArray(value) ? null : (value as Doc);
-  const id = `result-${position}`;
   return (
     <>
       <button
@@ -86,8 +89,17 @@ function useIsSlow(busy: boolean) {
   return slow;
 }
 
-export default function Results({ playground }: { playground: Playground }) {
-  const { outcome, answered, runId, busy, changed, query } = playground;
+type Answer = Pick<Playground, "outcome" | "answered" | "runId">
+  & Partial<Pick<Playground, "busy" | "changed" | "query" | "total" | "run" | "reset" | "open" | "openRandom">>;
+
+type Props = {
+  playground: Answer;
+  /** Leaves the announcement to the parent, and opens a short answer at once */
+  embedded?: boolean;
+};
+
+export default function Results({ playground, embedded = false }: Props) {
+  const { outcome, answered, runId, busy = false, changed = false, query, open, openRandom } = playground;
   const slow = useIsSlow(busy);
   // Running the same query again keeps the length of the list
   const [more, setMore] = useState({ answered, count: FIRST });
@@ -112,16 +124,23 @@ export default function Results({ playground }: { playground: Playground }) {
     landing.current = null;
   }, [shown, left]);
 
+  const only = useMemo(
+    () => embedded
+      ? left === 0 && shown.reduce<number>((lines, value) => lines + linesOf(print(value)).length, 0) <= SHORT_ANSWER
+      : total === 1,
+    [embedded, left, shown, total],
+  );
+
   const showMore = () => {
     landing.current = shown.length;
     setMore({ answered, count: count + STEP });
-    if (partial) playground.run();
+    if (partial) playground.run?.();
   };
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1">
-        <p role="status" aria-atomic="true" className="t-subheading min-h-11 content-center">
+        <p role={embedded ? undefined : "status"} aria-atomic="true" className="t-subheading m-0 min-h-11 content-center">
           {/* A new key per answer, so that two equal answers in a row are both announced */}
           <span key={runId}>{outcome.summary}</span>
           {slow && <span className="ml-3 font-sans text-[0.9375rem] font-normal text-ink-2">Fetching the sample…</span>}
@@ -133,18 +152,20 @@ export default function Results({ playground }: { playground: Playground }) {
               Reset the data
             </button>
           )}
-          <button type="button" onClick={playground.openRandom} disabled={playground.total === 0} className={QUIET}>
-            <Icon name="shuffle" className="h-4.5 w-4.5" />
-            Open one at random
-          </button>
+          {openRandom && (
+            <button type="button" onClick={openRandom} disabled={playground.total === 0} className={QUIET}>
+              <Icon name="shuffle" className="h-4.5 w-4.5" />
+              Open one at random
+            </button>
+          )}
         </div>
       </div>
 
       {shown.length > 0 && !empty && (
-        <ul ref={list} className="mt-2 divide-y divide-rule border-y border-rule">
+        <ul ref={list} className={embedded ? LIST_IN_TEXT : LIST}>
           {shown.map((value, index) => (
-            <li key={`${answered}:${index}`} tabIndex={-1}>
-              <Row value={value} position={index + 1} only={total === 1} paths={paths} />
+            <li key={`${answered}:${index}`} tabIndex={-1} className="m-0 p-0">
+              <Row value={value} position={index + 1} only={only} paths={paths} />
             </li>
           ))}
         </ul>
@@ -152,14 +173,14 @@ export default function Results({ playground }: { playground: Playground }) {
 
       {empty && (
         <div className="mt-2 border-t border-rule pt-4">
-          <p className="max-w-[56ch] text-ink-2">
-            Nothing to show for this query. Change a value in it and run it again, or open a store at random to see which fields there are.
+          <p className="m-0 max-w-[56ch] text-ink-2">
+            Nothing to show for this query. Change a value in it and run it again{openRandom ? ", or open a store at random to see which fields there are" : ""}.
           </p>
         </div>
       )}
 
-      {touched && (
-        <button type="button" onClick={() => playground.open(touched)} className={`${QUIET} mt-2`}>
+      {touched && open && (
+        <button type="button" onClick={() => open(touched)} className={`${QUIET} mt-2`}>
           Open this document
         </button>
       )}
@@ -174,5 +195,9 @@ export default function Results({ playground }: { playground: Playground }) {
   );
 }
 
-const QUIET =
+const LIST = "mt-2 divide-y divide-rule border-y border-rule";
+/** The same list where the styles for running text apply */
+export const LIST_IN_TEXT = "m-0 mt-2 list-none divide-y divide-rule border-y border-rule p-0";
+
+export const QUIET =
   "inline-flex min-h-11 items-center gap-2 rounded-sm text-[0.9375rem] font-semibold text-accent decoration-1 underline-offset-4 hover:underline active:text-accent-press disabled:text-ink-3 disabled:no-underline";

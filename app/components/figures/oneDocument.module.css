@@ -9,7 +9,7 @@
 }
 
 @media (min-width: 80rem) {
-  .layout {
+  .beside {
     grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
     column-gap: clamp(2.5rem, 5vw, 6rem);
   }

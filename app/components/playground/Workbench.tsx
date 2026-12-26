@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { questions } from "../../lib/playground/questions";
 import NavAnchor from "../NavAnchor";
 import QueryEditor from "./QueryEditor";
@@ -14,7 +14,13 @@ function positionOf(text: string, index: number) {
   return `Line ${before.length}, character ${before[before.length - 1].length + 1}: `;
 }
 
-export default function Workbench({ playground }: { playground: Playground }) {
+type Props = {
+  playground: Playground;
+  /** Receives the part with the query and its answer */
+  answer?: Ref<HTMLDivElement>;
+};
+
+export default function Workbench({ playground, answer }: Props) {
   const { query, answered, problem, run } = playground;
   const current = questions.find((question) => question.query === query);
 
@@ -28,7 +34,8 @@ export default function Workbench({ playground }: { playground: Playground }) {
     <section aria-labelledby="ask" className="grid gap-x-16 gap-y-6 lg:grid-cols-[min(19rem,34%)_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-24 lg:self-start">
         <h2 id="ask" className="t-heading">Ask it something</h2>
-        <ul className="-mx-3 mt-2 lg:mt-5 lg:space-y-1">
+        <p className="mt-2 hidden text-ink-2 noscript:block">This is one query and its answer. Turn JavaScript on to write your own here.</p>
+        <ul className="-mx-3 mt-2 lg:mt-5 lg:space-y-1 noscript:hidden">
           {questions.map((question) => (
             <li key={question.id}>
               <button
@@ -45,8 +52,10 @@ export default function Workbench({ playground }: { playground: Playground }) {
       </div>
 
       {/* The height covers the tallest of the five answers, so the page below stays put */}
-      <div className="min-h-[64rem] min-w-0 sm:min-h-[55.5rem]">
-        <QueryEditor playground={playground} problemId={PROBLEM_ID} problemAt={at} invalid={invalid} />
+      <div ref={answer} className="min-h-[64rem] min-w-0 sm:min-h-[55.5rem] noscript:min-h-0">
+        <div className="noscript:[&_:is([role=tablist],kbd,.btn)]:hidden">
+          <QueryEditor playground={playground} problemId={PROBLEM_ID} problemAt={at} invalid={invalid} />
+        </div>
         <div className="mt-3 min-h-12 max-w-[72ch] text-[0.9375rem]">
           <p id={PROBLEM_ID} role="status" className="text-danger">
             {problem && `${at === null ? "" : positionOf(query, at)}${problem.message}`}

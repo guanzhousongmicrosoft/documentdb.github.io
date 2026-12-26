@@ -1,0 +1,98 @@
+.instance path,
+.instance ellipse {
+  vector-effect: non-scaling-stroke;
+}
+
+.outline path,
+.outline ellipse {
+  stroke-dasharray: 3 4;
+}
+
+.form {
+  opacity: 0;
+  transition: opacity 250ms;
+}
+.form[data-shown="true"] {
+  opacity: 1;
+}
+
+/* Lines are drawn from their start: the way to the primary runs out from the service */
+.way {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: stroke-dashoffset 450ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 100ms 350ms;
+}
+.way[data-shown="true"] {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: stroke-dashoffset 450ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 1ms;
+}
+
+.fade {
+  opacity: 0;
+  transition: opacity 250ms;
+}
+.fade[data-shown="true"] {
+  opacity: 1;
+}
+
+/* The app moves across the edge of the Kubernetes cluster when the service type changes */
+.stage {
+  container-type: inline-size;
+}
+.app {
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.app[data-outside="false"] {
+  transform: translate(clamp(0.625rem, 5cqw, 3rem), 5.5rem);
+}
+/* The line to the service starts under the app, whatever the width */
+.inside {
+  left: calc(clamp(0.625rem, 5cqw, 3rem) + 1.5rem);
+}
+.app[data-outside="true"] {
+  transform: translate(calc(50cqw - 50%), 0);
+}
+
+.traveller {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11px;
+  height: 11px;
+  margin: 0;
+  border-radius: 50%;
+  opacity: 0;
+  offset-rotate: 0deg;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .own {
+    animation: arrive 200ms both;
+  }
+  .instance [data-filling] ellipse {
+    animation: arrive 250ms both;
+    animation-delay: calc(500ms + var(--place) * 60ms);
+  }
+  .entering {
+    animation: arrive 300ms both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form,
+  .way,
+  .way[data-shown="true"],
+  .fade,
+  .app {
+    transition: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

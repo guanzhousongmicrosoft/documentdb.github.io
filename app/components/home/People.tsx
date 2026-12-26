@@ -71,7 +71,8 @@ export default function People() {
         </p>
       </div>
 
-      <ul className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 border-y border-rule py-10 sm:grid-cols-3 lg:mt-16 lg:flex lg:justify-between lg:py-12">
+      {/* Logos of white lettering are masks, which browsers load at once unless their list is skipped */}
+      <ul className="mt-12 grid [contain-intrinsic-size:auto_12rem] [content-visibility:auto] grid-cols-2 gap-x-4 gap-y-10 border-y border-rule py-10 sm:grid-cols-3 lg:mt-16 lg:flex lg:justify-between lg:py-12">
         {organizations.map((organization) => (
           <li key={organization.name}>
             <span className="flex h-12 items-center"><OrganizationLogo {...organization} /></span>

@@ -9,10 +9,11 @@ import { load as loadYaml } from 'js-yaml';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import Navbar from '../app/components/Navbar';
 import { documentdbDiscordUrl } from '../app/services/externalLinks';
+import footer from '../blogs/_data/footer.json';
 import nav from '../blogs/_data/nav.json';
 
 type Section = 'announcements' | 'blogs';
-type Post = { href: string; section: Section; featured: boolean };
+type Post = { href: string; section: Section; day?: string };
 
 const source = path.join(process.cwd(), 'blogs');
 
@@ -24,13 +25,13 @@ function getSection(value: unknown): Section {
 }
 
 function getPosts(baseurl: string): Post[] {
-  const localPosts = fs.readdirSync(path.join(source, '_posts')).map((file) => {
+  const localPosts = fs.readdirSync(path.join(source, '_posts')).map((file): Post => {
     const { data } = matter(fs.readFileSync(path.join(source, '_posts', file), 'utf8'));
     const slug = file.replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.md$/, '');
     return {
       href: `${baseurl}/blogs/posts/${slug}/`,
       section: getSection(data.section ?? 'blogs'),
-      featured: data.featured === true,
+      day: file.slice(0, 10),
     };
   });
   const externalPosts: unknown = loadYaml(
@@ -48,7 +49,6 @@ function getPosts(baseurl: string): Post[] {
     return {
       href: post.uri,
       section: getSection(post.section),
-      featured: 'featured' in post && post.featured === true,
     };
   }));
 }
@@ -72,6 +72,11 @@ function renderedLinks(html: string): string[][] {
     .map(([, href, inner]) => [href, inner.replace(/<[^>]+>/g, '').trim()]);
 }
 
+// Addresses of the posts on a list page, from top to bottom
+function listedPosts(html: string): string[] {
+  return [...html.matchAll(/<a class="post-link" href="([^"]+)"/g)].map((match) => match[1]);
+}
+
 describe('main site navigation', () => {
   it('renders every nav.json link as a crawlable link, even inside closed dropdowns', () => {
     const html = renderToStaticMarkup(createElement(Navbar));
@@ -90,6 +95,8 @@ describe('main site navigation', () => {
     const config = loadYaml(fs.readFileSync(path.join(source, '_config.yml'), 'utf8')) as { discord_url?: string };
     expect(nav.icons.find((link) => link.icon === 'discord')?.href).toBe(documentdbDiscordUrl);
     expect(config.discord_url).toBe(documentdbDiscordUrl);
+    const footerLinks = footer.columns.flatMap((column) => column.links);
+    expect(footerLinks.find((link) => link.label === 'Discord')?.href).toBe(documentdbDiscordUrl);
   });
 });
 
@@ -133,18 +140,14 @@ describe.each([
     if (workspace) fs.rmSync(workspace, { recursive: true, force: true });
   });
 
-  it.each<Section>(['announcements', 'blogs'])('lists only %s, including featured and external posts', (section) => {
+  it.each<Section>(['announcements', 'blogs'])('lists only %s, including external posts', (section) => {
     const html = fs.readFileSync(path.join(destination, sectionPaths[section], 'index.html'), 'utf8');
-    const cards = [...html.matchAll(/class="post-card\b([^"]*)"\s+href="([^"]+)"/g)];
+    const listed = listedPosts(html);
     const expected = posts.filter((post) => post.section === section);
 
     expect(expected.length).toBeGreaterThan(0);
-    expect(cards.map((card) => card[2]).sort()).toEqual(expected.map((post) => post.href).sort());
-    for (const post of expected) {
-      const card = cards.find((match) => match[2] === post.href);
-      expect(card?.[1].includes('post-card--featured')).toBe(post.featured);
-    }
-    expect(html).toContain(`<h1 class="blog-hero__title">${section === 'blogs' ? 'Blogs' : 'Announcements'}</h1>`);
+    expect([...listed].sort()).toEqual(expected.map((post) => post.href).sort());
+    expect(html).toContain(`<h1 class="t-title">${section === 'blogs' ? 'Blogs' : 'Announcements'}</h1>`);
     expect(html).toContain(`<link rel="canonical" href="https://documentdb.io${baseurl}${sectionPaths[section]}">`);
     expect(html).toContain(`<a href="${baseurl}/announcements/"${section === 'announcements' ? ' aria-current="page"' : ''}>Announcements</a>`);
     expect(html).toContain(`<a href="${baseurl}/blogs/"${section === 'blogs' ? ' aria-current="page"' : ''}>Blogs</a>`);
@@ -162,19 +165,77 @@ describe.each([
     }
   });
 
-  it('keeps the 1.0 release announcements and their card emphasis in Announcements', () => {
+  it('renders the shared footer and a search form that works without JavaScript', () => {
+    const expected = footer.columns.flatMap((column) => column.links).map(({ href, label }) => (
+      [/^https?:/.test(href) ? href : `${baseurl}${href}`, label]
+    ));
+    for (const page of ['announcements', 'blogs', 'blogs/posts/documentdb-1-0']) {
+      const html = fs.readFileSync(path.join(destination, page, 'index.html'), 'utf8');
+      const siteMap = html.match(/<nav class="site-map"[\s\S]*?<\/nav>/)?.[0] ?? '';
+      expect(renderedLinks(siteMap), page).toEqual(expected);
+      const search = html.match(/<form class="site-search"[\s\S]*?<\/form>/)?.[0] ?? '';
+      expect(search, page).toContain(`action="${baseurl}/search/"`);
+      expect(search, page).toContain('name="q"');
+      expect(search, page).toContain('type="submit"');
+    }
+  });
+
+  it('offers each topic that finds several posts, and links tags on a post only to those', () => {
+    for (const section of ['announcements', 'blogs'] as const) {
+      const html = fs.readFileSync(path.join(destination, section, 'index.html'), 'utf8');
+      const tagLists = [...html.matchAll(/data-tags="([^"]*)"/g)].map((match) => match[1].split('|'));
+      const topics = [...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+      expect(tagLists).toHaveLength(posts.filter((post) => post.section === section).length);
+      expect(topics.length).toBeGreaterThan(0);
+      expect(new Set(topics).size).toBe(topics.length);
+      for (const topic of topics) {
+        expect(tagLists.filter((tags) => tags.includes(topic)).length, topic).toBeGreaterThan(1);
+      }
+      for (const post of posts.filter((post) => post.section === section && post.day)) {
+        const page = fs.readFileSync(path.join(destination, post.href.slice(baseurl.length), 'index.html'), 'utf8');
+        for (const [, topic] of page.matchAll(new RegExp(`href="${baseurl}/${section}/\\?topic=([^"]+)"`, 'g'))) {
+          expect(topics).toContain(new URLSearchParams(`topic=${topic}`).get('topic'));
+        }
+      }
+    }
+  });
+
+  it('keeps the 1.0 release announcements in Announcements, with the release itself first', () => {
     const announcements = fs.readFileSync(path.join(destination, 'announcements', 'index.html'), 'utf8');
     const blogs = fs.readFileSync(path.join(destination, 'blogs', 'index.html'), 'utf8');
-    const cards = [...announcements.matchAll(/class="post-card\b([^"]*)"\s+href="([^"]+)"/g)];
+    const entries = announcements.match(/<li class="post-entry[\s\S]*?<\/li>/g) ?? [];
+    expect(listedPosts(announcements)[0]).toBe(`${baseurl}/blogs/posts/documentdb-1-0/`);
+    expect(entries[0]).toContain('post-entry--lead');
     for (const slug of ['documentdb-1-0', 'documentdb-for-vs-code-1-0', 'kubernetes-operator-versioning']) {
-      const href = `${baseurl}/blogs/posts/${slug}/`;
-      const card = cards.find((match) => match[2] === href);
-      expect(card?.[1]).toContain('post-card--featured');
-      expect(card?.[1]).toContain('post-card--release');
-      expect(blogs).not.toContain(`href="${href}"`);
+      const href = `href="${baseurl}/blogs/posts/${slug}/"`;
+      expect(entries.find((entry) => entry.includes(href))).toContain('<strong>Release</strong>');
+      expect(listedPosts(blogs)).not.toContain(`${baseurl}/blogs/posts/${slug}/`);
     }
-    expect(announcements).toContain(`<a class="blog-hero__cta" href="${baseurl}/blogs/posts/documentdb-1-0/">`);
-    expect(blogs).not.toContain('class="blog-hero__cta"');
+  });
+
+  it('lists the other local posts from the newest to the oldest', () => {
+    for (const section of ['announcements', 'blogs'] as const) {
+      const html = fs.readFileSync(path.join(destination, section, 'index.html'), 'utf8');
+      const days = listedPosts(html)
+        .slice(section === 'announcements' ? 1 : 0)
+        .flatMap((href) => posts.find((post) => post.href === href)?.day ?? []);
+      expect(days.length).toBeGreaterThan(1);
+      expect(days).toEqual([...days].sort().reverse());
+    }
+  });
+
+  it('leads from each post to its neighbours in the same section', () => {
+    for (const section of ['announcements', 'blogs'] as const) {
+      const local = posts.filter((post) => post.section === section && post.day);
+      const neighbours = local.map((post) => {
+        const html = fs.readFileSync(path.join(destination, post.href.slice(baseurl.length), 'index.html'), 'utf8');
+        const links = renderedLinks(html.match(/<nav class="post-neighbours"[\s\S]*?<\/nav>/)?.[0] ?? '');
+        expect(links.every(([href]) => href !== post.href && local.some((other) => other.href === href))).toBe(true);
+        return links.length;
+      });
+      // The first and the last have one, the rest have two
+      expect(neighbours.reduce((sum, count) => sum + count, 0)).toBe(2 * (local.length - 1));
+    }
   });
 
   it('preserves the release article cross-links and VS Code images', () => {
@@ -220,8 +281,9 @@ describe.each([
     for (const post of localPosts) {
       const relativePath = post.href.slice(baseurl.length);
       const html = fs.readFileSync(path.join(destination, relativePath, 'index.html'), 'utf8');
-      const backLabel = post.section === 'announcements' ? 'announcements' : 'blog posts';
-      expect(html).toContain(`<a href="${baseurl}${sectionPaths[post.section]}">&larr; Back to all ${backLabel}</a>`);
+      const backLabel = post.section === 'announcements' ? 'All announcements' : 'All blog posts';
+      const back = html.match(/<p class="post-back">[\s\S]*?<\/p>/)?.[0] ?? '';
+      expect(renderedLinks(back)).toEqual([[`${baseurl}${sectionPaths[post.section]}`, backLabel]]);
       expect(html).toContain(`<link rel="canonical" href="https://documentdb.io${post.href}">`);
       expect(html).toContain(`<a href="${baseurl}${sectionPaths[post.section]}" aria-current="page">`);
       const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];

@@ -1,25 +1,24 @@
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { exampleOf } from "../lib/docs/examples";
+import { highlightBlock, nameOf } from "../lib/docs/examplesHighlight";
+import Example from "./docs/Example";
 
-export default function Index({
-  code,
-  language = 'javascript'
-}: {
+type CodeProps = {
   code: string;
   language?: string;
-}) {
+  /** The Markdown file the code comes from. Examples there may use documents that the same page adds. */
+  page?: string;
+};
+
+/** Lines up to this length fit on a phone, so the block does not scroll and needs no stop for the keyboard */
+const SHORT_LINE = 34;
+
+export default function Code({ code, language = "javascript", page }: CodeProps) {
   return (
-    <section className="text-sm">
-      <SyntaxHighlighter
-        language={language}
-        style={atomDark}
-        customStyle={{
-          margin: 0,
-          padding: 0,
-          background: 'transparent',
-        }}>
-        {code}
-      </SyntaxHighlighter>
-    </section>
+    <Example
+      html={highlightBlock(code, language)}
+      name={nameOf(code, language)}
+      scrolls={code.split("\n").some((line) => line.length > SHORT_LINE)}
+      setup={exampleOf(code, language, page)?.setup}
+    />
   );
 }

@@ -8,7 +8,6 @@
     {% if page.tags and page.tags.size > 0 %}
     <meta name="keywords" content="{{ page.tags | join: ', ' | escape }}">
     {% endif %}
-    <meta name="theme-color" content="#09090b">
     <link rel="canonical" href="{{ page.url | absolute_url }}">
 
     {% assign social_title = page.title | default: site.title %}
@@ -78,6 +77,9 @@
     {% endif %}
 
     <link rel="alternate" type="application/atom+xml" title="DocumentDB Blog" href="{{ '/blogs/feed.xml' | relative_url }}">
+    <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="256x256" type="image/x-icon">
+    <link rel="preload" href="{{ '/blogs/assets/fonts/bitter.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ '/blogs/assets/fonts/atkinson-hyperlegible-next.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ '/blogs/assets/blog.css' | relative_url }}">
   </head>
   <body>
@@ -86,75 +88,106 @@
     {% assign current_section = page.section | default: 'blogs' %}
 
     {% assign release_page_href = '/v1/' | relative_url %}
-    <div class="site-shell">
+    <a class="skip-link" href="#content">Skip to content</a>
+    <aside aria-label="Announcement">
       <a class="release-bar" href="{{ release_page_href }}">
-        <span class="release-bar__badge">New</span>
-        <strong>DocumentDB 1.0 is here.</strong>
-        <span class="release-bar__link">See what's new <span aria-hidden="true">&rarr;</span></span>
+        <span class="wrap">DocumentDB 1.0 is here. <span class="link">See what's new</span></span>
       </a>
-      <header class="site-header">
-        <div class="site-header__inner">
-          <a class="site-brand" href="{{ home_href }}">
-            <img class="site-brand__logo" src="{{ logo_href }}" alt="" width="48" height="48">
-            <span>DocumentDB</span>
-          </a>
-          {% comment %}One landmark for both layouts; screen readers otherwise lose it while the menu is closed{% endcomment %}
-          <nav class="site-nav-wrap" aria-label="Primary">
-            {% comment %}blogs/_data/nav.json also drives app/components/Navbar.tsx{% endcomment %}
-            <div class="site-nav">
-              {%- for item in site.data.nav.links -%}
-                {%- if item.items -%}
-                <details class="site-dropdown">
-                  <summary>{{ item.label }}{% include nav-icon.html name='chevron' %}</summary>
-                  <div class="site-dropdown__panel">
-                    {%- for link in item.items %}{% include nav-link.html link=link %}{% endfor -%}
-                  </div>
-                </details>
-                {%- else %}
-                {% include nav-link.html link=item %}
-                {%- endif -%}
-              {%- endfor %}
-              <span class="site-nav__icons">
-                {%- for link in site.data.nav.icons %}{% include nav-link.html link=link icon=true %}{% endfor -%}
-              </span>
-            </div>
-            <details class="site-menu">
-              <summary class="site-menu__toggle" aria-label="Navigation menu">
-                <svg class="site-menu__icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-                <svg class="site-menu__icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18" />
-                </svg>
-              </summary>
-              <div class="site-menu__links">
-                {%- for item in site.data.nav.links -%}
-                  {%- if item.items %}
-                  <p class="site-menu__group">{{ item.label }}</p>
-                  {%- for link in item.items %}{% include nav-link.html link=link %}{% endfor -%}
-                  {%- else %}
-                  {% include nav-link.html link=item %}
-                  {%- endif -%}
-                {%- endfor %}
-                <div class="site-menu__icons">
-                  {%- for link in site.data.nav.icons %}{% include nav-link.html link=link icon=true labelled=true %}{% endfor -%}
-                </div>
+    </aside>
+    <header class="site-header">
+      {% comment %}One landmark for both layouts; screen readers otherwise lose it while the menu is closed{% endcomment %}
+      <nav class="wrap site-bar" aria-label="Primary">
+        <a class="site-brand" href="{{ home_href }}">
+          <img src="{{ logo_href }}" alt="" width="36" height="36">
+          <span>DocumentDB</span>
+        </a>
+        {% comment %}blogs/_data/nav.json also drives app/components/Navbar.tsx{% endcomment %}
+        <div class="site-nav">
+          {%- for item in site.data.nav.links -%}
+            {%- if item.items -%}
+            <details class="site-dropdown">
+              <summary>{{ item.label }}{% include nav-icon.html name='chevron' %}</summary>
+              <div class="site-dropdown__panel">
+                {%- for link in item.items %}{% include nav-link.html link=link %}{% endfor -%}
               </div>
             </details>
-          </nav>
+            {%- else %}
+            {% include nav-link.html link=item %}
+            {%- endif -%}
+          {%- endfor %}
         </div>
-      </header>
-
-      <main class="blog-main">
-        {{ content }}
-      </main>
-
-      <footer class="site-footer">
-        <div class="site-footer__inner">
-          Copyright © DocumentDB a Series of LF Projects, LLC. For web site terms of use, trademark policy and other project policies please see https://lfprojects.org.
+        <form class="site-search" action="{{ '/search/' | relative_url }}" role="search">
+          <button type="submit" aria-label="Search docs">{% include nav-icon.html name='search' %}</button>
+          <input name="q" type="search" placeholder="Search docs" aria-label="Search docs" aria-keyshortcuts="/ Meta+K Control+K" autocomplete="off">
+          <kbd aria-hidden="true">/</kbd>
+        </form>
+        <div class="site-nav__icons">
+          {%- for link in site.data.nav.icons %}{% include nav-link.html link=link icon=true %}{% endfor -%}
         </div>
-      </footer>
-    </div>
+        <details class="site-menu">
+          <summary class="site-menu__toggle" aria-label="Navigation menu">
+            {% include nav-icon.html name='menu' %}{% include nav-icon.html name='close' %}
+          </summary>
+          <div class="site-menu__links">
+            <div class="wrap">
+              <div class="site-menu__group">
+                {%- for item in site.data.nav.links -%}
+                  {%- unless item.items %}{% include nav-link.html link=item %}{% endunless -%}
+                {%- endfor -%}
+              </div>
+              {%- for item in site.data.nav.links -%}
+                {%- if item.items %}
+                <div class="site-menu__group">
+                  <p>{{ item.label }}</p>
+                  {%- for link in item.items %}{% include nav-link.html link=link %}{% endfor -%}
+                </div>
+                {%- endif -%}
+              {%- endfor %}
+              <div class="site-menu__icons">
+                {%- for link in site.data.nav.icons %}{% include nav-link.html link=link icon=true labelled=true %}{% endfor -%}
+              </div>
+            </div>
+          </div>
+        </details>
+      </nav>
+    </header>
+
+    <main class="wrap blog-main" id="content" tabindex="-1">
+      {{ content }}
+    </main>
+
+    {% comment %}blogs/_data/footer.json also drives app/components/SiteFooter.tsx{% endcomment %}
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav class="site-map" aria-label="Site map">
+          {%- for column in site.data.footer.columns %}
+          {%- assign column_id = column.title | downcase | replace: ' ', '-' | prepend: 'site-map-' %}
+          <div>
+            <p id="{{ column_id }}">{{ column.title }}</p>
+            <ul aria-labelledby="{{ column_id }}">
+              {%- for link in column.links %}
+              <li>
+                {%- if link.href contains '://' -%}
+                <a href="{{ link.href | escape }}" target="_blank" rel="noopener noreferrer">{{ link.label | escape }}</a>
+                {%- else -%}
+                <a href="{{ link.href | relative_url }}">{{ link.label | escape }}</a>
+                {%- endif -%}
+              </li>
+              {%- endfor %}
+            </ul>
+          </div>
+          {%- endfor %}
+        </nav>
+        <div class="site-legal">
+          <a class="site-brand" href="{{ home_href }}">
+            <img src="{{ logo_href }}" alt="" width="32" height="32">
+            DocumentDB
+          </a>
+          <p>{{ site.data.footer.copyright }} {{ site.data.footer.policies }} <a class="link" href="https://lfprojects.org">https://lfprojects.org</a>.</p>
+        </div>
+      </div>
+    </footer>
+
     {% comment %}Open panels cover the page, so close them whenever focus, a tap or the page moves on{% endcomment %}
     <script>
       (function () {
@@ -183,6 +216,18 @@
         // Safari never focuses a clicked summary either
         document.addEventListener("pointerdown", function (event) { closeOutside(event.target); });
         window.addEventListener("pageshow", function () { closeOutside(null); });
+
+        // The same keys open search on every page. Phones show only the button, so there they go to the search page.
+        var search = document.querySelector(".site-search input");
+        document.addEventListener("keydown", function (event) {
+          var plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+          var slash = event.key === "/" && plain;
+          var commandK = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+          if ((!slash && !commandK) || event.target.closest("input, textarea, select")) return;
+          event.preventDefault();
+          if (search.offsetParent) search.focus();
+          else search.form.submit();
+        });
       })();
     </script>
   </body>

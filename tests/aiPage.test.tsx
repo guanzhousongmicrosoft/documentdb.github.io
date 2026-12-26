@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import AIPage from '../app/ai/page';
 import { samples } from '../app/data/samples';
+import { choicesFor, startStep, storeStep } from '../app/lib/ai/script';
+import storeMap from '../app/lib/ai/storeMap.json';
 
 describe('AI page', () => {
   const html = renderToStaticMarkup(createElement(AIPage));
@@ -18,5 +20,27 @@ describe('AI page', () => {
   // A sample renamed or removed in the gallery registry would otherwise drop its link silently
   it('links the RAG, search, and agent memory use cases to their samples', () => {
     expect(html.match(/>Sample: /g)).toHaveLength(3);
+  });
+
+  it('answers the first question without JavaScript', () => {
+    expect(html.match(/h0/g)!.length).toBeGreaterThan(1000);
+    for (const { store } of storeMap.questions[0].answers) {
+      expect(html).toContain((storeMap.stores as unknown as Record<string, [string]>)[store][0]);
+    }
+  });
+
+  it('ships placeholders, and never a password that works', () => {
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain("PASSWORD=&#x27;&lt;YOUR_PASSWORD&gt;&#x27;");
+    expect(text).not.toContain('admin:password');
+    expect(text).toContain('DOCUMENTDB_USAGE_TELEMETRY=false');
+  });
+
+  it('puts the same user name and password into the container and the script', () => {
+    const choices = choicesFor({ password: 'k7mpx2qa9rtw4hzd', terminal: 'sh' });
+    expect(startStep(choices)).toContain("-p 127.0.0.1:10260:10260");
+    expect(startStep(choices)).toContain("USERNAME='admin'");
+    expect(startStep(choices)).toContain("PASSWORD='k7mpx2qa9rtw4hzd'");
+    expect(storeStep(choices)).toContain('mongodb://admin:k7mpx2qa9rtw4hzd@localhost:10260/');
   });
 });

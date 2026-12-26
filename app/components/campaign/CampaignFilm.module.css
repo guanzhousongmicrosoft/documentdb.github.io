@@ -21,6 +21,13 @@
   background: #05070a;
 }
 
+/* This page is dark in both colour schemes, so the announcement bar follows it */
+:global(body):has(.root) > :global(a:not(.skip-link)) {
+  --sunken: #1b1d22;
+  --ink-2: #b4bac5;
+  --accent: #66acff;
+}
+
 :global(body):has(.root[data-layout="prompt"]) {
   display: flex;
   flex-direction: column;

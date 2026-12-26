@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation';
-import Breadcrumb from '../../../../../components/Breadcrumb';
+import DocsPage from '../../../../../components/docs/DocsPage';
+import { headingsOf } from '../../../../../components/docs/headings';
+import { categoryTitle, editUrl, neighboursOf, referenceFile, referenceTypes } from '../../../../../components/docs/library';
 import Markdown from '../../../../../components/Markdown';
 import { getAllReferenceParams, getReferenceByPath } from '../../../../../services/referenceService';
 import { getMetadata, getModifiedTime } from "../../../../../services/metadataService";
@@ -44,13 +46,27 @@ export default async function ReferencePage({ params }: { params: Promise<{ type
   const pageTitle = data.frontmatter.title || name;
   const pageDescription = data.frontmatter.description;
 
+  const modified = getModifiedTime(data.frontmatter.last_modified_at);
+  const section = referenceTypes().find(({ slug }) => slug === type);
+  const siblings = section?.categories.flatMap(({ items }) => items) ?? [];
+
   return (
-    <article>
+    <DocsPage
+      crumbs={[
+        { label: 'Query language', href: '/docs/reference' },
+        { label: section?.title ?? type, href: `/docs/reference/${type}` },
+        { label: categoryTitle(category), href: `/docs/reference/${type}/${category}` },
+      ]}
+      headings={headingsOf(data.content)}
+      neighbours={neighboursOf(`/docs/reference/${type}/${category}/${decodedName}`, siblings)}
+      edit={editUrl(referenceFile(type, category, decodedName))}
+      modified={modified}
+    >
       <StructuredData data={articleStructuredData({
         title: pageTitle,
         description: pageDescription,
         path: `/docs/reference/${type}/${category}/${name}/`,
-        dateModified: getModifiedTime(data.frontmatter.last_modified_at),
+        dateModified: modified,
         breadcrumbs: [
           { name: 'Home', path: '/' },
           { name: 'Documentation', path: '/docs/' },
@@ -60,13 +76,11 @@ export default async function ReferencePage({ params }: { params: Promise<{ type
           { name: pageTitle, path: `/docs/reference/${type}/${category}/${name}/` },
         ],
       })} />
-      <Breadcrumb type={type} category={category} name={pageTitle} />
-      
-      {/* Markdown Content */}
       <Markdown
         content={data.content}
         sourcePath={`/docs/reference/${type}/${category}/${decodedName}.md`}
+        linkHeadings
       />
-    </article>
+    </DocsPage>
   );
 }

@@ -1,0 +1,33 @@
+import { parseInstallSelection, type InstallMethod, type SelectionResult } from "../../lib/installSelection";
+import type { ReleaseChannel } from "../../lib/releaseInfo";
+
+/** Where the visitor wants DocumentDB to run. The value is the `method` in the address. */
+export type Place = InstallMethod | "vscode" | "postgresql" | "kubernetes";
+
+export const places: { id: Place; name: string; when: string }[] = [
+  { id: "docker", name: "On this computer, with Docker", when: "Recommended for trying and developing." },
+  { id: "vscode", name: "On this computer, from VS Code", when: "An extension sets it up. Needs Docker." },
+  { id: "packages", name: "On a Linux server", when: "From apt or dnf, run as services." },
+  { id: "postgresql", name: "In a PostgreSQL you already run", when: "The extension alone, for use through SQL." },
+  { id: "kubernetes", name: "In Kubernetes", when: "An operator creates and runs clusters." },
+];
+
+export type Address = { place: Place; channel: ReleaseChannel; result: SelectionResult };
+
+/**
+ * Reads the address of the page. The two original methods and the package choices
+ * keep their own parser; the places that need no choices are only named here.
+ */
+export function readAddress(search: string): Address {
+  const params = new URLSearchParams(search);
+  const channel = params.get("channel") === "stable" ? "stable" : "latest";
+  const methods = params.getAll("method");
+  const named = places.find(({ id }) => id === methods[0]);
+  if (methods.length === 1 && named && named.id !== "docker" && named.id !== "packages") {
+    // Package choices in the address stay, so that going back to the server restores them
+    params.set("method", "docker");
+    return { place: named.id, channel, result: parseInstallSelection(params.toString()) };
+  }
+  const result = parseInstallSelection(search);
+  return { place: (result.error === null ? result.selection : result.recovery).method, channel, result };
+}

@@ -62,7 +62,10 @@ describe("static discovery content", () => {
     expect(html).toContain("asks before reusing");
     expect(html).toContain("reapplies the supplied password");
     expect(html).not.toContain("Loading installation steps");
-    expect(html).not.toContain('aria-pressed="true"');
+    // The page starts at its default, whatever the unread query asks for
+    expect(html).toMatch(/<input(?=[^>]*value="docker")(?=[^>]*checked="")[^>]*>/);
+    expect(html).not.toMatch(/<input(?=[^>]*value="packages")(?=[^>]*checked="")[^>]*>/);
+    expect(html).toContain("This computer");
   });
 
   it("keeps usage reporting on both pages and scopes OTLP instructions to the latest image", () => {

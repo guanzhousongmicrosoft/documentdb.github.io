@@ -6,9 +6,15 @@ import { getMetadata, getModifiedTime } from "../../../services/metadataService"
 import StructuredData, { articleStructuredData } from "../../../components/StructuredData";
 import ComingSoon from "../../../components/ComingSoon";
 import CommandSnippet from "../../../components/CommandSnippet";
+import DocsPage from "../../../components/docs/DocsPage";
+import DocsShell from "../../../components/docs/DocsShell";
+import GuideNav from "../../../components/docs/GuideNav";
+import { headingsOf, type PageHeading } from "../../../components/docs/headings";
+import { editUrl, guideGroups, neighboursOf, sectionName } from "../../../components/docs/library";
 import TelemetryNote from "../../../components/TelemetryNote";
 import Markdown from "../../../components/Markdown";
 import MovedNotice from "../../../components/MovedNotice";
+import { headingAnchor } from "../../../lib/docsAnchors";
 import { aptTargetLabels } from "../../../lib/packageInstall";
 
 const dockerQuickRunCommand = `docker run -dt --pull always --name documentdb \\
@@ -16,12 +22,6 @@ const dockerQuickRunCommand = `docker run -dt --pull always --name documentdb \\
   -e USERNAME='<YOUR_USERNAME>' \\
   -e PASSWORD='<YOUR_PASSWORD>' \\
   ghcr.io/documentdb/documentdb/documentdb-local:latest`;
-
-const primerPrimaryLinkClass =
-    "inline-flex w-full items-center justify-center rounded-md bg-blue-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-400 sm:w-auto";
-
-const primerSecondaryLinkClass =
-    "font-semibold text-blue-300 transition-colors hover:text-blue-200";
 
 /**
  * Slugs under /docs/getting-started/ that no longer have their own content and
@@ -102,6 +102,52 @@ export async function generateMetadata({ params }: PageProps) {
     });
 }
 
+const startHeadings: PageHeading[] = ['Start DocumentDB', 'Run your first query']
+    .map((title) => ({ level: 2, title, id: headingAnchor(title) }));
+
+function FirstSteps() {
+    const [start, query] = startHeadings;
+    return (
+        <div className="my-13">
+            <div className="prose">
+                <h2 id={start.id}>{start.title}</h2>
+                <p>
+                    Docker is the recommended way to evaluate DocumentDB and develop with it, on Linux, macOS, or Windows.
+                    Replace the credential placeholders before you run this, with a username such as <code>admin</code>.
+                </p>
+            </div>
+            <div className="my-6">
+                <CommandSnippet command={dockerQuickRunCommand} label="Docker command that starts DocumentDB" />
+                <TelemetryNote />
+            </div>
+            <div className="prose">
+                <p>
+                    The port stays on loopback, so only this computer can reach it. The image reapplies the supplied
+                    password on every start by default. Wait for the readiness banner in <code>docker logs documentdb</code>{' '}
+                    before connecting. The <Link href="/docs/getting-started/docker">Docker Quick Start</Link> explains each step.
+                </p>
+                <h3>Without Docker</h3>
+                <p>
+                    Use Linux packages when you need a host installation, or control over PostgreSQL, topology, services,
+                    and configuration. <Link href="/packages?method=packages">Install with apt or dnf</Link> on{' '}
+                    {aptTargetLabels.ubuntu24} or EL9, then run the setup wizard. The{' '}
+                    <Link href="/docs/getting-started/packages">Linux Packages Quick Start</Link> is the full walkthrough.
+                </p>
+                <h2 id={query.id}>{query.title}</h2>
+                <p>
+                    Pick the client you prefer. Each guide connects to the instance you just created, inserts a document,
+                    and reads it back. Sample data is optional.
+                </p>
+                <ul>
+                    <li><Link href="/docs/getting-started/vscode-quickstart">Visual Studio Code</Link>, in the editor</li>
+                    <li><Link href="/docs/getting-started/nodejs-setup">Node.js</Link>, with the MongoDB driver</li>
+                    <li><Link href="/docs/getting-started/python-setup">Python</Link>, with PyMongo</li>
+                </ul>
+            </div>
+        </div>
+    );
+}
+
 export default async function ArticlePage({ params }: PageProps) {
     const { section, slug = [] } = await params;
     const movedPage = getMovedPage(section, slug);
@@ -124,278 +170,52 @@ export default async function ArticlePage({ params }: PageProps) {
 
     // Use title from frontmatter if available, otherwise fall back to navigation title or section name
     const pageTitle = frontmatter.title || selectedNavItem?.title || section;
-    const showInstallPrimer = section === "getting-started" && file === "index";
     const isComingSoon = frontmatter.layout === 'coming-soon';
-    // coming-soon pages carry placeholder prose with no markdown heading, so
-    // the h1 has to come from the frontmatter title - otherwise the page ships
-    // with no heading element at all. Guarded in case a future coming-soon page
-    // does start with one.
-    const showComingSoonHeading = isComingSoon && !/^#\s/m.test(content);
+    const isStart = section === 'getting-started' && file === 'index';
     const sectionTitle = capitalCase(section)
         .replace(/documentdb/i, 'DocumentDB')
         .replace(/api/i, 'API');
     const pagePath = slug.length > 0 ? `/docs/${section}/${slug.join('/')}/` : `/docs/${section}/`;
 
-    // Rendered once, shown in the desktop sidebar and the mobile disclosure
-    const navigationLinks = navigation.map((item) => {
-        // Better matching logic for active state
-        // For index files, match both /section and /section/index
-        // For other files, match the specific file name. Compare the final path
-        // segment exactly - a substring test marks every sibling whose slug
-        // starts with this one (packages also matching packages-operations).
-        const itemPath = item.link.replace('/docs/', '');
-        const currentPath = file === 'index' ? section : `${section}/${file}`;
-        const isActive = itemPath === currentPath ||
-            (file === 'index' && itemPath === `${section}/index`) ||
-            (file !== 'index' && item.link.split('/').pop() === file);
-
-        return (
-            <Link
-                key={item.link}
-                href={item.link}
-                className={`block w-full text-left px-4 py-3 rounded-lg text-sm transition-all duration-200 ${isActive
-                    ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                    : "text-gray-300 hover:text-white hover:bg-neutral-700/50"
-                    }`}
-            >
-                {item.title}
-            </Link>
-        );
-    });
+    const href = pagePath.slice(0, -1);
+    const sourcePath = `/docs/${section}/${file}.md`;
+    // The steps go between the introduction and the first section of the text
+    const firstSection = isStart ? content.search(/^## /m) : -1;
+    const introduction = firstSection > 0 ? content.slice(0, firstSection) : content;
 
     return (
-        <div className="min-h-screen bg-neutral-900 relative overflow-hidden">
-            {!isComingSoon && <StructuredData data={articleStructuredData({
-                title: pageTitle,
-                description: frontmatter.description,
-                path: pagePath,
-                dateModified: modifiedTime,
-                breadcrumbs: [
-                    { name: 'Home', path: '/' },
-                    { name: 'Documentation', path: '/docs/' },
-                    ...(slug.length > 0 ? [{ name: sectionTitle, path: `/docs/${section}/` }] : []),
-                    { name: pageTitle, path: pagePath },
-                ],
-            })} />}
-            {/* Background elements */}
-            <div className="absolute inset-0 bg-gradient-to-br from-neutral-900 via-neutral-800 to-black"></div>
-            <div className="absolute inset-0 opacity-5">
-                <div className="absolute top-16 right-20 w-36 h-36 bg-blue-500 rounded-full blur-3xl animate-pulse"></div>
-                <div
-                    className="absolute bottom-20 left-16 w-28 h-28 bg-purple-500 rounded-full blur-3xl animate-pulse"
-                    style={{ animationDelay: "1.5s" }}
-                ></div>
-            </div>
-
-            <div className="relative flex min-h-screen">
-                {/* Left Sidebar (desktop only; mobile gets the disclosure below) */}
-                <div className="hidden w-80 bg-neutral-800/50 backdrop-blur-sm border-r border-neutral-700/50 md:flex flex-col">
-                    {/* Header */}
-                    <div className="p-6 border-b border-neutral-700/50">
-                        <Link
-                            href="/docs"
-                            className="text-blue-400 hover:text-blue-300 text-sm mb-4 flex items-center transition-colors"
-                        >
-                            <svg
-                                className="w-4 h-4 mr-2"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M15 19l-7-7 7-7"
-                                />
-                            </svg>
-                            Back to Documentation
-                        </Link>
-                        {/* Not a heading: the article's h1 comes from the markdown content */}
-                        <p className="text-2xl font-bold text-white">
-                            {sectionTitle}
-                        </p>
-                    </div>
-
-                    {/* Menu Items */}
-                    <div className="flex-1 p-4 overflow-y-auto">
-                        <nav className="space-y-1">
-                            {navigationLinks}
-                        </nav>
-                    </div>
-                </div>
-
-                {/* Main Content */}
-                <div className="flex-1 p-4 sm:p-8 overflow-y-auto">
-                    <div className="max-w-4xl">
-                        {/* Mobile section navigation */}
-                        <details className="mb-6 rounded-lg border border-neutral-700/50 bg-neutral-800/50 md:hidden">
-                            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-200">
-                                {sectionTitle} navigation
-                            </summary>
-                            <div className="border-t border-neutral-700/50 p-3">
-                                <Link
-                                    href="/docs"
-                                    className="block px-4 py-2 text-sm text-blue-400 hover:text-blue-300 transition-colors"
-                                >
-                                    ← Back to Documentation
-                                </Link>
-                                <nav className="space-y-1">
-                                    {navigationLinks}
-                                </nav>
-                            </div>
-                        </details>
-
-                        {/* Coming Soon Component for coming-soon layout */}
-                        {showComingSoonHeading && (
-                            <h1 className="text-3xl sm:text-4xl font-bold text-white mb-4">
-                                {pageTitle}
-                            </h1>
-                        )}
-                        {isComingSoon && <ComingSoon />}
-                        {modifiedTime && (
-                            <p className="mb-4 text-sm text-gray-300">
-                                Last updated: <time dateTime={modifiedTime}>{modifiedTime.slice(0, 10)}</time>.
-                                {frontmatter.applies_to ? ` ${frontmatter.applies_to}` : ''}
-                            </p>
-                        )}
-
-                        {showInstallPrimer && (
-                            <section className="mb-8 rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-500/10 via-neutral-900/90 to-neutral-900/90 p-6">
-                                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">
-                                    Recommended flow
-                                </p>
-                                <h2 className="mt-2 text-2xl font-semibold text-white">
-                                    Choose an environment, then run your first query
-                                </h2>
-                                <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-300">
-                                    Install with Docker or Linux packages once. Create a working instance,
-                                    then insert and read a document using a shell, driver, or editor.
-                                </p>
-                                <div className="mt-5 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
-                                    <div className="mb-4 flex items-start gap-3">
-                                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue-400/30 bg-blue-500/10 text-xs font-semibold text-blue-200">
-                                            1
-                                        </span>
-                                        <div>
-                                            <p className="text-sm font-semibold text-white">
-                                                Choose an install path
-                                            </p>
-                                            <p className="mt-1 text-sm text-gray-400">
-                                                Start with Docker on Linux, macOS, or Windows. Use Linux packages
-                                                when you need a host installation.
-                                            </p>
-                                        </div>
-                                    </div>
-                                    {/* min-w-0 stops the command's longest line from sizing the column */}
-                                    <div className="grid gap-4 lg:grid-cols-2">
-                                        <div className="min-w-0 rounded-xl border border-neutral-800 bg-neutral-900/70 p-4">
-                                            <p className="text-sm font-semibold text-white">
-                                                Docker: recommended for evaluation and development
-                                            </p>
-                                            <p className="mt-2 text-sm text-gray-400">
-                                                With Docker installed, run a local instance on Linux, macOS, or
-                                                Windows. Replace the credential placeholders before running.
-                                                Use a username such as <code>admin</code>. The image reapplies the
-                                                supplied password on every start by default. The port stays on loopback.
-                                            </p>
-                                            <div className="mt-4">
-                                                <CommandSnippet command={dockerQuickRunCommand} label="Start Docker" />
-                                                <TelemetryNote />
-                                            </div>
-                                            <p className="mt-4 text-sm text-gray-400">
-                                                Wait for the readiness banner in{" "}
-                                                <code>docker logs documentdb</code> before connecting.
-                                            </p>
-                                            <div className="mt-4">
-                                                <Link
-                                                    href="/docs/getting-started/docker"
-                                                    className={primerPrimaryLinkClass}
-                                                >
-                                                    Docker Quick Start
-                                                </Link>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 rounded-xl border border-neutral-800 bg-neutral-900/70 p-4">
-                                            <p className="text-sm font-semibold text-white">
-                                                Linux packages
-                                            </p>
-                                            <p className="mt-2 text-sm text-gray-400">
-                                                For environments without Docker, or when you need control over
-                                                PostgreSQL, topology, services, and configuration. Install with
-                                                apt or dnf on {aptTargetLabels.ubuntu24} or EL9, then run the setup wizard.
-                                            </p>
-                                            <div className="mt-4">
-                                                <Link
-                                                    href="/packages?method=packages"
-                                                    className={primerSecondaryLinkClass}
-                                                >
-                                                    Linux packages installation
-                                                </Link>
-                                            </div>
-                                            <p className="mt-3 text-sm text-gray-400">
-                                                For the full walkthrough, see the{" "}
-                                                <Link href="/docs/getting-started/packages" className={primerSecondaryLinkClass}>
-                                                    Linux Packages Quick Start
-                                                </Link>
-                                                .
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="mt-4 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
-                                    <div className="flex items-start gap-3">
-                                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue-400/30 bg-blue-500/10 text-xs font-semibold text-blue-200">
-                                            2
-                                        </span>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-white">
-                                                Insert and read your first document
-                                            </p>
-                                            <p className="mt-1 text-sm text-gray-400">
-                                                Pick the client you prefer. Each guide connects to the
-                                                instance you already created and verifies an insert and read.
-                                                Sample data is optional.
-                                            </p>
-                                            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-                                                <Link
-                                                    href="/docs/getting-started/vscode-quickstart"
-                                                    className={primerPrimaryLinkClass}
-                                                >
-                                                    Visual Studio Code Quick Start
-                                                </Link>
-                                                <p className="text-sm text-gray-400">
-                                                    Or go directly to{" "}
-                                                    <Link
-                                                        href="/docs/getting-started/nodejs-setup"
-                                                        className={primerSecondaryLinkClass}
-                                                    >
-                                                        Node.js Quick Start
-                                                    </Link>{" "}
-                                                    or{" "}
-                                                    <Link
-                                                        href="/docs/getting-started/python-setup"
-                                                        className={primerSecondaryLinkClass}
-                                                    >
-                                                        Python Quick Start
-                                                    </Link>
-                                                    .
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
-                        )}
-
-                        {/* Markdown Content */}
-                        <Markdown
-                            content={content}
-                            sourcePath={`/docs/${section}/${file}.md`}
-                        />
-                    </div>
-                </div>
-            </div>
-        </div>
+        <DocsShell navigation={<GuideNav current={href} />}>
+            <DocsPage
+                crumbs={[
+                    { label: 'Documentation', href: '/docs' },
+                    ...(slug.length > 0 ? [{ label: sectionName(section), href: `/docs/${section}` }] : []),
+                ]}
+                headings={isComingSoon ? [] : [...(isStart ? startHeadings : []), ...headingsOf(content)]}
+                neighbours={isComingSoon ? undefined : neighboursOf(href, guideGroups().flatMap(({ pages }) => pages))}
+                edit={editUrl(`articles/${section}/${file}`)}
+                modified={modifiedTime}
+                appliesTo={frontmatter.applies_to}
+            >
+                {isComingSoon ? <ComingSoon title={pageTitle} section={section} /> : (
+                    <>
+                        <StructuredData data={articleStructuredData({
+                            title: pageTitle,
+                            description: frontmatter.description,
+                            path: pagePath,
+                            dateModified: modifiedTime,
+                            breadcrumbs: [
+                                { name: 'Home', path: '/' },
+                                { name: 'Documentation', path: '/docs/' },
+                                ...(slug.length > 0 ? [{ name: sectionTitle, path: `/docs/${section}/` }] : []),
+                                { name: pageTitle, path: pagePath },
+                            ],
+                        })} />
+                        <Markdown content={introduction} sourcePath={sourcePath} linkHeadings />
+                        {isStart && <FirstSteps />}
+                        {firstSection > 0 && <Markdown content={content.slice(firstSection)} sourcePath={sourcePath} linkHeadings />}
+                    </>
+                )}
+            </DocsPage>
+        </DocsShell>
     );
 }

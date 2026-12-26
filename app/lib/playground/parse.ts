@@ -21,8 +21,9 @@ export const DATABASE_NAME = "StoreData";
 
 export type Doc = { [key: string]: unknown };
 export type Call = { name: string; args: unknown[] };
+export type CollectionStatement = { kind: "collection"; collection: string; calls: Call[] };
 export type Statement =
-  | { kind: "collection"; collection: string; calls: Call[] }
+  | CollectionStatement
   | { kind: "show"; what: "collections" | "dbs" }
   | { kind: "use"; database: string };
 
@@ -290,20 +291,11 @@ export function newObjectId(): ObjectId {
   return new ObjectId(`${seconds}${random}${counter.toString(16).padStart(6, "0")}`);
 }
 
-export function parseStatement(text: string): Statement {
-  const reader = new Reader(text);
-  if (reader.peek() === undefined) throw new QueryError("Write a query, or pick a question.");
-
-  const plain = text.trim().replace(/;$/, "").trim();
-  const show = /^show\s+(collections|tables|dbs|databases)$/i.exec(plain);
-  if (show) return { kind: "show", what: /^(c|t)/i.test(show[1]) ? "collections" : "dbs" };
-  const use = /^use\s+([\w-]+)$/i.exec(plain);
-  if (use) return { kind: "use", database: use[1] };
-  if (/^(select|with|insert|update|delete)\s/i.test(plain)) {
-    throw new QueryError("This box takes MongoDB queries. Choose SQL to see the same question as SQL.", 0);
+function readCollectionStatement(reader: Reader): CollectionStatement {
+  const start = reader.position;
+  if (reader.identifier() !== "db") {
+    throw new QueryError("Start the query with db, as in db.stores.find().", start === 0 ? 0 : reader.position);
   }
-
-  if (reader.identifier() !== "db") throw new QueryError("Start the query with db, as in db.stores.find().", 0);
 
   let collection: string | null = null;
   if (reader.take("[")) {
@@ -326,12 +318,46 @@ export function parseStatement(text: string): Statement {
     if (!name) throw new QueryError("Add a method here, such as find().", start);
     calls.push({ name, args: reader.arguments() });
   }
-  reader.take(";");
-  if (reader.peek() !== undefined) {
-    throw new QueryError("Run one query at a time. This text comes after the end of the first.", reader.position);
-  }
   if (calls.length === 0) {
     throw new QueryError(`Add a method, as in db.${collection}.find().`, reader.position);
   }
+  reader.take(";");
   return { kind: "collection", collection, calls };
+}
+
+export function parseStatement(text: string): Statement {
+  const reader = new Reader(text);
+  if (reader.peek() === undefined) throw new QueryError("Write a query, or pick a question.");
+
+  const plain = text.trim().replace(/;$/, "").trim();
+  const show = /^show\s+(collections|tables|dbs|databases)$/i.exec(plain);
+  if (show) return { kind: "show", what: /^(c|t)/i.test(show[1]) ? "collections" : "dbs" };
+  const use = /^use\s+([\w-]+)$/i.exec(plain);
+  if (use) return { kind: "use", database: use[1] };
+  if (/^(select|with|insert|update|delete)\s/i.test(plain)) {
+    throw new QueryError("This box takes MongoDB queries. Choose SQL to see the same question as SQL.", 0);
+  }
+
+  const statement = readCollectionStatement(reader);
+  if (reader.peek() !== undefined) {
+    throw new QueryError("Run one query at a time. This text comes after the end of the first.", reader.position);
+  }
+  return statement;
+}
+
+// Lines that only choose a database. There is one here, so they change nothing.
+const CHOOSES_DATABASE = /(?:use\s+[\w-]+|db\s*=\s*db\.getSiblingDB\([^)\n]*\));?[^\S\n]*(?:\n|$)/y;
+
+/** Reads a block of queries that follow each other, as the documentation shows them */
+export function parseStatements(text: string): CollectionStatement[] {
+  const reader = new Reader(text);
+  const statements: CollectionStatement[] = [];
+  while (reader.peek() !== undefined) {
+    CHOOSES_DATABASE.lastIndex = reader.position;
+    const choice = CHOOSES_DATABASE.exec(text);
+    if (choice) reader.position += choice[0].length;
+    else statements.push(readCollectionStatement(reader));
+  }
+  if (statements.length === 0) throw new QueryError("Write a query, as in db.stores.find().");
+  return statements;
 }

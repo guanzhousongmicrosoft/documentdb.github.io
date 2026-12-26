@@ -133,7 +133,8 @@ export const textOf = (tokens: Token[]) => tokens.map(({ text }) => text).join("
 const SHELL = /(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\/(?![/*\s])(?:\\.|\[[^\]\n]*\]|[^/\\\n])+\/[a-z]*)|(\$[A-Za-z]+)|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b|([A-Za-z_][\w$]*)(?=\s*\()|([A-Za-z_][\w$]*)(?=\s*:)/g;
 const SQL = /(--[^\n]*)|('(?:''|[^'])*'?)|\b(SELECT|FROM|WHERE|LIMIT|ORDER BY|GROUP BY|AS|AND|OR)\b|(-?\b\d+(?:\.\d+)?\b)|([a-z_][\w.]*)(?=\s*\()/g;
 
-function split(text: string, pattern: RegExp, kinds: TokenKind[]): Token[] {
+/** Cuts a text into tokens: `kinds` names the groups of `pattern` in their order */
+export function split(text: string, pattern: RegExp, kinds: TokenKind[]): Token[] {
   const tokens: Token[] = [];
   let position = 0;
   for (const match of text.matchAll(pattern)) {

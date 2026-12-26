@@ -15,7 +15,7 @@ const directions: { situation: string; answer: ReactNode }[] = [
   },
   {
     situation: "I already run PostgreSQL",
-    answer: <><RowLink href="/packages?method=packages">Install the extension</RowLink> on its own and use documents through SQL, without the gateway.</>,
+    answer: <><RowLink href="/packages?method=postgresql">Install the extension</RowLink> on its own and use documents through SQL, without the gateway.</>,
   },
   {
     situation: "I run everything on Kubernetes",
@@ -68,7 +68,7 @@ export default function Directions() {
   return (
     <>
       <h2 className="t-title">Start from where you are</h2>
-      <dl className="mt-10 grid gap-x-16 lg:mt-14 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-6 xl:gap-x-24">
+      <dl className="mt-10 grid grid-cols-1 gap-x-16 lg:mt-14 lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-6 xl:gap-x-24">
         {directions.map(({ situation, answer }) => (
           <div key={situation} className="group relative border-t border-rule py-5 last:border-b lg:py-6 lg:nth-6:border-b">
             <dt className="t-heading group-hover:text-accent">{situation}</dt>

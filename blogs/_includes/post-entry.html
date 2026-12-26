@@ -1,0 +1,30 @@
+{%- comment -%}
+One post in a list. Parameters: post, lead (the large first one), level (its heading level).
+{%- endcomment -%}
+{%- assign post = include.post -%}
+{%- assign category = site.data.categories[post.category] -%}
+{%- assign description = post.description | default: post.excerpt | strip_html | strip_newlines | strip -%}
+<li class="post-entry{% if include.lead %} post-entry--lead{% endif %}" data-tags="{{ post.tags | join: '|' | escape }}">
+  <p class="post-entry__margin">
+    {%- if post.uri %}
+    {{ category.label | escape }}
+    {%- if category.meta and category.meta != "Recent" %}<span>{{ category.meta | escape }}</span>{% endif %}
+    {%- else %}
+    <time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%B %-d, %Y" }}</time>
+    {%- if post.release_post %}<strong>Release</strong>{% endif %}
+    {%- endif %}
+  </p>
+  <div class="post-entry__text">
+    <h{{ include.level }}>
+      {%- if post.uri -%}
+      <a class="post-link" href="{{ post.uri | escape }}" target="_blank" rel="noopener noreferrer">{{ post.title | escape }}<span class="visually-hidden"> (opens in a new tab)</span></a>
+      {%- else -%}
+      <a class="post-link" href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
+      {%- endif -%}
+    </h{{ include.level }}>
+    <p>{{ description | escape }}</p>
+  </div>
+  {%- if post.author %}
+  <p class="post-entry__author">{{ post.author | escape }}</p>
+  {%- endif %}
+</li>

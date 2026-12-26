@@ -1,6 +1,8 @@
-import Link from "next/link";
+import type { ReactNode } from "react";
 import CommandSnippet from "../components/CommandSnippet";
+import NavAnchor from "../components/NavAnchor";
 import TelemetryNote from "../components/TelemetryNote";
+import VersionTracks from "../components/v1/VersionTracks";
 import {
   documentdbDiscordUrl,
   documentdbKubernetesOperatorQuickStartUrl,
@@ -8,7 +10,6 @@ import {
   documentdbVsCodeLocalQuickStartDeepLink,
 } from "../services/externalLinks";
 import { getMetadata, siteUrl } from "../services/metadataService";
-import { withBasePath } from "../services/sitePath";
 
 const pageTitle = "DocumentDB 1.0 - Generally Available";
 const pageDescription =
@@ -48,239 +49,171 @@ const dockerCommand = `docker run -dt --name documentdb \\
 const installerCommand = `curl -fsSLo documentdb-install.sh https://documentdb.io/install.sh &&
 sudo sh documentdb-install.sh`;
 
-const highlights = [
+const changes = [
   {
     title: "Security fixes",
-    description: "Tighter permission checks for reads and writes, plus SASLprep password validation.",
+    text: "Tighter permission checks for reads and writes, plus SASLprep password validation.",
   },
   {
     title: "Stability",
-    description:
-      "Fixes for backend crashes, concurrent index-drop deadlocks and RUM index maintenance. Clearer gateway errors for connection and pool failures.",
+    text: "Fixes for backend crashes, concurrent index-drop deadlocks and RUM index maintenance. The gateway reports connection and pool failures more clearly.",
   },
   {
-    title: "Collation (opt-in)",
-    description: "More operators honor collation when it is enabled. It is off by default, and some operations don't support it yet.",
-    href: knownIssuesUrl,
-    linkLabel: "Known issues",
+    title: "Collation, if you turn it on",
+    text: "More operators honor collation. It is off by default, and some operations don't support it yet.",
+    link: { label: "Known issues", href: knownIssuesUrl },
   },
   {
-    title: "Geospatial correctness",
-    description: "Fixes proximity-query edge cases for nearly coincident points and longitude -180.",
+    title: "Geospatial queries",
+    text: "Proximity queries are right for nearly coincident points and at longitude -180.",
   },
 ];
 
 const readMore = [
-  { label: "Announcement", title: "DocumentDB 1.0 is here", href: documentdbReleaseAnnouncementUrl },
-  { label: "Tools", title: "DocumentDB extension for Visual Studio Code 1.0", href: "/blogs/posts/documentdb-for-vs-code-1-0/" },
-  { label: "Kubernetes", title: "DocumentDB 1.0 on Kubernetes", href: "/blogs/posts/kubernetes-operator-versioning/" },
-  { label: "Versioning", title: "Long-term support or development?", href: "/blogs/posts/versioning/" },
+  { title: "DocumentDB 1.0 is here", href: documentdbReleaseAnnouncementUrl },
+  { title: "DocumentDB extension for Visual Studio Code 1.0", href: "/blogs/posts/documentdb-for-vs-code-1-0/" },
+  { title: "DocumentDB 1.0 on Kubernetes", href: "/blogs/posts/kubernetes-operator-versioning/" },
+  { title: "Long-term support or development?", href: "/blogs/posts/versioning/" },
 ];
 
-const cardClass = "flex min-w-0 flex-col rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5 sm:p-6";
-const eyebrowClass = "mb-3 text-xs font-semibold uppercase tracking-[0.24em]";
-const linkClass = "font-semibold text-blue-300 transition-colors hover:text-blue-200";
-const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300";
-// blue-600 keeps white button text above 4.5:1; blue-500 does not.
-const primaryButtonClass = `inline-flex items-center justify-center rounded-md bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 ${focusClass}`;
-const secondaryButtonClass = `inline-flex items-center justify-center rounded-md border border-neutral-600 bg-neutral-800/40 px-6 py-3 text-sm font-semibold text-gray-200 transition-colors hover:border-neutral-500 hover:bg-neutral-800 ${focusClass}`;
+const text = "text-pretty text-ink-2 [&_code]:font-mono [&_code]:text-[0.92em] [&_code]:text-ink";
+const link = (label: string, href: string) => <NavAnchor className="link" link={{ label, href }} />;
 
 export default function ReleasePage() {
   return (
-    <main className="min-h-screen bg-neutral-900">
-      <section className="relative overflow-hidden border-b border-neutral-800 bg-gradient-to-b from-neutral-800 via-neutral-900 to-black">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(16,185,129,0.2),_transparent_45%),radial-gradient(circle_at_bottom_left,_rgba(59,130,246,0.18),_transparent_45%)]" />
-        <div className="relative mx-auto max-w-5xl px-4 py-12 text-center sm:px-6 sm:py-16 lg:px-8">
-          <p className={`${eyebrowClass} text-emerald-300`}>Generally available · October 19, 2026</p>
-          <h1 className="mb-5 text-4xl font-extrabold tracking-tight text-white sm:text-7xl">DocumentDB 1.0</h1>
-          <p className="mx-auto mb-4 max-w-3xl text-xl font-semibold tracking-tight text-white sm:text-2xl">
-            The open-source, MongoDB-compatible document database built on PostgreSQL.
+    <main>
+      <div className="wrap pt-12 pb-16 sm:pt-16 lg:pb-24">
+        <div className="grid items-end gap-x-14 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+          <h1 className="t-display">DocumentDB 1.0</h1>
+          <p className="t-lead max-w-[36rem] xl:pb-1.5">
+            The first generally available version focuses on security, stability and correctness.
+            Released <time dateTime="2026-10-19">October 19, 2026</time>.
           </p>
-          <p className="mx-auto mb-8 max-w-2xl text-base leading-7 text-gray-300 sm:text-lg">
-            Our first generally available release focuses on security, stability and correctness. MIT licensed,
-            with native BSON storage on PostgreSQL.
+        </div>
+        <section aria-labelledby="which" className="mt-12 lg:mt-14">
+          <h2 id="which" className="t-heading">Which version is for you</h2>
+          <p className={`mt-1.5 mb-8 max-w-[42rem] ${text}`}>
+            1.0 is one of two tracks. Choose a release to see what it means and how to get it. The policy
+            behind the tracks is {link("a proposal under discussion", "https://github.com/documentdb/documentdb/pull/597")}.
           </p>
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href="/packages" className={primaryButtonClass}>
-              Install DocumentDB 1.0
-            </Link>
-            <a href={withBasePath(documentdbReleaseAnnouncementUrl)} className={secondaryButtonClass}>
-              Read the announcement
-            </a>
-          </div>
-        </div>
-      </section>
+          <VersionTracks />
+        </section>
+      </div>
 
-      <section className="border-b border-neutral-800 bg-black/20 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className={`${eyebrowClass} text-emerald-300`}>A stabilization release</p>
-              <h2 className="text-3xl font-bold text-white sm:text-4xl">What&apos;s new in 1.0</h2>
-            </div>
-            <a href={changelogUrl} className={`text-sm ${linkClass}`}>
-              Full changelog <span aria-hidden="true">&rarr;</span>
-            </a>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {highlights.map((item) => (
-              <div key={item.title} className="flex flex-col rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
-                <h3 className="mb-2 text-lg font-semibold text-white">{item.title}</h3>
-                <p className="text-sm leading-6 text-gray-400">{item.description}</p>
-                {item.href && (
-                  <Link href={item.href} className={`mt-auto pt-3 text-sm ${linkClass}`}>
-                    {item.linkLabel} <span aria-hidden="true">&rarr;</span>
-                  </Link>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-b border-neutral-800 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className={`${eyebrowClass} text-blue-300`}>Get started</p>
-          <h2 className="mb-8 text-3xl font-bold text-white sm:text-4xl">Get started with DocumentDB 1.0</h2>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className={cardClass}>
-              <h3 className="mb-2 text-xl font-semibold text-white">Docker</h3>
-              <p className="mb-4 text-sm leading-6 text-gray-400">
-                DocumentDB 1.0 on PostgreSQL 17; images for PostgreSQL 15 to 18 are published too. With Docker
-                running, replace the username and password, then run the command. On Windows, run it in WSL.
-              </p>
-              <CommandSnippet command={dockerCommand} label="bash" />
+      <section aria-labelledby="run" className="chapter bg-sunken">
+        <div className="wrap">
+          <h2 id="run" className="t-title">Run 1.0</h2>
+          <div className="mt-10 lg:mt-14">
+            <Way title="With Docker" intro={<>DocumentDB 1.0 on PostgreSQL 17. Images for PostgreSQL 15 to 18 are published too. With Docker running, replace the user name and password, then run the command. On Windows, run it in WSL.</>}
+              more={link("Docker quick start", "/docs/getting-started/docker")}
+            >
+              <CommandSnippet command={dockerCommand} label="the command that starts DocumentDB 1.0" />
               <TelemetryNote image="1.0" />
-              <Link href="/docs/getting-started/docker" className={`mt-auto pt-4 text-sm ${linkClass}`}>
-                Docker quick start <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-
-            <div className={cardClass}>
-              <h3 className="mb-2 text-xl font-semibold text-white">Linux packages</h3>
-              <p className="mb-4 text-sm leading-6 text-gray-400">
-                Ubuntu 24.04 and EL9, PostgreSQL 17 or 18, amd64 or arm64, from the documentdb.io APT and YUM
-                repositories. On a clean host:
-              </p>
-              <CommandSnippet command={installerCommand} label="Installer" />
-              <p className="mt-3 text-sm leading-6 text-gray-400">
+            </Way>
+            <Way title="On a Linux server" intro={<>Ubuntu 24.04 and EL9, PostgreSQL 17 or 18, amd64 or arm64, from the APT and YUM repositories at documentdb.io. The installer is for a clean host.</>}
+              more={link("Commands for apt and dnf", "/packages?method=packages&channel=stable")}
+            >
+              <CommandSnippet command={installerCommand} label="the command that downloads and runs the installer" />
+              <p className={`mt-3 text-[0.9375rem] leading-normal ${text}`}>
                 This installs the newest release from the <code>latest</code> channel. Add{" "}
                 <code>--version 1.0.0</code> for exactly 1.0.0, which apt and dnf never upgrade, or{" "}
                 <code>--stable</code> for the <code>stable</code> channel.
               </p>
-              <Link href="/packages?method=packages" className={`mt-auto pt-4 text-sm ${linkClass}`}>
-                apt and dnf commands <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-
-            <div className={cardClass}>
-              <h3 className="mb-2 text-xl font-semibold text-white">VS Code</h3>
-              <p className="mb-4 text-sm leading-6 text-gray-400">
-                The DocumentDB extension for Visual Studio Code 1.0 sets up DocumentDB Local for you, then lets you browse, query and copy
-                data between connections. Needs desktop VS Code and Docker running.
-              </p>
-              <a
-                href={documentdbVsCodeLocalQuickStartDeepLink}
-                aria-describedby="v1-vscode-caption"
-                className={`${primaryButtonClass} w-full sm:w-auto sm:self-start`}
-              >
+            </Way>
+            <Way title="From VS Code" intro={<>The DocumentDB extension for Visual Studio Code 1.0 sets up DocumentDB Local for you. Then you can browse, query and copy data between connections.</>}
+              more={link("VS Code quick start", "/docs/getting-started/vscode-quickstart")}
+            >
+              <a href={documentdbVsCodeLocalQuickStartDeepLink} aria-describedby="v1-vscode-caption" className="btn-quiet bg-paper">
                 Open setup in VS Code
               </a>
-              <p id="v1-vscode-caption" className="mt-3 text-sm text-gray-400">
-                Don&apos;t have VS Code?{" "}
-                <a href="https://code.visualstudio.com/" className={linkClass}>Download it</a> first.
+              <p id="v1-vscode-caption" className={`mt-3 text-[0.9375rem] leading-normal ${text}`}>
+                Needs Docker running and VS Code on the desktop. If you don&apos;t have it, {link("download it", "https://code.visualstudio.com/")} first.
               </p>
-              <Link href="/docs/getting-started/vscode-quickstart" className={`mt-auto pt-4 text-sm ${linkClass}`}>
-                VS Code quick start <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
-
-            <div className={cardClass}>
-              <h3 className="mb-2 text-xl font-semibold text-white">Kubernetes</h3>
-              <p className="mb-4 text-sm leading-6 text-gray-400">
-                The DocumentDB Kubernetes Operator 1.0.0 is generally available alongside the engine. The quick start prepares a
-                cluster, installs cert-manager and the operator, and creates your first DocumentDB database.
+            </Way>
+            <Way title="In Kubernetes" intro={<>The DocumentDB Kubernetes Operator 1.0.0 is generally available alongside the engine.</>}
+              more={link("About the operator", "/kubernetes-operator")}
+            >
+              <NavAnchor link={{ label: "Deploy on Kubernetes", href: documentdbKubernetesOperatorQuickStartUrl }} className="btn-quiet bg-paper" />
+              <p className={`mt-3 text-[0.9375rem] leading-normal ${text}`}>
+                The quick start prepares a cluster, installs cert-manager and the operator, and creates your first DocumentDB database.
               </p>
-              <a href={documentdbKubernetesOperatorQuickStartUrl} className={`${primaryButtonClass} w-full sm:w-auto sm:self-start`}>
-                Deploy on Kubernetes
-              </a>
-              <Link href="/kubernetes-operator" className={`mt-auto pt-4 text-sm ${linkClass}`}>
-                About the operator <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </div>
+            </Way>
           </div>
         </div>
       </section>
 
-      <section className="border-b border-neutral-800 py-12 sm:py-16">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div>
-            <p className={`${eyebrowClass} text-blue-300`}>Upgrading</p>
-            <h2 className="mb-6 text-3xl font-bold text-white sm:text-4xl">Moving to 1.0</h2>
-            <ul className="space-y-4 text-sm leading-6 text-gray-300">
-              <li>
-                <span className="font-semibold text-white">Linux packages from v0.116 or v0.117</span> upgrade in
-                place. <Link href="/docs/linux-packages#upgrading" className={linkClass}>Upgrade steps</Link>
-              </li>
-              <li>
-                <span className="font-semibold text-white">Containers:</span> start the 1.0 image on a new volume
-                and reload your data.{" "}
-                <Link href="/docs/documentdb-local#upgrading-the-image" className={linkClass}>Upgrading the image</Link>
-              </li>
-              <li>
-                <span className="font-semibold text-white">Release candidates</span> have no upgrade path. Start
-                from a clean host or volume.
-              </li>
-            </ul>
-            <p className="mt-6 text-sm text-gray-400">
-              <Link href={knownIssuesUrl} className={linkClass}>Known issues</Link>
-              {" · "}
-              <Link href={releaseNotesUrl} className={linkClass}>Release notes</Link>
-              {" · "}
-              <a href={releaseUrl} className={linkClass}>v1.0-0 on GitHub</a>
+      <div className="wrap chapter space-y-20 lg:space-y-28">
+        <section aria-labelledby="changed">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-10 gap-y-2">
+            <h2 id="changed" className="t-title">What changed in 1.0</h2>
+            <p className="flex flex-wrap gap-x-6">
+              {[
+                { label: "Release notes", href: releaseNotesUrl },
+                { label: "Full changelog", href: changelogUrl },
+                { label: "v1.0-0 on GitHub", href: releaseUrl },
+              ].map((item) => <NavAnchor key={item.href} link={item} className="link inline-flex min-h-11 items-center" />)}
             </p>
           </div>
+          <dl className="mt-8 grid gap-x-24 lg:mt-12 lg:grid-cols-2">
+            {changes.map((change) => (
+              <div key={change.title} className="border-t border-rule py-7">
+                <dt className="t-subheading">{change.title}</dt>
+                <dd className={`mt-1.5 max-w-[34rem] ${text}`}>
+                  {change.text}{change.link && <> See the {link("known issues", change.link.href)}.</>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-          <div>
-            <p className={`${eyebrowClass} text-blue-300`}>Read more</p>
-            <h2 className="mb-6 text-3xl font-bold text-white sm:text-4xl">From the blog</h2>
-            <div className="grid gap-3">
-              {readMore.map((item) => (
-                <a
-                  key={item.href}
-                  href={withBasePath(item.href)}
-                  className={`group flex items-center justify-between gap-4 rounded-xl border border-neutral-800 bg-neutral-900/80 px-5 py-4 transition hover:border-blue-400/30 hover:bg-neutral-800/60 ${focusClass}`}
-                >
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">
-                      {item.label}
-                    </span>
-                    <span className="block font-semibold text-white group-hover:text-blue-200">{item.title}</span>
-                  </span>
-                  <span aria-hidden="true" className="text-blue-300">&rarr;</span>
-                </a>
-              ))}
+        <section aria-labelledby="moving">
+          <h2 id="moving" className="t-title">Moving to 1.0</h2>
+          <dl className="mt-8 grid gap-x-16 gap-y-8 lg:mt-12 lg:grid-cols-3">
+            <div>
+              <dt className="t-subheading">From packages, v0.116 or v0.117</dt>
+              <dd className={`mt-1.5 ${text}`}>They upgrade in place. Upgrade the whole stack together, as the {link("upgrade steps", "/docs/linux-packages#upgrading")} describe.</dd>
             </div>
-          </div>
-        </div>
-      </section>
+            <div>
+              <dt className="t-subheading">From an older container</dt>
+              <dd className={`mt-1.5 ${text}`}>Start the 1.0 image on a new volume and reload your data. See {link("upgrading the image", "/docs/documentdb-local#upgrading-the-image")}.</dd>
+            </div>
+            <div>
+              <dt className="t-subheading">From a release candidate</dt>
+              <dd className={`mt-1.5 ${text}`}>There is no upgrade path. Start from a clean host or volume.</dd>
+            </div>
+          </dl>
+        </section>
 
-      <section className="py-12 text-center sm:py-16">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6">
-          <h2 className="mb-3 text-2xl font-bold text-white sm:text-3xl">Built in the open</h2>
-          <p className="mb-6 text-base leading-7 text-gray-400">
-            Try 1.0 with a workload that matters to you, and tell us what you find.
-          </p>
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
-            <a href={issuesUrl} className={secondaryButtonClass}>
-              Report an issue
-            </a>
-            <a href={documentdbDiscordUrl} className={secondaryButtonClass}>
-              Join Discord
-            </a>
+        <section aria-labelledby="more" className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] xl:gap-x-24">
+          <h2 id="more" className="t-heading">Read more</h2>
+          <div>
+            <ul className="border-t border-rule">
+              {readMore.map((post) => (
+                <li key={post.href} className="border-b border-rule">
+                  <NavAnchor link={{ label: post.title, href: post.href }} className="block py-3.5 font-semibold text-accent hover:underline active:text-accent-press" />
+                </li>
+              ))}
+            </ul>
+            <p className={`mt-6 ${text}`}>
+              Try 1.0 with a workload that matters to you, and tell the project what you find: {link("report an issue", issuesUrl)} or {link("join Discord", documentdbDiscordUrl)}.
+            </p>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
+  );
+}
+
+/** One way to run it: what it is on the left, how to do it on the right */
+function Way({ title, intro, more, children }: { title: string; intro: ReactNode; more: ReactNode; children: ReactNode }) {
+  return (
+    <section className="grid gap-x-16 gap-y-5 border-t border-rule py-10 last:pb-0 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] xl:gap-x-24">
+      <div>
+        <h3 className="t-heading">{title}</h3>
+        <p className={`mt-2 ${text}`}>{intro}</p>
+        <p className="mt-3">{more}</p>
+      </div>
+      <div className="min-w-0 lg:pt-1.5">{children}</div>
+    </section>
   );
 }

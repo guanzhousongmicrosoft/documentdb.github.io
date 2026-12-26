@@ -176,6 +176,28 @@ const COMMAND_PARTS =
 const PART_KINDS: TokenKind[] = ["comment", "string", "operator", "comment", "name"];
 
 /** Enough structure to scan a command: what it runs, its flags, and the values in quotes */
+const PASSWORD_KEY = "quickstart-password";
+
+// The container keeps the password it was started with, so a reload, or another
+// page with these commands, has to show the same one. Only passwords made here
+// are kept, never typed ones.
+export function keepPassword(password: string) {
+  try {
+    sessionStorage.setItem(PASSWORD_KEY, password);
+  } catch {
+    // Storage is blocked: the password lasts until the page closes
+  }
+  return password;
+}
+
+export function firstPassword() {
+  try {
+    return sessionStorage.getItem(PASSWORD_KEY) || keepPassword(makePassword());
+  } catch {
+    return makePassword();
+  }
+}
+
 export function highlightCommand(text: string): Token[] {
   const tokens: Token[] = [];
   let position = 0;

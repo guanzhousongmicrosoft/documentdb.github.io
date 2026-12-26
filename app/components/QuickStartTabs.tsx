@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useLastQuery } from "../lib/playground/lastQuery";
 import { highlightQuery } from "../lib/playground/print";
 import {
-  connectionString, defaultChoices, firstDocumentCommand, makePassword, passwordProblem, PORT,
-  questionCommand, removeCommand, SAMPLE_STORES, shellCommand, startCommand, staticChoices, userProblem,
-  type Choice, type Choices, type Command, type Terminal,
+  connectionString, firstDocumentCommand, PORT, questionCommand, removeCommand, SAMPLE_STORES, shellCommand, startCommand,
 } from "../lib/quickStart";
-import { documentdbLocalPrivacyUrl, documentdbVsCodeLocalQuickStartDeepLink } from "../services/externalLinks";
+import { documentdbVsCodeLocalQuickStartDeepLink } from "../services/externalLinks";
 import CommandSnippet from "./CommandSnippet";
-import NavAnchor from "./NavAnchor";
+import { ChoicesForm, link, note, setupColumns, Step, useDockerSetup } from "./install/dockerSetup";
 
 const TABS = [
   { id: "command", label: "Docker command", description: "Run it yourself" },
@@ -19,36 +17,7 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-const TERMINALS: { id: Terminal; label: string }[] = [
-  { id: "sh", label: "macOS, Linux, WSL" },
-  { id: "powershell", label: "PowerShell" },
-];
-
 const storeCount = SAMPLE_STORES.toLocaleString("en-US");
-const PASSWORD_KEY = "quickstart-password";
-const columns = "grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] xl:gap-x-24";
-const note = "text-[0.9375rem] leading-normal text-ink-2 text-pretty";
-
-const link = (label: string, href: string) => <NavAnchor className="link" link={{ label, href }} />;
-
-// The container keeps the password it was started with, so a reload of the page
-// has to show the same one. Only passwords made here are kept, never typed ones.
-function keepPassword(password: string) {
-  try {
-    sessionStorage.setItem(PASSWORD_KEY, password);
-  } catch {
-    // Storage is blocked: the password lasts until the page closes
-  }
-  return password;
-}
-
-function firstPassword() {
-  try {
-    return sessionStorage.getItem(PASSWORD_KEY) || keepPassword(makePassword());
-  } catch {
-    return makePassword();
-  }
-}
 
 export default function QuickStartTabs() {
   const [activeTab, setActiveTab] = useState<TabId>("command");
@@ -114,7 +83,9 @@ export default function QuickStartTabs() {
               onClick={() => selectTab(tab.id)}
               onKeyDown={onTabKeyDown}
               className={`-mb-px border-b-[3px] pt-2 pb-3 text-left transition-colors duration-150 ${
-                isActive ? "border-accent text-ink" : "border-transparent text-ink-2 hover:border-control hover:text-ink"
+                isActive
+                  ? "border-accent text-ink forced-colors:border-[Highlight]"
+                  : "border-transparent text-ink-2 hover:border-control hover:text-ink forced-colors:border-b-0 forced-colors:pb-[0.9375rem]"
               }`}
             >
               <span className="block font-display text-[1.125rem] leading-snug font-semibold sm:text-[1.375rem]">{tab.label}</span>
@@ -135,59 +106,37 @@ export default function QuickStartTabs() {
 }
 
 function DockerCommand() {
-  // Null until the page has loaded, when the static placeholders give way to working values
-  const [choices, setChoices] = useState<Choices | null>(null);
-  const [focus, setFocus] = useState<Choice | null>(null);
+  const { shown, form, snippet } = useDockerSetup();
   const lastQuery = useLastQuery();
 
-  useEffect(() => {
-    setChoices({
-      ...defaultChoices,
-      password: firstPassword(),
-      terminal: /Win/.test(navigator.platform) ? "powershell" : "sh",
-    });
-  }, []);
-
-  const shown = choices ?? staticChoices;
   const question = useMemo(() => {
     const command = shown.samples ? questionCommand(lastQuery) : firstDocumentCommand;
     return { command, tokens: highlightQuery(command) };
   }, [shown.samples, lastQuery]);
 
-  // The part of each command that came from the field in focus
-  const snippet = (command: Command, label: string, prominent = false) => (
-    <CommandSnippet
-      command={command.text}
-      label={label}
-      prominent={prominent}
-      marks={command.places.filter((place) => place.choice === focus)}
-    />
-  );
-
   return (
-    <div className={columns}>
+    // The command comes first and already works, so nobody has to pass the settings to reach it
+    <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)] lg:grid-rows-[auto_1fr] xl:gap-x-24">
       <div className="min-w-0">
         <h3 className="t-heading hidden noscript:block">Use the Docker command</h3>
-        <p className="mt-1.5 hidden text-ink-2 noscript:block">
+        <p className="mt-1.5 mb-8 hidden max-w-[42rem] text-ink-2 noscript:block">
           Replace the user name and password with your own before you run these commands. The
           name <code className="font-mono">root</code> is reserved.
         </p>
-        <ChoicesForm
-          choices={choices ?? defaultChoices}
-          ready={choices !== null}
-          onChange={(change) => setChoices((current) => current && { ...current, ...change })}
-          onFocusChange={setFocus}
-        />
-      </div>
-
-      <div className="min-w-0">
         <Step
           title="Start it"
-          first
+          prominent
           text={<>Paste this into a terminal. Docker downloads the image and starts the database, which is ready about 12 seconds later. Only this computer can reach it.</>}
         >
           {snippet(startCommand(shown), "the command that starts DocumentDB", true)}
         </Step>
+      </div>
+
+      <div className="min-w-0 noscript:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <ChoicesForm {...form} samplesNote="The same kind of data as at the top of this page, in full." />
+      </div>
+
+      <div className="min-w-0 space-y-12 lg:col-start-1">
         <Step
           title="Open a shell"
           text={<>The container brings its own shell, mongosh. You get a prompt that ends in <code className="font-mono text-ink">test&gt;</code>. If it cannot connect, the database is still starting: run the command again.</>}
@@ -218,7 +167,7 @@ function DockerCommand() {
         >
           <CommandSnippet command={removeCommand} label="the command that removes DocumentDB" />
         </Step>
-        <p className={`mt-10 ${note}`}>
+        <p className={note}>
           The {link("Docker setup guide", "/docs/getting-started/docker")} shows how to keep your data,
           use a certificate, and fix a container that does not start.
         </p>
@@ -227,152 +176,9 @@ function DockerCommand() {
   );
 }
 
-function Step({ title, text, first = false, children }: { title: string; text: ReactNode; first?: boolean; children: ReactNode }) {
-  return (
-    <section className={first ? "" : "mt-12"}>
-      <h3 className={first ? "t-heading" : "t-subheading"}>{title}</h3>
-      <p className={`mt-1.5 mb-4 max-w-[42rem] text-pretty text-ink-2 ${first ? "" : "text-[0.9375rem] leading-normal"}`}>{text}</p>
-      {children}
-    </section>
-  );
-}
-
-type ChoicesFormProps = {
-  choices: Choices;
-  ready: boolean;
-  onChange: (change: Partial<Choices>) => void;
-  onFocusChange: (choice: Choice | null) => void;
-};
-
-function ChoicesForm({ choices, ready, onChange, onFocusChange }: ChoicesFormProps) {
-  const id = useId();
-  const nameProblem = ready ? userProblem(choices.user) : null;
-  const secretProblem = ready ? passwordProblem(choices.password, choices.terminal) : null;
-  const pointsAt = (choice: Choice) => ({ onFocus: () => onFocusChange(choice), onBlur: () => onFocusChange(null) });
-  const fieldNote = (problem: string | null, text: string) => (
-    <p aria-live="polite" className={`mt-2 text-[0.9375rem] leading-snug ${problem ? "text-danger" : "text-ink-2"}`}>{problem ?? text}</p>
-  );
-
-  return (
-    <fieldset disabled={!ready} className="min-w-0 noscript:hidden lg:[@media(min-height:44rem)]:sticky lg:[@media(min-height:44rem)]:top-24">
-      <legend className="t-heading">Your settings</legend>
-      <p className="mt-1.5 text-pretty text-ink-2">These work as they are. Change one, and the commands follow.</p>
-
-      <div className="mt-7">
-        <label htmlFor={`${id}-user`} className="mb-1.5 block font-semibold">User name</label>
-        <input
-          id={`${id}-user`}
-          className="input font-mono aria-invalid:border-danger"
-          value={choices.user}
-          onChange={(event) => onChange({ user: event.target.value })}
-          aria-invalid={nameProblem !== null}
-          aria-describedby={`${id}-user-note`}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          {...pointsAt("user")}
-        />
-        <div id={`${id}-user-note`}>{fieldNote(nameProblem, "")}</div>
-      </div>
-
-      <div className="mt-5">
-        <label htmlFor={`${id}-password`} className="mb-1.5 block font-semibold">Password</label>
-        <div className="flex flex-wrap gap-2" {...pointsAt("password")}>
-          <input
-            id={`${id}-password`}
-            className="input w-0 min-w-0 flex-[1_1_10rem] font-mono aria-invalid:border-danger"
-            value={choices.password}
-            onChange={(event) => onChange({ password: event.target.value })}
-            aria-invalid={secretProblem !== null}
-            aria-describedby={`${id}-password-note`}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-          <button
-            type="button"
-            className="btn-quiet shrink-0 px-3 text-[0.9375rem]"
-            onClick={() => onChange({ password: keepPassword(makePassword()) })}
-          >
-            Make another
-          </button>
-        </div>
-        <div id={`${id}-password-note`}>{fieldNote(secretProblem, "Made in your browser. It is not sent anywhere.")}</div>
-      </div>
-
-      <div className="mt-6 space-y-4">
-        <Checkbox
-          label="Load the sample stores"
-          checked={choices.samples}
-          onChange={(samples) => onChange({ samples })}
-          {...pointsAt("samples")}
-        >
-          The same kind of data as at the top of this page, in full.
-        </Checkbox>
-        <Checkbox
-          label="Send usage telemetry"
-          checked={choices.telemetry}
-          onChange={(telemetry) => onChange({ telemetry })}
-          {...pointsAt("telemetry")}
-        >
-          The image reports its version, platform, and CPU architecture at startup and every hour.
-          See {link("what is sent", "/docs/documentdb-local#usage-telemetry")} and
-          the {link("privacy statement", documentdbLocalPrivacyUrl)}.
-        </Checkbox>
-      </div>
-
-      <div className="mt-6" role="group" aria-labelledby={`${id}-terminal`}>
-        <p id={`${id}-terminal`} className="mb-1.5 font-semibold">Terminal</p>
-        <div className="segments grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] bg-rule dark:bg-paper">
-          {TERMINALS.map((terminal) => (
-            <button
-              key={terminal.id}
-              type="button"
-              className="segment min-h-11 px-2"
-              aria-pressed={choices.terminal === terminal.id}
-              onClick={() => onChange({ terminal: terminal.id })}
-            >
-              {terminal.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </fieldset>
-  );
-}
-
-type CheckboxProps = {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  onFocus: () => void;
-  onBlur: () => void;
-  children: ReactNode;
-};
-
-function Checkbox({ label, checked, onChange, onFocus, onBlur, children }: CheckboxProps) {
-  const id = useId();
-  return (
-    <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3">
-      <input
-        type="checkbox"
-        id={id}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        aria-describedby={`${id}-note`}
-        className="size-5 self-center accent-accent"
-      />
-      <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center font-semibold">{label}</label>
-      <p id={`${id}-note`} className={`col-start-2 -mt-1.5 ${note}`}>{children}</p>
-    </div>
-  );
-}
-
 function GuidedSetup() {
   return (
-    <div className={columns}>
+    <div className={setupColumns}>
       <div>
         <h3 className="t-heading">Let the extension do it</h3>
         <p className="mt-1.5 text-pretty text-ink-2">

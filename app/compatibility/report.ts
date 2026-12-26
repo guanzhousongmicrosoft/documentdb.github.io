@@ -133,29 +133,102 @@ export function getEvidence(result: Result, now: number): Evidence {
 
 export const compareVersions = new Intl.Collator("en", { numeric: true }).compare;
 
-export function filterResults(
-  results: Result[],
-  { query, release, evidence }: { query: string; release: string; evidence: string },
-  now: number,
-): Result[] {
+/** The names people use. The report has the names of the packages. */
+const names: Record<string, string> = {
+  nodejs: "Node.js driver",
+  mongoose: "Mongoose",
+  pymongo: "PyMongo",
+  beanie: "Beanie",
+  spring_data_mongodb: "Spring Data MongoDB",
+};
+export const nameOf = (result: Result) => names[result.integration] ?? result.integration_label;
+
+const runtimes: Record<string, string> = { node: "Node.js", python: "Python", java: "Java" };
+
+/** "Python 3.12" from a profile such as python312-linux-x64-sync */
+export function runtimeOf(profile: string): string {
+  const [, language, version] = /^([a-z]+)(\d+)-/.exec(profile) ?? [];
+  if (!language || !runtimes[language]) return profile;
+  return `${runtimes[language]} ${language === "python" ? version.replace(/^3(?=\d)/, "3.") : version}`;
+}
+
+/** One line of the matrix: a driver in one version on one runtime, with its result per release */
+export type Row = { key: string; name: string; version: string; runtime: string; results: Map<string, Result> };
+
+export function toRows(results: Result[]): Row[] {
+  const rows = new Map<string, Row>();
+  for (const result of results) {
+    const key = [result.integration, result.upstream_version, result.profile].join(" ");
+    const row = rows.get(key) ?? {
+      key, name: nameOf(result), version: result.upstream_version, runtime: runtimeOf(result.profile), results: new Map(),
+    };
+    row.results.set(result.documentdb_version, result);
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a, b) =>
+    a.name.localeCompare(b.name) || compareVersions(b.version, a.version) || a.key.localeCompare(b.key));
+}
+
+/** Newest first */
+export const releasesOf = (results: Result[]) =>
+  [...new Map(results.map((result) => [result.documentdb_version, result.documentdb_release_tag]))]
+    .map(([version, tag]) => ({ version, tag }))
+    .sort((a, b) => compareVersions(b.version, a.version));
+
+const plainTest = (name: string) => name.replace(/^test_/, "").replaceAll("_", " ");
+
+export type Match = { result: Result; tests: Set<string> };
+
+/**
+ * A search finds drivers, versions and tests at once. Words that describe the
+ * driver narrow the rows; the words left over have to name a test, and those
+ * tests come back with the result.
+ */
+export function searchResults(results: Result[], query: string): Match[] {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return results.filter((result) => {
-    if (release && result.documentdb_version !== release) return false;
-    if (evidence && getEvidence(result, now) !== evidence) return false;
-    const text = [
-      result.integration,
-      result.integration_label,
-      result.upstream_version,
-      result.profile,
-      result.documentdb_release_tag,
-      result.documentdb_version,
-      new URL(result.repository).pathname,
+  return results.flatMap((result) => {
+    const about = [
+      result.integration, result.integration_label, nameOf(result), result.upstream_version,
+      result.profile, runtimeOf(result.profile), new URL(result.repository).pathname,
     ].join(" ").toLowerCase();
-    return terms.every((term) => text.includes(term));
-  }).sort((a, b) =>
-    a.integration_label.localeCompare(b.integration_label) ||
-    compareVersions(b.documentdb_version, a.documentdb_version) ||
-    compareVersions(b.upstream_version, a.upstream_version) ||
-    a.profile.localeCompare(b.profile),
-  );
+    const forTests = terms.filter((term) => !about.includes(term));
+    if (forTests.length === 0) return [{ result, tests: new Set<string>() }];
+    const tests = result.scenarios.filter((name) => forTests.every((term) => plainTest(name).includes(term)));
+    return tests.length > 0 ? [{ result, tests: new Set(tests) }] : [];
+  });
+}
+
+const count = (amount: number, one: string, many = `${one}s`) => `${amount} ${amount === 1 ? one : many}`;
+
+/**
+ * What the last run did, from the results themselves. The workflow counts as
+ * failed when any job stops, even if every test that ran has passed.
+ */
+export function describeRun(report: Report): string | null {
+  const workflow = report.latest_workflow;
+  if (!workflow) return null;
+  const current = report.integrations.filter(({ run_url }) => run_url === workflow.run_url);
+  if (current.length === 0) return "It published no new results.";
+  const amount = (state: Evidence) => current.filter((result) => result.latest_attempt_state === state).length;
+  const total = count(current.length, "driver and release pair");
+  const passed = amount("Working");
+  const failing = amount("Failing");
+  const unfinished = current.length - passed - failing;
+  // One that has never finished has nothing earlier to show
+  const covered = current.every(({ latest_attempt_state, conclusive_at }) => latest_attempt_state !== "Not tested" || conclusive_at);
+  if (passed === current.length) return `All ${total} passed.`;
+  if (unfinished === current.length) return covered ? "No test finished, so these are earlier results." : "No test finished.";
+  return [
+    `${passed} of ${total} passed.`,
+    failing > 0 && `${failing} had a failing test.`,
+    unfinished > 0 && `${unfinished} did not finish${covered ? `, so ${unfinished === 1 ? "its result is" : "their results are"} from an earlier run` : ""}.`,
+  ].filter(Boolean).join(" ");
+}
+
+/** Why a result is not current, in words */
+export function whyStale(result: Result, now: number): string {
+  const age = result.conclusive_at ? Math.floor((now - Date.parse(result.conclusive_at)) / 86_400_000) : 0;
+  return age >= result.freshness_days
+    ? `The last finished run is ${count(age, "day")} old. A result counts for ${count(result.freshness_days, "day")}.`
+    : "The tests, the release image or the package changed after this run, so it has to run again.";
 }

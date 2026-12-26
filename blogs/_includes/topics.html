@@ -1,0 +1,19 @@
+{%- comment -%}
+Sets section_topics: the tags worth filtering a section by, in alphabetical order.
+A tag on one post finds nothing else, and nearly every post has the tag DocumentDB.
+{%- endcomment -%}
+{%- assign section_local = site.posts | where: "section", include.section -%}
+{%- assign section_external = site.data.posts | where: "section", include.section -%}
+{%- capture tag_list -%}
+{%- for post in section_local %}{% for tag in post.tags %}{{ tag }}|{% endfor %}{% endfor -%}
+{%- for post in section_external %}{% for tag in post.tags %}{{ tag }}|{% endfor %}{% endfor -%}
+{%- endcapture -%}
+{%- assign all_tags = tag_list | split: "|" | sort_natural -%}
+{%- assign section_topics = "" | split: "" -%}
+{%- assign previous_tag = "DocumentDB" -%}
+{%- for tag in all_tags -%}
+  {%- unless section_topics contains tag or tag == "DocumentDB" -%}
+    {%- if tag == previous_tag %}{% assign section_topics = section_topics | push: tag %}{% endif -%}
+    {%- assign previous_tag = tag -%}
+  {%- endunless -%}
+{%- endfor -%}

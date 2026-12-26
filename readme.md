@@ -112,7 +112,7 @@ Choose a `section` by topic, regardless of where the article is hosted:
 - `announcements`: project news, launches, releases, and community milestones.
 - `blogs`: explainers, tutorials, technical deep dives, and community perspectives.
 
-Release announcement posts should specify `section: announcements`; the `featured` and `release_post` flags continue to control card emphasis.
+Release announcement posts should specify `section: announcements` and `release_post: true`, which adds the word "Release" beside the date. The post named by `release_announcement_url` in `blogs/_config.yml` stays at the top of its list.
 
 The two navigation tabs link to separate static HTML pages, so readers and crawlers can follow their links without JavaScript. Existing local article URLs remain under `/blogs/posts/`, and `/blogs/feed.xml` continues to include all local posts from both sections for existing subscribers.
 
@@ -133,9 +133,8 @@ You can publish content in two ways:
    ```yaml
    ---
    title: My Blog Post
-   description: One-line summary used in the blog card.
+   description: One-line summary shown under the title in the lists.
    date: 2026-03-19
-   featured: false
    author: Your Name
    category: documentdb-blog
    section: blogs
@@ -153,7 +152,7 @@ You can publish content in two ways:
    blogs/assets/images/posts/my-post-title/
    ```
 
-   Then write the post body in Markdown. Jekyll renders the post page and includes it only in the selected section, using the same card layout for both sections. Local posts default to `section: blogs` when it is omitted; set `section: announcements` for news. `category` identifies the publication and controls the card styling, not the section. Images can be referenced directly from Markdown, for example:
+   Then write the post body in Markdown. Jekyll renders the post page and lists it only in the selected section. Both sections use the same layout. Local posts default to `section: blogs` when it is omitted; set `section: announcements` for news. `category` identifies the publication. For articles hosted elsewhere it supplies the label. Images can be referenced directly from Markdown, for example:
 
    ```md
    ![Architecture diagram]({{ '/blogs/assets/images/posts/my-post-title/diagram.png' | relative_url }})
@@ -161,7 +160,7 @@ You can publish content in two ways:
 
 1. **Curated external articles**
 
-   Open [blogs/_data/posts.yml](blogs/_data/posts.yml) and add a new entry following the existing YAML format when you want the card to link to an article hosted elsewhere. Every external entry must specify `section: announcements` or `section: blogs`.
+   Open [blogs/_data/posts.yml](blogs/_data/posts.yml) and add a new entry following the existing YAML format when you want to list an article hosted elsewhere. Every external entry must specify `section: announcements` or `section: blogs`.
 
 1. Submit a pull request for review
 

@@ -97,12 +97,12 @@ export default function Navbar() {
   if (isLandingPage) return null;
 
   return (
-    <nav aria-label="Primary" className="toolbar no-print sticky top-0 z-50 border-b border-rule">
+    <nav aria-label="Primary" className="toolbar no-print sticky top-0 z-50 border-b border-rule [@media(max-height:20rem)]:relative">
       <div className="wrap flex h-[3.875rem] items-center gap-3">
-        <Link href="/" onClick={closeMenu} className="mr-2 flex min-h-11 shrink-0 items-center gap-2 font-display text-[1.3125rem] font-bold tracking-tight text-ink xl:mr-5">
+        <Link href="/" onClick={closeMenu} className="mr-2 max-[11rem]:mr-0 flex min-h-11 shrink-0 items-center gap-2 font-display text-[1.3125rem] font-bold tracking-tight text-ink xl:mr-5">
           <Image
             src={withBasePath("/images/documentdb-logo-128.png")}
-            alt="DocumentDB Logo"
+            alt=""
             width={36}
             height={36}
             unoptimized

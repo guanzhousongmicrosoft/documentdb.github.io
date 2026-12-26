@@ -16,15 +16,15 @@ const views: { id: View; label: string }[] = [
 
 // The textarea and the text behind it must break lines at the same places. iOS
 // zooms into fields below 16px, so touch devices get the larger size.
-const TEXT =
-  "code m-0 text-base pointer-fine:text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere] px-5 pt-2 pb-5 sm:px-6 sm:pb-6";
+const TYPE = "code m-0 text-base pointer-fine:text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere]";
+const TEXT = `${TYPE} px-5 pt-2 pb-5 sm:px-6 sm:pb-6`;
 
 export function Tokens({ tokens }: { tokens: Token[] }) {
   return tokens.map(({ kind, text }, index) => <span key={index} className={`tok-${kind}`}>{text}</span>);
 }
 
 const unsubscribe = () => {};
-const useIsApple = () => useSyncExternalStore(
+export const useIsApple = () => useSyncExternalStore(
   () => unsubscribe,
   () => /Mac|iPhone|iPad/.test(navigator.platform),
   () => false,
@@ -116,6 +116,56 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+type QueryFieldProps = {
+  value: string;
+  onChange: (text: string) => void;
+  onRun: () => void;
+  label: string;
+  /** The message about the text */
+  problemId: string;
+  /** Where to mark the text, or null */
+  problemAt: number | null;
+  invalid: boolean;
+  /** The space around the text */
+  padding: string;
+  autoFocus?: boolean;
+};
+
+/** A plain text field over the same text in color. Ctrl or Command with Enter runs it. */
+export function QueryField({ value, onChange, onRun, label, problemId, problemAt, invalid, padding, autoFocus }: QueryFieldProps) {
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      onRun();
+    }
+  };
+  const tokens = highlightQuery(value);
+  return (
+    <div className="grid">
+      <pre aria-hidden="true" className={`${TYPE} ${padding} [grid-area:1/1] forced-colors:invisible`}>
+        {problemAt === null ? <Tokens tokens={tokens} /> : <Marked tokens={tokens} at={problemAt} />}
+        {/* Keeps room for the caret on a last, empty line */}
+        {"\n"}
+      </pre>
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={onKeyDown}
+        rows={1}
+        aria-label={label}
+        aria-describedby={problemId}
+        aria-invalid={invalid}
+        autoFocus={autoFocus}
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
+        autoComplete="off"
+        className={`${TYPE} ${padding} [grid-area:1/1] block h-full w-full resize-none overflow-hidden bg-transparent text-transparent caret-ink outline-none selection:bg-accent/25 selection:text-transparent forced-colors:text-[CanvasText]`}
+      />
+    </div>
+  );
+}
+
 type Props = {
   playground: Playground;
   /** The message about the current text, shown by the parent right under the editor */
@@ -138,15 +188,7 @@ export default function QueryEditor({ playground, problemId, problemAt, invalid 
     event.currentTarget.querySelector<HTMLElement>(`#query-tab-${next}`)?.focus();
   };
 
-  const onEditorKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      run();
-    }
-  };
-
   const sql = view === "sql" ? toSql(query) : null;
-  const tokens = highlightQuery(query);
 
   return (
     <div className="rounded-[14px] bg-sunken forced-colors:border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent">
@@ -188,27 +230,16 @@ export default function QueryEditor({ playground, problemId, problemAt, invalid 
         aria-labelledby="query-tab-mongodb"
         hidden={view !== "mongodb"}
       >
-        <div className="grid min-h-28">
-          <pre aria-hidden="true" className={`${TEXT} [grid-area:1/1] forced-colors:invisible`}>
-            {problemAt === null ? <Tokens tokens={tokens} /> : <Marked tokens={tokens} at={problemAt} />}
-            {/* Keeps room for the caret on a last, empty line */}
-            {"\n"}
-          </pre>
-          <textarea
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={onEditorKey}
-            rows={1}
-            aria-label="MongoDB query"
-            aria-describedby={problemId}
-            aria-invalid={invalid}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            autoComplete="off"
-            className={`${TEXT} [grid-area:1/1] block h-full w-full resize-none overflow-hidden bg-transparent text-transparent caret-ink outline-none selection:bg-accent/25 selection:text-transparent forced-colors:text-[CanvasText]`}
-          />
-        </div>
+        <QueryField
+          value={query}
+          onChange={setQuery}
+          onRun={() => run()}
+          label="MongoDB query"
+          problemId={problemId}
+          problemAt={problemAt}
+          invalid={invalid}
+          padding="px-5 pt-2 pb-5 min-h-28 sm:px-6 sm:pb-6"
+        />
       </div>
 
       <div role="tabpanel" id="query-panel-sql" aria-labelledby="query-tab-sql" hidden={view !== "sql"} tabIndex={0} className="rounded-[14px]">
