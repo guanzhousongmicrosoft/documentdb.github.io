@@ -43,12 +43,12 @@ export const sitePages: SearchPage[] = [
     aliases: ["helm", "k8s", "operator"],
   },
   {
-    title: "Integration compatibility",
+    title: "What works with DocumentDB",
     url: "/compatibility/",
     group: "Guides",
     path: "Compatibility",
-    description: "Which drivers and frameworks have been tested against DocumentDB releases, with links to the latest test runs.",
-    aliases: ["MongoDB compatibility", "drivers", "frameworks"],
+    description: "Look up a command, stage, operator or option, or paste a query, and see whether it runs. Also lists the tested drivers and frameworks.",
+    aliases: ["MongoDB compatibility", "compatibility report", "supported operators", "supported commands", "unsupported", "drivers", "frameworks"],
   },
   {
     title: "Why document databases?",

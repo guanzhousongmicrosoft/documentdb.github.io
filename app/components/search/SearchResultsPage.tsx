@@ -2,21 +2,24 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ask, keepPages, shortForm } from "../../lib/search/answers";
 import { searchUrl } from "../../lib/search/client";
 import { excerpt } from "../../lib/search/highlight";
 import { rememberSearch } from "../../lib/search/recent";
-import { search, type PageHit, type Term } from "../../lib/search/score";
+import type { PageHit, Term } from "../../lib/search/score";
 import type { SearchGroup } from "../../lib/search/types";
 import { withBasePath } from "../../services/sitePath";
 import Icon from "../Icon";
 import NavAnchor, { isExternal } from "../NavAnchor";
-import { fieldFrame, fieldInput } from "./fieldFrame";
+import AnswerBlock from "./AnswerBlock";
+import { answerSummary } from "./AnswerText";
+import { fieldFrame, fieldInput, searchPlaceholder } from "./fieldFrame";
 import Marked from "./Marked";
 import NoResults, { LoadFailed } from "./NoResults";
 import PageDots, { matchedPages } from "./PageDots";
 import ResultLink from "./ResultLink";
 import { startingPoints } from "../../lib/search/starts";
-import { useSearchIndex } from "./useSearchIndex";
+import { useSearchData } from "./useSearchData";
 
 const firstPages = 10;
 
@@ -72,20 +75,24 @@ export default function SearchResultsPage({ count }: { count: number }) {
   const [scope, setScope] = useState<SearchGroup | "All">("All");
   const [expanded, setExpanded] = useState<SearchGroup[]>([]);
   const input = useRef<HTMLInputElement>(null);
-  const { status, index, retry } = useSearchIndex();
+  const { status, data, retry } = useSearchData();
+
+  const text = query.trim();
+  const found = useMemo(() => (data && text ? ask(data.index, data.answers, text) : null), [data, text]);
+  // Pasted text stays out of the address: the title of its answer stands for it there
+  const address = shortForm(text, found?.answer ?? null);
 
   // Follow the address when it changes under us: back, forward, or the search dialog
   if (seen !== linked) {
     setSeen(linked);
-    if (linked !== query.trim()) setQuery(linked);
+    if (linked !== address) setQuery(linked);
   }
 
-  const text = query.trim();
   useEffect(() => {
-    if (text === linked) return;
-    const timer = setTimeout(() => window.history.replaceState(null, "", withBasePath(searchUrl(text))), 300);
+    if (address === null || address === linked) return;
+    const timer = setTimeout(() => window.history.replaceState(null, "", withBasePath(searchUrl(address))), 300);
     return () => clearTimeout(timer);
-  }, [text, linked]);
+  }, [address, linked]);
 
   const change = (value: string) => {
     setQuery(value);
@@ -93,11 +100,16 @@ export default function SearchResultsPage({ count }: { count: number }) {
     setExpanded([]);
   };
 
-  const results = useMemo(() => (index && text ? search(index, text) : null), [index, text]);
+  const results = found?.results ?? null;
+  const answer = found?.answer ?? null;
   const matches = useMemo(() => matchedPages(results), [results]);
-  const groups = results?.groups ?? [];
+  // The answer links to its pages itself
+  const answered = answer?.type === "name" ? answer.facts.map(({ url }) => url) : [];
+  const groups = results ? keepPages(results, ({ page }) => !answered.includes(page.url)).groups : [];
   const shown = groups.filter(({ group }) => scope === "All" || group === scope);
-  const total = index?.pages.length ?? count;
+  const total = data?.index.pages.length ?? count;
+
+  const remember = () => rememberSearch(address ?? "");
 
   let summary = `${total} pages to search`;
   if (text && status === "loading") summary = "Loading the search index";
@@ -111,8 +123,8 @@ export default function SearchResultsPage({ count }: { count: number }) {
         className={fieldFrame}
         onSubmit={(event) => {
           event.preventDefault();
-          rememberSearch(text);
-          window.history.replaceState(null, "", withBasePath(searchUrl(text)));
+          remember();
+          if (address !== null) window.history.replaceState(null, "", withBasePath(searchUrl(address)));
           // Puts the on-screen keyboard away so the results are visible
           input.current?.blur();
         }}
@@ -124,7 +136,7 @@ export default function SearchResultsPage({ count }: { count: number }) {
           type="text"
           value={query}
           onChange={(event) => change(event.target.value)}
-          placeholder="Search guides and reference"
+          placeholder={searchPlaceholder}
           aria-label="Search the site"
           autoFocus={!linked}
           autoComplete="off"
@@ -149,16 +161,20 @@ export default function SearchResultsPage({ count }: { count: number }) {
         ) : null}
       </form>
 
-      <figure className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[24rem] lg:justify-self-end">
+      <figure className={`${answer && !results?.total ? "sr-only" : ""} lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[24rem] lg:justify-self-end`}>
         <PageDots count={total} matches={matches} columns={29} className="hidden w-full lg:block" />
-        <PageDots count={total} matches={matches} columns={49} className="w-full lg:hidden" />
-        <figcaption role="status" className="mt-3 text-[0.9375rem] text-ink-2">{summary}</figcaption>
+        <PageDots count={total} matches={matches} columns={49} className={`w-full lg:hidden ${answer ? "hidden" : ""}`} />
+        <figcaption role="status" className={`text-[0.9375rem] text-ink-2 lg:mt-3 ${answer ? "" : "mt-3"}`}>
+          {answer ? <span className="sr-only">Answer: {answerSummary(answer)} </span> : null}
+          {summary}
+        </figcaption>
       </figure>
 
-      <div className="min-w-0 break-words">
+      <div className="min-w-0 break-words lg:col-start-1">
         {status === "failed" ? <LoadFailed onRetry={retry} /> : null}
         {!text && status !== "failed" ? <StartingPoints /> : null}
-        {text && results && !results.total ? <NoResults query={text} /> : null}
+        {found && (found.unknownError || (!answer && !found.results.total)) ? <div className="mb-8"><NoResults query={text} isError={found.unknownError} /></div> : null}
+        {answer && data ? <AnswerBlock key={answer.type === "name" ? answer.name : answer.error.id} answer={answer} pages={data.index.pages} onFollow={remember} /> : null}
 
         {groups.length > 1 ? (
           <div className="-mx-2 mb-6 overflow-x-auto px-2">
@@ -179,7 +195,7 @@ export default function SearchResultsPage({ count }: { count: number }) {
               </h2>
               <ul className="divide-y divide-rule">
                 {(all ? pages : pages.slice(0, firstPages)).map((hit) => (
-                  <Hit key={hit.page.url} hit={hit} terms={results.terms} onFollow={() => rememberSearch(text)} />
+                  <Hit key={hit.page.url} hit={hit} terms={results.terms} onFollow={remember} />
                 ))}
               </ul>
               {all ? null : (

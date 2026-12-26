@@ -1,19 +1,33 @@
 import { documentdbDiscordUrl } from "../../services/externalLinks";
 import NavAnchor from "../NavAnchor";
 
-const help = [
-  { label: "Browse all documentation", href: "/docs" },
-  { label: "Ask on Discord", href: documentdbDiscordUrl },
-  { label: "Look through GitHub issues", href: "https://github.com/documentdb/documentdb/issues" },
-];
+const discord = { label: "Ask on Discord", href: documentdbDiscordUrl };
+const issues = { label: "Look through GitHub issues", href: "https://github.com/documentdb/documentdb/issues" };
+const docs = { label: "Browse all documentation", href: "/docs" };
 
-export default function NoResults({ query, onFollow }: { query: string; onFollow?: () => void }) {
+const longestQuote = 80;
+
+type Props = {
+  query: string;
+  /** The query is an error message rather than a few words */
+  isError?: boolean;
+  onFollow?: () => void;
+};
+
+export default function NoResults({ query, isError, onFollow }: Props) {
+  const quote = query.length > longestQuote ? `${query.slice(0, longestQuote).trimEnd()}…` : query;
   return (
     <div>
-      <p className="font-semibold text-ink [overflow-wrap:anywhere]">Nothing found for “{query}”</p>
-      <p className="mt-1 text-[0.9375rem] text-ink-2">Check the spelling, or try one word such as an operator or command name.</p>
+      <p className="font-semibold text-ink [overflow-wrap:anywhere]">
+        {isError ? "No answer for this error yet" : <>Nothing found for “{quote}”</>}
+      </p>
+      <p className="mt-1 text-[0.9375rem] text-ink-2">
+        {isError
+          ? "Someone may have met it before. Search the issues for a part of the message, or post the whole message on Discord with the command that caused it."
+          : "Check the spelling, or try one word such as an operator or command name."}
+      </p>
       <ul className="mt-3 flex flex-wrap gap-x-6">
-        {help.map((link) => (
+        {(isError ? [issues, discord, docs] : [docs, discord, issues]).map((link) => (
           <li key={link.href}>
             <NavAnchor link={link} onClick={onFollow} className="link inline-flex min-h-11 items-center" />
           </li>

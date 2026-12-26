@@ -22,7 +22,7 @@ const order = ["Connecting", "Reading", "Writing", "Aggregation and indexes", "T
 
 const areaOf = (name: string) => areas.find(({ pattern }) => pattern.test(name))?.title ?? "Other";
 
-/** The tests of one result by area. The dots of a result follow the same order. */
+/** The tests of one result by area */
 export function groupTests(names: string[]): { title: string; tests: string[] }[] {
   return order
     .map((title) => ({ title, tests: names.filter((name) => areaOf(name) === title) }))

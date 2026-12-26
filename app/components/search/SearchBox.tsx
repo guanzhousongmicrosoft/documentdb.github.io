@@ -1,18 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
-import type { SearchResults } from "../../lib/search/score";
 import { withBasePath } from "../../services/sitePath";
 import Icon from "../Icon";
-import { fieldFrame, fieldInput } from "./fieldFrame";
+import { fieldFrame, fieldInput, searchPlaceholder } from "./fieldFrame";
 import type { SearchPanelHandle, SearchPanelProps } from "./SearchPanel";
 
 type Props = {
   /** Passed by the dialog, which has loaded it already. A field on a page fetches it on first use. */
   Panel?: ComponentType<SearchPanelProps>;
-  placeholder?: string;
   onClose?: () => void;
-  onResults?: (results: SearchResults | null) => void;
 };
 
 const loadPanel = () => import("./SearchPanel");
@@ -22,7 +19,7 @@ const loadPanel = () => import("./SearchPanel");
  * on a page it drops down once there is something to search for. Without JavaScript
  * the form sends the query to the search page.
  */
-export default function SearchBox({ Panel: readyPanel, placeholder = "Search guides and reference", onClose, onResults }: Props) {
+export default function SearchBox({ Panel: readyPanel, onClose }: Props) {
   const inDialog = Boolean(readyPanel);
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -51,7 +48,6 @@ export default function SearchBox({ Panel: readyPanel, placeholder = "Search gui
     setQuery(text);
     setOpen(true);
     prepare();
-    if (!text) onResults?.(null);
   };
 
   const refill = (text: string) => {
@@ -106,7 +102,7 @@ export default function SearchBox({ Panel: readyPanel, placeholder = "Search gui
           onFocus={prepare}
           onClick={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder}
+          placeholder={searchPlaceholder}
           autoFocus={inDialog}
           autoComplete="off"
           autoCapitalize="none"
@@ -152,7 +148,6 @@ export default function SearchBox({ Panel: readyPanel, placeholder = "Search gui
             onActive={setActiveId}
             onQuery={refill}
             onFollow={close}
-            onResults={onResults}
           />
         </div>
       ) : null}

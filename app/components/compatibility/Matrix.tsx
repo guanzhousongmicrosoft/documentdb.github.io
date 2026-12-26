@@ -1,11 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { getEvidence, releasesOf, toRows, type Match, type Result } from "../../compatibility/report";
-import { groupTests } from "../../compatibility/tests";
 import ResultCell from "./ResultCell";
 import ResultDetail from "./ResultDetail";
 
 const nothing: Set<string> = new Set();
-const orderOf = (result: Result) => groupTests(result.scenarios).flatMap(({ tests }) => tests);
 
 export default function Matrix({ results, matches, now }: { results: Result[]; matches: Match[]; now: number }) {
   const [open, setOpen] = useState<{ row: string; release: string } | null>(null);
@@ -35,9 +33,9 @@ export default function Matrix({ results, matches, now }: { results: Result[]; m
           const panelId = `tests-${row.key.replace(/[^\w-]+/g, "-")}`;
           return (
             <li key={row.key} className="border-t border-rule first:border-t-0 last:border-b max-lg:first:border-t">
-              <div className="grid gap-x-12 py-4 sm:grid-cols-2 lg:grid-cols-(--columns) lg:py-1.5">
+              <div className="grid gap-x-12 py-4 sm:grid-cols-2 lg:grid-cols-(--columns) lg:py-0">
                 <div className="pb-1 sm:col-span-2 lg:col-span-1 lg:py-3">
-                  <h2 className="t-subheading">{row.name}</h2>
+                  <h3 className="font-semibold">{row.name}</h3>
                   <p className="text-[0.9375rem] text-ink-2">{row.version}, {row.runtime}</p>
                 </div>
                 {releases.map(({ version, tag }) => {
@@ -50,8 +48,7 @@ export default function Matrix({ results, matches, now }: { results: Result[]; m
                         result={result}
                         state={getEvidence(result, now)}
                         name={`${row.name} ${row.version}`}
-                        order={orderOf(result)}
-                        lit={lit.get(result) ?? nothing}
+                        matches={lit.get(result)?.size ?? 0}
                         open={isOpen}
                         panelId={panelId}
                         onToggle={(button) => {

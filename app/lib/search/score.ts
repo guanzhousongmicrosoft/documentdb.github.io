@@ -29,6 +29,8 @@ export type PreparedIndex = { pages: PreparedPage[]; vocabulary: Set<string> };
 const weight = { title: 60, alias: 45, heading: 30, path: 18, description: 16, text: 8 };
 const typoMinimum = 5;
 const sectionsPerPage = 3;
+// Every word is compared with the whole vocabulary, so pasted text must not bring hundreds
+const mostWords = 12;
 
 // Words that say how a question is asked rather than what it is about
 const fillers = new Set("a an and are as at be by can do does for from how i in into is it my of on or the to what where with".split(" "));
@@ -181,32 +183,37 @@ function scorePage(prepared: PreparedPage, index: number, matchers: Matcher[], q
   };
 }
 
-function searchWords(index: PreparedIndex, list: string[], query: string, dollar: boolean): { pages: PageHit[]; terms: Term[] } {
+type Options = {
+  /** Leave out pages that have only some of the words, even when no page has all of them */
+  everyWord?: boolean;
+};
+
+function searchWords(index: PreparedIndex, list: string[], query: string, dollar: boolean, everyWord: boolean): { pages: PageHit[]; terms: Term[] } {
   const matchers = list.map((word) => matcherFor(word, index.vocabulary));
   const run = (needed: number) => index.pages.flatMap((page, i) => scorePage(page, i, matchers, query, needed, dollar) ?? []);
   let pages = run(matchers.length);
   // Nothing has every word: settle for pages that have most of them
-  if (!pages.length && matchers.length > 1) pages = run(Math.ceil(matchers.length / 2));
+  if (!pages.length && matchers.length > 1 && !everyWord) pages = run(Math.ceil(matchers.length / 2));
   return { pages, terms: matchers.map(({ text, typo }) => ({ text, typo })) };
 }
 
 const meaningful = (list: string[]) => {
   const kept = list.filter((word) => !fillers.has(word));
-  return [...new Set(kept.length ? kept : list)];
+  return [...new Set(kept.length ? kept : list)].slice(0, mostWords);
 };
 
-export function search(index: PreparedIndex, query: string): SearchResults {
+export function search(index: PreparedIndex, query: string, { everyWord = false }: Options = {}): SearchResults {
   const typed = meaningful(words(query));
   if (!typed.length) return { groups: [], terms: [], total: 0 };
 
   const dollar = query.trim().startsWith("$");
-  const whole = searchWords(index, typed, squash(query), dollar);
+  const whole = searchWords(index, typed, squash(query), dollar, everyWord);
   let { pages, terms } = whole;
 
   // "createIndex" should also find a heading that says "Create an index"
   const parts = meaningful(words(splitCamel(query)));
   if (parts.length > typed.length) {
-    const split = searchWords(index, parts, squash(query), dollar);
+    const split = searchWords(index, parts, squash(query), dollar, everyWord);
     const byPage = new Map(split.pages.map((hit) => [hit.index, hit]));
     for (const hit of whole.pages) {
       const other = byPage.get(hit.index);

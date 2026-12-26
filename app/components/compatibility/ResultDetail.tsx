@@ -44,7 +44,7 @@ export default function ResultDetail({ result, state, lit, now }: { result: Resu
   ];
   return (
     <div className="pt-6 pb-10">
-      <h3 className="t-subheading">{name} {result.upstream_version} on DocumentDB {result.documentdb_release_tag}</h3>
+      <h4 className="t-subheading">{name} {result.upstream_version} on DocumentDB {result.documentdb_release_tag}</h4>
       {state === "Stale" && <p className="mt-1.5 max-w-[62ch] text-ink-2">{whyStale(result, now)}</p>}
       {state === "Not tested" && <p className="mt-1.5 max-w-[62ch] text-ink-2">These are the tests it will run. None has a result, because no run has finished.</p>}
       {partial && (
@@ -55,7 +55,7 @@ export default function ResultDetail({ result, state, lit, now }: { result: Resu
       <div className="mt-5 gap-x-10 sm:columns-2 lg:columns-4">
         {groupTests(result.scenarios).map(({ title, tests }) => (
           <div key={title} className="mb-5 break-inside-avoid">
-            <h4 className="text-[0.9375rem] text-ink-3">{title}</h4>
+            <h5 className="text-[0.9375rem] text-ink-3">{title}</h5>
             <ul className="mt-0.5">
               {tests.map((test) => (
                 <li key={test} className="py-0.5">

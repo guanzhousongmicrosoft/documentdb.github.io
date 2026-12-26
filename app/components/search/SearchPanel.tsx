@@ -1,22 +1,32 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { searchUrl } from "../../lib/search/client";
+import { ask, keepPages, shortForm, type Answer, type Found } from "../../lib/search/answers";
+import { searchUrl, type SearchData } from "../../lib/search/client";
 import { excerpt } from "../../lib/search/highlight";
 import { forgetSearches, recentSearches, rememberSearch } from "../../lib/search/recent";
-import { search, type PageHit, type SearchResults } from "../../lib/search/score";
+import type { PageHit, SearchResults } from "../../lib/search/score";
 import { startingPoints } from "../../lib/search/starts";
 import Icon from "../Icon";
 import { isExternal } from "../NavAnchor";
+import { answerSummary, AnswerText } from "./AnswerText";
 import Marked from "./Marked";
 import NoResults, { LoadFailed } from "./NoResults";
 import ResultLink from "./ResultLink";
-import { useSearchIndex } from "./useSearchIndex";
+import { useSearchData } from "./useSearchData";
 
 const pagesPerGroup = 5;
 
-type Option = { key: string; href?: string; query?: string; body: ReactNode; inset?: boolean };
-type Group = { label: string; options: Option[] };
+type Option = {
+  key: string;
+  href?: string;
+  query?: string;
+  body: ReactNode;
+  inset?: boolean;
+  /** The name for a screen reader, when the whole body would be too much to listen to */
+  label?: string;
+};
+type Group = { label: string; name?: string; options: Option[] };
 
 export type SearchPanelHandle = { move: (step: number) => void; choose: () => boolean };
 
@@ -29,7 +39,6 @@ export type SearchPanelProps = {
   onQuery: (query: string) => void;
   /** A result was opened in this tab */
   onFollow: () => void;
-  onResults?: (results: SearchResults | null) => void;
 };
 
 function Row({ title, path, children }: { title: ReactNode; path?: string; children?: ReactNode }) {
@@ -76,7 +85,28 @@ function pageOptions({ page, sections }: PageHit, results: SearchResults): Optio
   ];
 }
 
-function resultGroups(results: SearchResults, query: string): Group[] {
+/**
+ * An option cannot hold a copy button, so an error with a command opens on the search
+ * page, where it can be copied. The address has the title and not the text that was pasted.
+ */
+function answerOptions(answer: Answer, { index }: SearchData): Option[] {
+  const body = <AnswerText answer={answer} pages={index.pages} />;
+  const label = answerSummary(answer);
+  if (answer.type === "name") return [{ key: "answer", href: answer.facts[0].url, body, label }];
+  const { command, page } = answer.error;
+  const full = searchUrl(answer.query);
+  if (!page || !command) return [{ key: "answer", href: page?.url ?? full, body, label }];
+  return [
+    { key: "answer", href: full, body, label },
+    { key: "answer page", href: page.url, inset: true, body: <Row title={page.label} path="Read more" /> },
+  ];
+}
+
+function resultGroups({ answer, results: all }: Found, data: SearchData, query: string): Group[] {
+  const answered: Group[] = answer ? [{ label: "", name: "Answer", options: answerOptions(answer, data) }] : [];
+  const opened = answered.flatMap(({ options }) => options.map(({ href }) => href));
+  // The answer already leads there
+  const results = keepPages(all, ({ page }) => !opened.includes(page.url));
   const groups: Group[] = results.groups.map(({ group, pages }) => ({
     label: group,
     options: pages.slice(0, pagesPerGroup).flatMap((hit) => pageOptions(hit, results)),
@@ -84,10 +114,14 @@ function resultGroups(results: SearchResults, query: string): Group[] {
   if (results.groups.some(({ pages }) => pages.length > pagesPerGroup)) {
     groups.push({
       label: "",
-      options: [{ key: "all", href: searchUrl(query), body: <span className="font-medium text-accent">Show all {results.total} pages</span> }],
+      options: [{
+        key: "all",
+        href: searchUrl(shortForm(query, answer) ?? query),
+        body: <span className="font-medium text-accent">Show all {all.total} pages</span>,
+      }],
     });
   }
-  return groups;
+  return [...answered, ...groups];
 }
 
 function startGroups(recent: string[]): Group[] {
@@ -108,20 +142,21 @@ function startGroups(recent: string[]): Group[] {
 }
 
 /** The list under a search field: a listbox that the field drives through `ref` */
-export default function SearchPanel({ ref, listId, query, onActive, onQuery, onFollow, onResults }: SearchPanelProps) {
+export default function SearchPanel({ ref, listId, query, onActive, onQuery, onFollow }: SearchPanelProps) {
   const text = query.trim();
-  const { status, index, retry } = useSearchIndex();
+  const { status, data, retry } = useSearchData();
   const [recent, setRecent] = useState(recentSearches);
   const [active, setActive] = useState({ query: text, at: -1 });
   const list = useRef<HTMLDivElement>(null);
 
-  const results = useMemo(() => (index && text ? search(index, text) : null), [index, text]);
+  const found = useMemo(() => (data && text ? ask(data.index, data.answers, text) : null), [data, text]);
+  const results = found?.results ?? null;
   // A lone "$" is someone on the way to an operator, not a search yet
-  const searching = Boolean(text) && !(results && !results.terms.length);
+  const searching = Boolean(text) && !(found && !found.answer && !found.results.terms.length);
   const groups = useMemo(() => {
     if (!searching) return startGroups(recent);
-    return results ? resultGroups(results, text) : [];
-  }, [searching, results, recent, text]);
+    return found && data ? resultGroups(found, data, text) : [];
+  }, [searching, found, data, recent, text]);
   const options = groups.flatMap((group) => group.options);
 
   // The best result is ready for Enter; starting points wait for an arrow key
@@ -130,7 +165,6 @@ export default function SearchPanel({ ref, listId, query, onActive, onQuery, onF
   const currentId = current >= 0 ? `${listId}-${current}` : undefined;
 
   useEffect(() => onActive(currentId), [currentId, onActive]);
-  useEffect(() => onResults?.(searching ? results : null), [searching, results, onResults]);
   useEffect(() => {
     list.current?.closest("[data-scroll]")?.scrollTo({ top: 0 });
   }, [text]);
@@ -161,7 +195,7 @@ export default function SearchPanel({ ref, listId, query, onActive, onQuery, onF
   };
 
   const follow = (event: MouseEvent) => {
-    if (text) rememberSearch(text);
+    rememberSearch(shortForm(text, found?.answer ?? null) ?? "");
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey) onFollow();
   };
 
@@ -173,17 +207,18 @@ export default function SearchPanel({ ref, listId, query, onActive, onQuery, onF
     const shared = {
       id: `${listId}-${position}`,
       role: "option",
+      "aria-label": option.label,
       "aria-selected": selected,
       tabIndex: -1,
       onPointerMove: () => {
         if (position !== at) setActive({ query: text, at: position });
       },
-      className: `flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${option.inset ? "ml-5" : ""} ${selected ? "bg-soft" : ""}`,
+      className: `flex min-h-11 cursor-pointer ${option.label ? "items-start" : "items-center"} gap-3 rounded-lg px-3 py-2 ${option.inset ? "ml-5" : ""} ${selected ? "bg-soft" : ""}`,
     };
     const body = (
       <>
         {option.body}
-        <kbd aria-hidden="true" className={`hidden shrink-0 font-mono text-sm text-ink-2 sm:block ${selected ? "" : "invisible"}`}>↵</kbd>
+        <kbd aria-hidden="true" className={`hidden shrink-0 font-mono text-sm leading-7 text-ink-2 sm:block ${selected ? "" : "invisible"}`}>↵</kbd>
       </>
     );
     return option.href
@@ -194,18 +229,21 @@ export default function SearchPanel({ ref, listId, query, onActive, onQuery, onF
   let announcement = "";
   if (searching && status === "loading") announcement = "Loading search";
   if (searching && results) announcement = results.total === 1 ? "1 page found" : `${results.total} pages found`;
+  if (searching && found?.answer) announcement = `Answer: ${answerSummary(found.answer)} ${announcement}`;
 
   return (
     <div className="relative">
       <p role="status" className="sr-only">{announcement}</p>
       {searching && status === "failed" ? <div className="p-3"><LoadFailed onRetry={tryAgain} /></div> : null}
       {searching && status === "loading" ? <p className="p-3 text-ink-2">Loading the search index</p> : null}
-      {searching && results && !results.total ? <div className="p-3"><NoResults query={text} onFollow={onFollow} /></div> : null}
+      {searching && found && (found.unknownError || (!found.answer && !found.results.total)) ? (
+        <div className="p-3"><NoResults query={text} isError={found.unknownError} onFollow={onFollow} /></div>
+      ) : null}
 
       {/* Keeps the caret in the field while an option is clicked */}
       <div ref={list} id={listId} role="listbox" aria-label={searching ? "Search results" : "Suggestions"} onMouseDown={(event) => event.preventDefault()}>
         {groups.map((group, i) => (
-          <div key={group.label || "more"} role="group" aria-labelledby={group.label ? `${listId}-group-${i}` : undefined} className={i ? "mt-3" : ""}>
+          <div key={group.label || group.name || "more"} role="group" aria-label={group.name} aria-labelledby={group.label ? `${listId}-group-${i}` : undefined} className={i ? "mt-3" : ""}>
             {group.label ? (
               <div id={`${listId}-group-${i}`} role="presentation" className="flex min-h-8 items-center px-3 text-sm font-semibold text-ink-3">{group.label}</div>
             ) : null}
