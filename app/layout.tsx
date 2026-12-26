@@ -9,7 +9,7 @@ import StructuredData, { projectStructuredData } from "./components/StructuredDa
 
 export const metadata: Metadata = getMetadata({
   title: 'DocumentDB - Open Source Document Database', 
-  description: 'A powerful, scalable open-source document database solution built on PostgreSQL for modern applications.',
+  description: 'DocumentDB is an MIT-licensed, open-source, MongoDB-compatible document database built on PostgreSQL and governed by the Linux Foundation.',
 });
 
 export default function RootLayout({

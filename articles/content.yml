@@ -1,6 +1,6 @@
 landing:
   title: Documentation
-  description: Everything you need to build with DocumentDB - from getting started guides to deep architectural insights
+  description: Guides to set up and run DocumentDB, every operator and command with examples, and the PostgreSQL API.
   links:
     - title: Getting Started with DocumentDB
       link: /docs/getting-started
