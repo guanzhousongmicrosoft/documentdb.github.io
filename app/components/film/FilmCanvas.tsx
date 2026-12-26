@@ -67,7 +67,8 @@ export default function FilmCanvas() {
         const height = element.offsetHeight;
         const travel = Math.max(0, height - view.height);
         const first = anchors.length;
-        const room = roomFor(element.dataset.side, wide, bar);
+        // The opening lies below the announcement too
+        const room = roomFor(element.dataset.side, wide, first ? bar : Math.max(bar, (top - 4) / view.height));
         shapes.forEach((shape, i) => anchors.push({ shape, room, at: Math.max(0, top + (shapes.length === 1 ? travel / 2 : (travel * (i + 0.5)) / shapes.length)) }));
         return { element, caption: element.querySelector<HTMLElement>("[data-caption]"), top, height, first, last: anchors.length - 1, reach: (height + view.height) / 2 };
       });
@@ -156,7 +157,9 @@ export default function FilmCanvas() {
       if (slow > 24 && ratio > 0.7) {
         slow = 0;
         ratio = Math.max(0.7, ratio * 0.75);
+        // A new size empties the canvas
         film.resize(view.width, view.height, ratio);
+        film.render(seconds);
       } else if (slow > 60) tired = true; // Then it only moves with the scrolling
       const moving = Math.abs(goal - shown) > 0 || intro < 1 || Math.abs(pointer.speed) > 0.002
         || Math.abs(pointer.x - pointer.atX) + Math.abs(pointer.y - pointer.atY) > 0.002;

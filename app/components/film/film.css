@@ -104,10 +104,17 @@ body:has(.film-page) :is(footer, aside[aria-label="Announcement"]) {
 [data-side="below"] .film-words > * {
   max-width: 52rem;
 }
+/* The opening starts below the announcement and the toolbar, so its end lies below the window */
+.film-opening .film-words {
+  padding-bottom: 9.5rem;
+}
 @media (width >= 56.25rem) {
   .film-words {
     justify-content: center;
     padding-bottom: 0;
+  }
+  .film-opening .film-words {
+    padding-bottom: 5rem;
   }
   [data-side="right"] .film-words {
     align-items: flex-end;

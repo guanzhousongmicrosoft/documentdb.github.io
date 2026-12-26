@@ -18,7 +18,7 @@ export type Sheet = {
   print: number;
   /** When the travelling light passes, 0 to 1. Below 0 it never does. */
   beat: number;
-  /** Turns around a vertical axis through this point, in radians a second */
+  /** Turns around a vertical axis through this point, in radians a second. Above 1 it sways instead, for flat shapes. */
   axis: Vec3;
   spin: number;
 };
@@ -515,7 +515,7 @@ function star(): Sheet[] {
         for (const side of [-1, 1]) {
           const puff = 0.12 + 0.62 * (1 - k ** 1.6);
           sheets.push(sheet([x, y, side * puff], [(2.0 * k) / count * 0.9, 0.24, 0.05], {
-            turn: along(edge, unit(add(cross([0, 0, 1], edge), [0, 0, side * 0.5]))), color: mix([1, 0.62, 0.1], [1, 0.8, 0.36], ring / 10), glow: 0.1, beat: ring / 10, spin: 0.35,
+            turn: along(edge, unit(add(cross([0, 0, 1], edge), [0, 0, side * 0.5]))), color: mix([1, 0.62, 0.1], [1, 0.8, 0.36], ring / 10), glow: 0.1, beat: ring / 10, spin: 1.5,
           }));
         }
       }

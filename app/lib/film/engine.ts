@@ -83,7 +83,7 @@ vec3 rotate(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.
 vec4 join(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); }
 void stand(float row, float pace, out vec3 at, out vec4 turn, out vec3 size, out vec4 tint, out float glow) {
   vec4 p = place(row, 0); vec4 s = place(row, 2); vec4 axis = place(row, 4);
-  float angle = axis.w * seconds;
+  float angle = axis.w > 1.0 ? 0.6 * sin((axis.w - 1.0) * seconds) : axis.w * seconds;
   vec4 spin = vec4(0.0, sin(angle * 0.5), 0.0, cos(angle * 0.5));
   at = rotate(spin, p.xyz - axis.xyz) + axis.xyz;
   turn = join(spin, place(row, 1));
