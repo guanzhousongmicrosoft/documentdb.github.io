@@ -39,6 +39,8 @@ describe('AI page', () => {
     expect(startStep(choices)).toContain("USERNAME='admin'");
     expect(startStep(choices)).toContain("PASSWORD='k7mpx2qa9rtw4hzd'");
     expect(storeStep(choices)).toContain('mongodb://admin:k7mpx2qa9rtw4hzd@localhost:10260');
+    // Like every other sample: the server does not recognize a write that a driver sends again
+    expect(storeStep(choices)).toContain('retryWrites=False');
   });
 
   it('names the file, the command that runs it, and what it prints', () => {

@@ -52,6 +52,12 @@ describe('agent landing page', () => {
     expect(html).toMatch(/href="\/preview\/docs\/getting-started\/" data-campaign-link="primary"/);
     expect(html).toMatch(/href="\/preview\/packages\/" data-campaign-link="secondary"/);
   });
+
+  it('has a way on for an app that runs on MongoDB', async () => {
+    const { html } = await render('/preview');
+    expect(html).toContain('href="/preview/#check"');
+    expect(html).toContain('href="/preview/docs/getting-started/move-from-mongodb/"');
+  });
 });
 
 describe('site navigation', () => {

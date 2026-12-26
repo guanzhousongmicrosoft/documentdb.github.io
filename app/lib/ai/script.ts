@@ -19,7 +19,10 @@ export const startStep = (choices: Choices) => startCommand(choices).text;
 export const storeStep = (choices: Choices) => `import ollama
 from pymongo import MongoClient
 
-client = MongoClient("${connectionString(choices).text}")
+client = MongoClient(
+    "${connectionString(choices).text}",
+    retryWrites=False,  # DocumentDB would apply a repeated write twice
+)
 db = client.notes_demo
 
 def embed(text):

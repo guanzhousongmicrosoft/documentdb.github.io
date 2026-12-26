@@ -35,30 +35,36 @@ export default function LandingPage() {
             <h2 id="inside" className="t-title xl:text-[2.75rem]">Documents on&nbsp;top, PostgreSQL underneath</h2>
             <div className="mt-5 max-w-[36rem] space-y-4 text-pretty text-ink-2">
               <p>
-                Document databases keep profiles, product catalogs and AI records close to the application&apos;s data model.
-                Nested fields and changing attributes do not need a table for every shape.
+                An app that runs on MongoDB keeps its driver and its queries. They reach a gateway that speaks the MongoDB
+                wire protocol, and the documents are kept in PostgreSQL.
               </p>
+              <p>DocumentDB has an MIT license and runs where you choose: on your computer, on your servers, or in Kubernetes.</p>
               <p>
-                DocumentDB combines BSON documents and selected compatible driver operations with PostgreSQL&apos;s mature
-                database foundation and an MIT license. Start locally, test real queries and compatibility, then choose
-                self-hosting or managed operations.
-              </p>
-              <p>
-                <a href={withBasePath("/why-document-databases/")} className="link">Why are there so many document databases?</a>
+                <a href={withBasePath("/why-document-databases/")} className="link">Why move to DocumentDB?</a>
               </p>
             </div>
           </Stack>
         </div>
       </section>
 
-      <section aria-labelledby="yourself" className="wrap py-16 lg:py-24">
-        <h2 id="yourself" className="t-heading">Set it up yourself</h2>
-        <p className="mt-2 max-w-[36rem] text-pretty text-ink-2">No agent needed. Run one command with Docker, or install the Linux packages.</p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <a href={withBasePath("/docs/getting-started/")} data-campaign-link="primary" className="btn-quiet">Get it running</a>
-          <a href={withBasePath("/packages/")} data-campaign-link="secondary" className="link inline-flex min-h-11 items-center">Choose your deployment</a>
-        </div>
-      </section>
+      <div className="wrap grid gap-x-16 gap-y-14 py-16 lg:grid-cols-2 lg:py-24">
+        <section aria-labelledby="move">
+          <h2 id="move" className="t-heading">Already have an app on MongoDB?</h2>
+          <p className="mt-2 max-w-[36rem] text-pretty text-ink-2">Find the lines that DocumentDB would refuse before you move anything. Your code stays in your browser.</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a href={withBasePath("/#check")} className="btn-quiet">Check your app</a>
+            <a href={withBasePath("/docs/getting-started/move-from-mongodb/")} className="link inline-flex min-h-11 items-center">See how to move</a>
+          </div>
+        </section>
+        <section aria-labelledby="yourself">
+          <h2 id="yourself" className="t-heading">Set it up yourself</h2>
+          <p className="mt-2 max-w-[36rem] text-pretty text-ink-2">No agent needed. Run one command with Docker, or install the Linux packages.</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a href={withBasePath("/docs/getting-started/")} data-campaign-link="primary" className="btn-quiet">Get it running</a>
+            <a href={withBasePath("/packages/")} data-campaign-link="secondary" className="link inline-flex min-h-11 items-center">Choose your deployment</a>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
