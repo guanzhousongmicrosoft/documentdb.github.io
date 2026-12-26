@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../blogs/assets/tokens.css";
+@import "../blogs/assets/prose.css" layer(components);
 
 @theme inline {
   --color-paper: var(--paper);

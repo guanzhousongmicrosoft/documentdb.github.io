@@ -59,7 +59,9 @@
       "title": "Get help",
       "links": [
         { "label": "Discord", "href": "https://discord.gg/vH7bYu524D" },
-        { "label": "GitHub issues", "href": "https://github.com/documentdb/documentdb/issues" }
+        { "label": "GitHub issues", "href": "https://github.com/documentdb/documentdb/issues" },
+        { "label": "Report a vulnerability", "href": "https://github.com/documentdb/documentdb/security/policy" },
+        { "label": "Contribute", "href": "https://github.com/documentdb/documentdb/blob/main/CONTRIBUTING.md" }
       ]
     }
   ]

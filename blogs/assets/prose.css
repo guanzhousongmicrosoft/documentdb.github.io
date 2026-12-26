@@ -1,0 +1,214 @@
+/*
+ * Long-form reading, shared by the documentation, the articles in the app, and
+ * the Jekyll posts. Put .prose on the element whose children are the text.
+ * Tables and code may use the full width of the column; text keeps to a
+ * comfortable measure.
+ */
+.prose {
+  --measure: 44rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+.prose > * {
+  max-width: var(--measure);
+}
+.prose > :is(pre, figure, .wide, .example, .table-scroll) {
+  max-width: none;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose :is(p, ul, ol, dl) {
+  margin-block: 1.125rem;
+  text-wrap: pretty;
+}
+.prose :is(h1, h2, h3) {
+  font-family: var(--font-headline), Georgia, serif;
+  font-weight: 700;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.prose h1 {
+  margin-block: 0 1.25rem;
+  font-size: clamp(min(2rem, 10vw), 1.4rem + 2.2vw, 3rem);
+  line-height: 1.06;
+  letter-spacing: -0.024em;
+}
+.prose h2 {
+  margin-block: 3.25rem 1rem;
+  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 1.875rem);
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+.prose h3 {
+  margin-block: 2.25rem 0.625rem;
+  font-size: 1.3125rem;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+.prose h4 {
+  margin-block: 1.75rem 0.375rem;
+  font-weight: 700;
+}
+.prose :is(h2, h3, h4) + * {
+  margin-top: 0;
+}
+.prose h1 + p {
+  font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.prose a:not([class]) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+.prose a:not([class]):active {
+  color: var(--accent-press);
+}
+@media (hover: hover) {
+  .prose a:not([class]):hover {
+    text-decoration-color: currentColor;
+  }
+}
+.prose strong {
+  font-weight: 700;
+}
+
+.prose ul {
+  padding-left: 1.375rem;
+  list-style: disc;
+}
+.prose ol {
+  padding-left: 1.625rem;
+  list-style: decimal;
+}
+.prose li {
+  margin-block: 0.4375rem;
+  padding-left: 0.25rem;
+}
+.prose li::marker {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.prose li > :is(ul, ol) {
+  margin-block: 0.4375rem;
+}
+.prose li > p {
+  margin-block: 0.4375rem;
+}
+
+.prose :is(code, kbd, samp) {
+  font-family: var(--font-code), ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9375em;
+  font-variant-ligatures: none;
+}
+.prose :not(pre) > :is(code, kbd, samp) {
+  padding: 0.0625em 0.3125em;
+  border-radius: 0.25rem;
+  background: var(--sunken);
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--sunken);
+  overflow-x: auto;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.prose pre code {
+  font-size: inherit;
+}
+
+.prose blockquote {
+  margin-block: 1.75rem;
+  padding-left: 1.375rem;
+  color: var(--ink-2);
+}
+.prose hr {
+  margin-block: 3rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+.prose figure {
+  margin-block: 2rem;
+}
+.prose figcaption {
+  margin-top: 0.75rem;
+  max-width: var(--measure);
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+/* A remark set apart from the text. Its first line names what kind it is. */
+.note {
+  margin-block: 1.75rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--sunken);
+}
+.note > :first-child,
+.note > .note-title + * {
+  margin-top: 0;
+}
+.note > :last-child {
+  margin-bottom: 0;
+}
+.note :is(code, kbd, samp) {
+  background: var(--paper);
+}
+.note > .note-title {
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+.note[data-kind="warning"] .note-title,
+.note[data-kind="important"] .note-title {
+  color: var(--warn);
+}
+.note[data-kind="caution"] .note-title {
+  color: var(--danger);
+}
+
+/* Tables: rules between rows, no boxes and no stripes. Wide ones scroll inside their own frame. */
+.table-scroll {
+  margin-block: 1.75rem;
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: left;
+}
+.table :is(th, td) {
+  padding: 0.75rem 1.5rem 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+.table thead th {
+  border-bottom-color: var(--control);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  vertical-align: bottom;
+}
+.table tbody th {
+  font-weight: 700;
+}
