@@ -1,5 +1,6 @@
 import { print, type Token } from "../../lib/playground/print";
 import type { Field, SampleDetails } from "./details";
+import { inline, type Option } from "./gallery";
 
 const LINE = 46;
 
@@ -9,16 +10,19 @@ const valueOf = ({ value, dimensions }: Field): Token[] =>
     : [{ kind: "mark", text: "[ " }, { kind: "comment", text: `${dimensions.toLocaleString("en-US")} numbers` }, { kind: "mark", text: " ]" }];
 
 /** One document from the data a sample ships with. The fields behind the chosen filter are marked. */
-export default function SampleDocument({ details, shows }: { details: SampleDetails; shows: string }) {
+export default function SampleDocument({ details, chosen }: { details: SampleDetails; chosen?: Option }) {
+  const isMarked = (field: Field) => chosen !== undefined && field.shows !== undefined && field.shows.includes(chosen.id);
+  const marks = details.fields.filter(isMarked).length;
   return (
     <figure className="min-w-0">
       <figcaption className="text-[0.9375rem] text-ink-2">
         One document from <span className="font-mono text-[0.875rem]">{details.collection}</span>
+        {marks > 0 && `, with the ${marks === 1 ? "field" : "fields"} behind ${inline(chosen!.label)} marked`}
       </figcaption>
       <pre className="code mt-2 whitespace-pre-wrap text-[0.875rem] [overflow-wrap:anywhere]">
         <span className="tok-mark block">{"{"}</span>
         {details.fields.map((field) => {
-          const marked = shows !== "" && field.shows?.includes(shows);
+          const marked = isMarked(field);
           return (
             <span
               key={field.key}

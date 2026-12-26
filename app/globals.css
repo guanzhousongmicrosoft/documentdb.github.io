@@ -95,10 +95,11 @@
 
   /* Page frame: one content width and one gutter everywhere */
   .wrap {
+    --gutter: clamp(1rem, 4vw, 2.5rem);
     width: 100%;
     max-width: 84rem;
     margin-inline: auto;
-    padding-inline: clamp(1rem, 4vw, 2.5rem);
+    padding-inline: var(--gutter);
   }
 
   /* Four headline sizes, all in the slab */
@@ -113,16 +114,16 @@
   }
   .t-display {
     font-weight: 700;
-    /* 9.8vw keeps the home page headline on three lines down to 320px */
-    font-size: max(1.5rem, min(9.8vw, 1rem + 5.4vw, 5.25rem));
-    line-height: 1;
-    letter-spacing: -0.03em;
+    /* 9.8vw keeps "document database," on one line of the home page down to 320px */
+    font-size: max(1.5rem, min(9.8vw, 1.1rem + 4vw, 4.5rem));
+    line-height: 1.04;
+    letter-spacing: -0.025em;
   }
   .t-title {
     font-weight: 700;
-    font-size: clamp(min(2.125rem, 11vw), 1.2rem + 3.2vw, 3.75rem);
-    line-height: 1.04;
-    letter-spacing: -0.026em;
+    font-size: min(9.5vw, clamp(2rem, 1.25rem + 2.4vw, 3.25rem));
+    line-height: 1.08;
+    letter-spacing: -0.02em;
   }
   .t-heading {
     font-weight: 700;
@@ -215,6 +216,14 @@
     /* iOS zooms into anything smaller */
     font-size: 1rem;
   }
+  /* The browser's own arrow touches the edge. This grey has enough contrast in light and dark. */
+  @media not (forced-colors: active) {
+    select.input {
+      padding-right: 2.5rem;
+      appearance: none;
+      background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23777f8c' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 8 4.5 4.5L14.5 8'/%3E%3C/svg%3E") no-repeat right 0.625rem center / 1.25rem;
+    }
+  }
   .input::placeholder {
     color: var(--ink-3);
     opacity: 1;
@@ -260,30 +269,50 @@
     }
   }
 
-  /* The field of documents. Its height follows the same column steps as columnsFor(). */
+  /* The field of documents. Its steps are the ones of columnsFor(). */
+  .field-frame {
+    container-type: inline-size;
+  }
   .field {
     position: relative;
-    container-type: inline-size;
   }
   .field-space {
     aspect-ratio: 36 / 28;
   }
+  /* A dot of the key, as big as the same dot in the field */
+  .field-size {
+    --pitch: calc(100cqw / 36);
+    width: calc(var(--size) * 2 * var(--pitch));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--dot);
+    forced-color-adjust: none;
+  }
   @container (min-width: 500px) {
     .field-space {
       aspect-ratio: 48 / 21;
+    }
+    .field-size {
+      --pitch: calc(100cqw / 48);
     }
   }
   @container (min-width: 720px) {
     .field-space {
       aspect-ratio: 56 / 18;
     }
+    .field-size {
+      --pitch: calc(100cqw / 56);
+    }
   }
   @container (min-width: 1040px) {
     .field-space {
       aspect-ratio: 72 / 14;
     }
+    .field-size {
+      --pitch: calc(100cqw / 72);
+    }
   }
-  /* The canvas reaches past the grid, so the drum and the magnified dots have room */
+  /* The canvas reaches past the grid, so the drum has room */
   .field-canvas {
     position: absolute;
     left: 0;
@@ -293,90 +322,108 @@
     pointer-events: none;
   }
 
-  /* Scroll story: the drawing stays put while the text moves past it */
-  .stack-stage {
-    position: sticky;
-    top: 3.875rem;
-    z-index: 1;
-    height: 46svh;
-    background: var(--sunken);
+  /* The stack: one drawing with an explanation beside each drum */
+  .stack-figure {
+    /* As large as the window allows, so that the whole stack is in view */
+    --size: clamp(20.5rem, (100svh - 9rem) / 1.9, 23rem);
+    --lead: 3rem;
+    display: grid;
+    grid-template-columns: var(--size) minmax(0, 22rem);
+    column-gap: var(--lead);
   }
-  .stack-step {
-    display: flex;
-    align-items: center;
-    min-height: 50svh;
+  .stack-canvas {
+    width: calc(var(--size) + 6px);
+    height: calc(var(--size) * var(--stack-height) + 6px);
+    margin: -3px;
   }
-  .stack-start {
-    min-height: 8svh;
+  .stack-layers {
+    display: grid;
+    grid-template-rows: repeat(3, minmax(calc(var(--size) * var(--stack-pitch)), auto)) auto;
+    align-content: start;
+    /* The first line of each explanation is level with the middle of its wall */
+    padding-top: calc(var(--size) * var(--stack-first) - 0.8125rem);
   }
-  .stack-text {
-    min-width: 0;
-    max-width: 26rem;
+  .stack-layer {
+    position: relative;
   }
-  @media (min-width: 64rem) {
-    .stack {
+  .stack-layer::before {
+    content: "";
+    position: absolute;
+    top: 0.8125rem;
+    right: calc(100% + 0.75rem);
+    width: calc(var(--lead) - 0.75rem);
+    height: 1px;
+    background: var(--control);
+  }
+  .stack-layer[data-here]::before {
+    height: 2px;
+    background: var(--accent);
+  }
+  .stack-drum {
+    display: none;
+  }
+  /* The drawing has the code on its walls, where only sighted people can read it */
+  .stack-code {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Phones, and pages without scripts, get a small drum per explanation instead */
+  @media (width < 48rem), (scripting: none) {
+    .stack-canvas {
+      display: none;
+    }
+    .stack-figure,
+    .stack-layers {
+      display: block;
+      max-width: 36rem;
+      padding-top: 0;
+    }
+    .stack-layer {
       display: grid;
+      grid-template-columns: min(6.75rem, 26vw) minmax(0, 1fr);
+      column-gap: min(1.5rem, 5vw);
     }
-    .stack-stage,
-    .stack-steps {
-      grid-area: 1 / 1;
+    .stack-layer:not(:last-child) {
+      padding-bottom: 2rem;
     }
-    .stack-stage {
-      align-self: start;
-      height: calc(100svh - 3.875rem);
-      background: none;
-      z-index: 0;
+    /* A line runs down behind the drums to the last one */
+    .stack-layer::before {
+      top: 1rem;
+      bottom: -1rem;
+      left: min(3.375rem, 13vw);
+      width: 1.75px;
+      height: auto;
+      translate: -50%;
+      background: var(--ink);
     }
-    .stack-steps {
+    .stack-layer:last-child::before {
+      content: none;
+    }
+    .stack-drum {
       position: relative;
-      pointer-events: none;
+      display: block;
+      width: 100%;
     }
-    .stack-text {
-      pointer-events: auto;
-    }
-    .stack-step {
-      min-height: 68svh;
-    }
-    .stack-start {
-      min-height: 60svh;
-    }
-    .stack-step:last-child {
-      min-height: calc(100svh - 3.875rem);
+    .stack-code {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      white-space: pre-wrap;
     }
   }
-  /* A drawing that stays put leaves no room for the text on a phone held
-     sideways or at 400% zoom, so there it stands above the text, complete. */
-  @media (max-height: 30rem) {
-    .stack {
+  /* A phone set to very large text: the words need the whole width */
+  @media (width < 14rem) {
+    .stack-layer {
       display: block;
     }
-    .stack-stage {
-      position: relative;
-      top: 0;
-      height: 24rem;
-    }
-    .stack-step,
-    .stack-step:last-child {
-      min-height: 0;
-      padding-bottom: 2.5rem;
-    }
-    .stack-start {
+    .stack-drum,
+    .stack-layer::before {
       display: none;
-    }
-  }
-  @media (scripting: none) {
-    .stack-stage,
-    .stack-start {
-      display: none;
-    }
-    .stack-steps {
-      padding-top: 3.5rem;
-      padding-bottom: 3rem;
-    }
-    .stack-step,
-    .stack-step:last-child {
-      min-height: 0;
-      padding-bottom: 2.5rem;
     }
   }
 

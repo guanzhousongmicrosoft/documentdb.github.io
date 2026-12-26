@@ -1,5 +1,7 @@
 /* The map stretches to its space. Dots and lines keep their size, because their strokes do not scale. */
 .map {
+  /* One unit of the map's height */
+  --unit: calc(102cqw / 560);
   position: relative;
   aspect-ratio: 1 / 1.02;
 }
@@ -73,17 +75,31 @@
   font-weight: 700;
   white-space: nowrap;
   /* The full question is in the field and in the code */
-  max-width: 19rem;
+  max-width: min(19rem, 75cqw);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.left {
+.words[data-side="left"] {
   left: auto;
   right: 14px;
+}
+.words[data-side="above"] {
+  left: 0;
+  translate: calc(-50% + var(--shift, 0px)) calc(-100% - 11px - var(--gap) * var(--unit));
+}
+.words[data-side="below"] {
+  left: 0;
+  translate: calc(-50% + var(--shift, 0px)) calc(11px + var(--gap) * var(--unit));
+}
+
+/* The last question has no answer, so what still shows is an older one */
+.map[data-stale] .answer {
+  opacity: 0.4;
 }
 
 @container (min-width: 600px) {
   .map {
+    --unit: calc(100cqw / 880);
     aspect-ratio: 880 / 560;
   }
   .dots {

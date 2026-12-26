@@ -37,7 +37,8 @@
   opacity: 1;
 }
 
-/* The app moves across the edge of the Kubernetes cluster when the service type changes */
+/* The app moves across the edge of the Kubernetes cluster when the service type changes.
+   On a phone it starts close to the edge, so that its line to the service stays visible. */
 .stage {
   container-type: inline-size;
 }
@@ -45,11 +46,11 @@
   transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .app[data-outside="false"] {
-  transform: translate(clamp(0.625rem, 5cqw, 3rem), 5.5rem);
+  transform: translate(clamp(0.5rem, 5cqw - 0.5rem, 3rem), 5.5rem);
 }
 /* The line to the service starts under the app, whatever the width */
 .inside {
-  left: calc(clamp(0.625rem, 5cqw, 3rem) + 1.5rem);
+  left: calc(clamp(0.5rem, 5cqw - 0.5rem, 3rem) + 1.5rem);
 }
 .app[data-outside="true"] {
   transform: translate(calc(50cqw - 50%), 0);

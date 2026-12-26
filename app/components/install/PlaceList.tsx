@@ -1,9 +1,18 @@
 import { places, type Place } from "./places";
+import { useEarlyChoice } from "./useEarlyChoice";
+
+type Props = {
+  value: Place;
+  onChange: (place: Place) => void;
+  /** Told of a place that was chosen before the page had started */
+  onEarlyChoice: (place: Place) => void;
+};
 
 /** One question, five answers */
-export default function PlaceList({ value, onChange }: { value: Place; onChange: (place: Place) => void }) {
+export default function PlaceList({ value, onChange, onEarlyChoice }: Props) {
+  const group = useEarlyChoice(value, (early) => onEarlyChoice(early as Place));
   return (
-    <fieldset className="min-w-0 max-w-[27rem] noscript:hidden">
+    <fieldset ref={group} className="min-w-0 max-w-[27rem] noscript:hidden">
       <legend className="t-heading">Where will it run?</legend>
       <div className="-mx-3 mt-4 sm:-mx-4">
         {places.map(({ id, name, when }) => (

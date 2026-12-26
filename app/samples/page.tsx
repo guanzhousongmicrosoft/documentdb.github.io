@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import CommandSnippet from "../components/CommandSnippet";
 import NavAnchor from "../components/NavAnchor";
 import { describe } from "../components/samples/gallery";
-import SampleGallery from "../components/samples/SampleGallery";
-import SampleList from "../components/samples/SampleList";
+import SampleGallery, { GalleryView } from "../components/samples/SampleGallery";
 import { samples } from "../data/samples";
 import { getMetadata } from "../services/metadataService";
 
@@ -13,6 +12,7 @@ export const metadata = getMetadata({
   title: "Samples Gallery | DocumentDB",
   description: "Finished apps built with DocumentDB that you can clone and run, in Python, Node.js, and TypeScript.",
   path: "/samples/",
+  extraKeywords: ["samples", "examples", "vector search", "RAG", "Python", "Node.js", "TypeScript"],
 });
 
 export default function SamplesPage() {
@@ -33,18 +33,8 @@ export default function SamplesPage() {
       </div>
 
       <div className="mt-12 lg:mt-16">
-        <Suspense
-          fallback={
-            // The whole list, for the exported page and for visitors without JavaScript
-            <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-              <noscript><p className="text-[0.9375rem] text-ink-2">Filters need JavaScript. This is the full list.</p></noscript>
-              <div className="min-w-0 lg:col-start-2">
-                <p className="flex min-h-11 items-center">All {entries.length} samples</p>
-                <SampleList entries={entries} />
-              </div>
-            </div>
-          }
-        >
+        {/* The whole list, for the exported page and for visitors without JavaScript */}
+        <Suspense fallback={<GalleryView entries={entries} />}>
           <SampleGallery entries={entries} />
         </Suspense>
       </div>

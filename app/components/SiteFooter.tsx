@@ -1,8 +1,5 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 // The Jekyll layout renders the same file
 import footer from "../../blogs/_data/footer.json";
 import { withBasePath } from "../services/sitePath";
@@ -12,25 +9,10 @@ const siteMap: { title: string; links: SiteLink[] }[] = footer.columns;
 const { copyright, policies } = footer;
 
 export default function SiteFooter() {
-  // The campaign page is always dark and fits one screen, so it keeps only the legal line
-  const isLandingPage = usePathname()?.startsWith("/campaigns/landing");
-  if (isLandingPage) {
-    return (
-      <footer className="border-t border-neutral-700 bg-neutral-900">
-        <div className="px-4 py-4 text-center">
-          <p className="text-sm text-neutral-400">
-            {copyright} {policies}{" "}
-            <a href="https://lfprojects.org" className="underline underline-offset-2">https://lfprojects.org</a>.
-          </p>
-        </div>
-      </footer>
-    );
-  }
-
   return (
     <footer className="no-print border-t border-rule bg-sunken text-[0.9375rem]">
       <div className="wrap py-14 lg:py-20">
-        <nav aria-label="Site map" className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-6 gap-y-9 sm:grid-cols-3 lg:grid-cols-6">
+        <nav id="site-map" aria-label="Site map" className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-6 gap-y-9 sm:grid-cols-3 lg:grid-cols-6">
           {siteMap.map(({ title, links }) => {
             const id = `site-map-${title.toLowerCase().replace(" ", "-")}`;
             return (

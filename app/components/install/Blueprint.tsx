@@ -322,10 +322,10 @@ const captions: Record<Place, (props: Props) => ReactNode> = {
 /** What exists once the steps are done: who connects, through which port, and where the data is */
 export default function Blueprint(props: Props) {
   return (
-    <figure className="@container min-w-0 noscript:max-w-[52rem] noscript:lg:col-span-2">
+    <figure className="@container min-w-0 max-w-[46rem]">
       <Drawing layout="wide" {...props} />
       <Drawing layout="tall" {...props} />
-      <figcaption className="mt-5 max-w-[46rem] text-[0.9375rem] leading-normal text-pretty text-ink-2">
+      <figcaption className="mt-4 text-[0.9375rem] leading-normal text-pretty text-ink-2">
         {captions[props.place](props)}
       </figcaption>
     </figure>

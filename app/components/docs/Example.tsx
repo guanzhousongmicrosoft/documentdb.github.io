@@ -20,6 +20,13 @@ type Props = {
 const PADDING = "px-4 pt-4 pb-4 sm:px-5";
 const PATIENCE = 250;
 
+/** Sample documents and printed output longer than this show their first lines only. Commands and queries always show whole. */
+const LONGEST = 16;
+const FOLDED_NAMES = new Set(["JSON", "output", "text"]);
+
+/** Set on a Run button by the script in DocsPage.tsx, when it was pressed before the page had started */
+type EarlyButton = HTMLButtonElement & { early?: boolean };
+
 /** True once `active` has lasted long enough to be worth a message */
 function useLasting(active: boolean) {
   const [lasting, setLasting] = useState(false);
@@ -57,8 +64,7 @@ function CopyButton({ name, read, say }: { name: string; read: () => string; say
       title={`Copy the ${name}`}
       className="group absolute top-1 right-1.5 grid size-11 place-items-center rounded-lg text-ink-2 hover:text-ink noscript:hidden print:hidden"
     >
-      {/* Covers the end of the first line only, though the button itself is larger */}
-      <span className="grid size-7 place-items-center rounded-md bg-sunken group-hover:bg-raised group-active:bg-raised pointer-fine:size-8">
+      <span className="grid size-8 place-items-center rounded-md group-hover:bg-raised group-active:bg-raised">
         <Icon name={copied ? "check" : "copy"} className={copied ? "h-5 w-5 text-ok" : "h-5 w-5"} />
       </span>
     </button>
@@ -80,6 +86,11 @@ export default function Example({ html, name, scrolls, setup }: Props) {
   const original = useRef("");
   const id = useId();
   const slow = useLasting(busy);
+  const frame = useRef<HTMLDivElement>(null);
+  const [unfolded, setUnfolded] = useState(false);
+  const lines = html.split("\n").length;
+  const long = lines > LONGEST && FOLDED_NAMES.has(name);
+  const folded = long && !unfolded;
 
   const say = (message: string) => setSaid(({ count }) => ({ text: message, count: count + 1 }));
   const read = () => text ?? code.current?.textContent ?? "";
@@ -109,6 +120,18 @@ export default function Example({ html, name, scrolls, setup }: Props) {
     }
   };
 
+  // A press that came before this component could hear it still counts
+  useEffect(() => {
+    const button = runButton.current as EarlyButton | null;
+    if (button?.early) button.click();
+  }, []);
+
+  const toggleFold = () => {
+    setUnfolded(folded);
+    // Closing a long block from its end would leave the reader far below it
+    if (!folded) requestAnimationFrame(() => frame.current?.scrollIntoView({ block: "nearest" }));
+  };
+
   const toggleEditing = () => {
     if (text === null) {
       original.current = read();
@@ -130,7 +153,7 @@ export default function Example({ html, name, scrolls, setup }: Props) {
 
   const toggle = text === null ? "Change it" : "Back to the original";
   return (
-    <div className="example relative my-6 min-w-0 rounded-[14px] bg-sunken text-ink has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent forced-colors:border [:is(h2,h3,h4)+&]:mt-0">
+    <div ref={frame} className="example relative scroll-mt-20 my-6 min-w-0 rounded-[14px] bg-sunken text-ink has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent forced-colors:border [:is(h2,h3,h4)+&]:mt-0">
       {session && text !== null ? (
         <session.Editor
           value={text}
@@ -144,19 +167,36 @@ export default function Example({ html, name, scrolls, setup }: Props) {
       ) : (
         <pre
           {...(scrolls ? { tabIndex: 0, role: "group", "aria-label": name } : {})}
-          className={`code tok-mark m-0 overflow-x-auto rounded-[14px] bg-transparent text-[0.875rem] sm:text-[0.9375rem] print:whitespace-pre-wrap ${PADDING}`}
+          className={`code tok-mark m-0 overflow-x-auto rounded-[14px] bg-transparent text-[0.875rem] sm:text-[0.9375rem] print:whitespace-pre-wrap ${PADDING} ${
+            folded ? "max-h-[calc(1rem+19.2em)] overflow-y-hidden mask-b-from-[calc(100%-4rem)] print:max-h-none print:mask-none noscript:max-h-none noscript:mask-none" : ""}`}
         >
           {/* The space at the end lets the longest line scroll clear of the button */}
-          <code ref={code} className="inline-block min-w-full pr-12 text-[length:inherit]" dangerouslySetInnerHTML={{ __html: html }} />
+          <code ref={code} className="inline-block min-w-full pr-12 text-[length:inherit] print:block" dangerouslySetInnerHTML={{ __html: html }} />
         </pre>
       )}
+      {/* Code that runs under the button fades out before it, and does not come back on its other side */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 h-[2.4375rem] w-19 rounded-tr-[14px] bg-sunken mask-l-from-[calc(100%-1.5rem)] noscript:hidden print:hidden"
+      />
       <CopyButton name={name} read={read} say={say} />
+
+      {long && (
+        <button
+          type="button"
+          onClick={toggleFold}
+          className="mx-4 mb-2 inline-flex min-h-11 items-center text-[0.9375rem] font-semibold text-accent decoration-1 underline-offset-4 hover:underline sm:mx-5 noscript:hidden print:hidden"
+        >
+          {folded ? `Show all ${lines} lines` : "Show fewer lines"}
+        </button>
+      )}
 
       {setup !== undefined && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 pb-4 sm:px-5 noscript:hidden print:hidden">
           <button
             ref={runButton}
             type="button"
+            data-run=""
             onClick={() => run()}
             aria-label={failed ? undefined : `Run the ${name}`}
             aria-disabled={busy}

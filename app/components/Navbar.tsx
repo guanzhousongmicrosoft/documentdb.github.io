@@ -20,7 +20,10 @@ const iconLinks: NavIconLink[] = nav.icons;
 const barLink =
   "relative flex min-h-11 items-center gap-1 rounded-md px-2.5 text-[1rem] font-medium text-ink-2 hover:text-ink "
   + "aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2.5 "
-  + "aria-[current=page]:after:-bottom-[0.5625rem] aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-accent";
+  + "aria-[current=page]:after:-bottom-[0.5625rem] aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-accent "
+  // A menu holds the current page, but is not a page itself
+  + "data-current:text-ink data-current:after:absolute data-current:after:inset-x-2.5 "
+  + "data-current:after:-bottom-[0.5625rem] data-current:after:h-0.5 data-current:after:bg-accent";
 const menuRow =
   "flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-[1rem] text-ink hover:bg-sunken aria-[current=page]:font-semibold";
 
@@ -47,7 +50,6 @@ function fitToViewport(menu: HTMLDivElement | null) {
 
 export default function Navbar() {
   const pathname = usePathname();
-  const isLandingPage = pathname === "/campaigns/landing" || pathname === "/campaigns/landing/";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuPathname, setMenuPathname] = useState(pathname);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -61,7 +63,6 @@ export default function Navbar() {
   if (menuPathname !== pathname) {
     setMenuPathname(pathname);
     setIsMenuOpen(false);
-    if (isLandingPage) setOpenGroup(null);
   }
 
   useEffect(() => {
@@ -94,10 +95,15 @@ export default function Navbar() {
     };
   }, [openGroup]);
 
-  if (isLandingPage) return null;
-
   return (
-    <nav aria-label="Primary" className="toolbar no-print sticky top-0 z-50 border-b border-rule [@media(max-height:20rem)]:relative">
+    <nav
+      aria-label="Primary"
+      onBlur={(event) => {
+        // Past its last link the focus would go on behind the open menu
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu();
+      }}
+      className="toolbar no-print sticky top-0 z-50 border-b border-rule [@media(max-height:20rem)]:relative"
+    >
       <div className="wrap flex h-[3.875rem] items-center gap-3">
         <Link href="/" onClick={closeMenu} className="mr-2 max-[11rem]:mr-0 flex min-h-11 shrink-0 items-center gap-2 font-display text-[1.3125rem] font-bold tracking-tight text-ink xl:mr-5">
           <Image
@@ -119,10 +125,11 @@ export default function Navbar() {
             }
             const id = groupId(item.label);
             const isOpen = openGroup === item.label;
+            const holdsCurrent = item.items.some((link) => isCurrent(pathname, link.href));
             return (
               <div
                 key={item.label}
-                className="relative"
+                className="relative noscript:hidden"
                 onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget)) {
                     setOpenGroup((current) => (current === item.label ? null : current));
@@ -135,9 +142,11 @@ export default function Navbar() {
                   aria-expanded={isOpen}
                   aria-controls={id}
                   onClick={() => setOpenGroup(isOpen ? null : item.label)}
+                  data-current={holdsCurrent || undefined}
                   className={barLink}
                 >
                   {item.label}
+                  {holdsCurrent && <span className="sr-only">, holds the current page</span>}
                   <Icon name="chevron" className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
                 </button>
                 {/* Rendered while closed so crawlers still see the links */}
@@ -168,10 +177,12 @@ export default function Navbar() {
               </NavAnchor>
             ))}
           </div>
+          {/* Without scripts no menu opens, but the footer has the same links */}
+          <a href="#site-map" className="hidden min-h-11 items-center rounded-md px-2 font-medium noscript:max-lg:flex">Pages</a>
           <button
             ref={menuButton}
             type="button"
-            className="-mr-2.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink lg:hidden"
+            className="-mr-2.5 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink lg:hidden noscript:hidden"
             aria-expanded={isMenuOpen}
             aria-controls="mobile-navigation"
             aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}

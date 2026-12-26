@@ -5,7 +5,7 @@ import { githubHeadingAnchor, headingAnchor } from "../../lib/docsAnchors";
 
 export type PageHeading = { level: 2 | 3; title: string; id: string };
 
-const textOf = (node: Nodes): string => {
+export const textOf = (node: Nodes): string => {
   if ("value" in node) return node.value;
   return "children" in node ? node.children.map(textOf).join("") : "";
 };

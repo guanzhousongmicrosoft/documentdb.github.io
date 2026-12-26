@@ -1,12 +1,13 @@
-import type { Element } from "hast";
 import Link from "next/link";
-import { Fragment, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { isValidElement, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { resolveMarkdownLink } from "../lib/markdownLinks";
 import { withBasePath } from "../services/sitePath";
 import Code from "./Code";
+import Breakable from "./docs/Breakable";
 import remarkDocs from "./docs/remarkDocs";
+import tables from "./docs/table.module.css";
 
 type MarkdownProps = {
   content: string;
@@ -49,37 +50,32 @@ function CodeBlock({ children, page }: { children: ReactNode; page: string }) {
 
 const longestWholeCode = 24;
 
-/** Short names stay in one piece unless the text is very large. Long paths and signatures break where their parts meet. */
+/** Short names stay in one piece unless the text is very large. Long ones break where their parts meet. */
 function InlineCode({ children }: { children?: ReactNode }) {
   if (typeof children !== "string") return <code>{children}</code>;
   if (children.length <= longestWholeCode) return <code className="min-[20rem]:whitespace-nowrap">{children}</code>;
-  return (
-    <code>
-      {children.split(/(?<=[(/=@])(?![(/=@])/).map((part, index) => <Fragment key={index}>{index ? <wbr /> : null}{part}</Fragment>)}
-    </code>
-  );
+  return <code><Breakable>{children}</Breakable></code>;
 }
 
-const manyColumns = 5;
+type TableProps = ComponentProps<"table"> & ExtraProps & { "data-form"?: string };
 
-/** A table with many columns keeps room for sentences and scrolls inside its frame, also by keyboard */
-function Table({ children, node }: { children?: ReactNode } & ExtraProps) {
-  const cells = (parent?: Element) => (parent?.children ?? []).filter((child): child is Element => child.type === "element");
-  const columns = cells(cells(cells(node)[0])[0]).length;
-  if (columns < manyColumns) return <div className="table-scroll"><table className="table">{children}</table></div>;
+/** remarkDocs.ts decides which tables change their form where they do not fit */
+function Table({ children, role, "data-form": form }: TableProps) {
   return (
-    <>
-      <p className="mb-0! text-[0.9375rem] text-ink-2">Scroll sideways to see all {columns} columns.</p>
-      <div className="table-scroll" role="region" aria-label="Wide table" tabIndex={0}>
-        <table className="table min-w-[78rem] [&_td:last-child]:min-w-[26rem]">{children}</table>
-      </div>
-    </>
+    <div className={`table-scroll ${form ? tables.frame : ""}`}>
+      <table role={role} className={`table ${tables.table} ${form ? tables[form] : ""}`}>{children}</table>
+    </div>
   );
 }
 
 function Note({ children, "data-kind": kind }: ComponentProps<"blockquote"> & { "data-kind"?: string }) {
   return (
-    <div className="note" data-kind={kind} role="note">
+    // A border instead of a fill: a filled box is code
+    <div
+      className="note wide"
+      data-kind={kind}
+      role="note"
+    >
       {kind ? <p className="note-title">{kind[0].toUpperCase() + kind.slice(1)}</p> : null}
       {children}
     </div>

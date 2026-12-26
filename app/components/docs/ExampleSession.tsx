@@ -40,7 +40,12 @@ type EditorProps = {
 
 export function Editor({ problem, ...field }: EditorProps) {
   const at = problem?.text === field.value ? problem.index ?? null : null;
-  return <QueryField {...field} problemAt={at} invalid={problem?.text === field.value} autoFocus />;
+  // Lines stay whole and scroll sideways, as they do while reading, so the brackets keep their places
+  return (
+    <div className="overflow-x-auto rounded-[14px] *:w-max *:min-w-full [&_:is(pre,textarea)]:whitespace-pre!">
+      <QueryField {...field} problemAt={at} invalid={problem?.text === field.value} autoFocus />
+    </div>
+  );
 }
 
 export function Shortcut() {
@@ -140,6 +145,10 @@ function Changes({ changes }: { changes: Change[] }) {
 
 export function Result({ answer, code, run }: { answer: Answer; code: string; run: number }) {
   const { outcome, before, after, changes, field, first } = answer;
+  const data = currentPage();
+  const resets = useSyncExternalStore(data.subscribe, () => data.resets);
+  // Another example set the data back, so this answer is about documents that are gone
+  if (answer.written && answer.resets !== resets) return null;
   return (
     <div className="border-t border-rule px-4 pt-5 pb-5 sm:px-5">
       {field.length >= ENOUGH && field.includes(true) && field.includes(false) && <Dots field={field} />}
@@ -154,8 +163,8 @@ export function Result({ answer, code, run }: { answer: Answer; code: string; ru
         <>
           <p className="m-0 mt-4 text-[0.9375rem] text-ink-2">
             {outcome.returned.length === 1
-              ? "The document as it is now"
-              : after.length < outcome.returned.length ? `The first ${after.length} of these documents as they are now` : "These documents as they are now"}
+              ? "The document after this change"
+              : after.length < outcome.returned.length ? `The first ${after.length} of these documents after this change` : "These documents after this change"}
           </p>
           <ul className={LIST_IN_TEXT}>
             {after.map((document, index) => (

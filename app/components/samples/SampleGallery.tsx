@@ -1,84 +1,102 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { withBasePath } from "../../services/sitePath";
-import { choose, optionsOf, type Choice, type CountedOption, type Entry } from "./gallery";
+import { choose, inline, optionsOf, type Choice, type CountedOption, type Entry } from "./gallery";
 import SampleList from "./SampleList";
 
-function Options({ title, options, chosen, onChoose }: {
+const everything: Choice = { shows: "", language: "" };
+
+type OptionsProps = {
   title: string;
+  /** Names the choice that filters nothing */
+  all: string;
   options: CountedOption[];
   chosen: string;
-  onChoose: (id: string) => void;
-}) {
+  /** Missing until the page has started */
+  onChoose?: (id: string) => void;
+};
+
+/** One filter: a menu on small screens, where the list has to stay in view, and a plain list beside it on large ones */
+function Options({ title, all, options, chosen, onChoose }: OptionsProps) {
+  const id = useId();
   return (
-    <div role="group" aria-label={title}>
-      <p className="font-semibold lg:min-h-11 lg:content-center">{title}</p>
-      <ul className="mt-1.5 -ml-3 flex flex-wrap lg:mt-0 lg:flex-col">
-        {options.map(({ id, label, count }) => {
-          const selected = id === chosen;
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onChoose(selected ? "" : id)}
-                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left lg:min-h-10 ${
-                  selected ? "bg-soft font-semibold text-ink" : "text-ink-2 hover:text-ink active:bg-sunken"
-                }`}
-              >
-                {label}
-                <span className={`text-[0.9375rem] tabular-nums ${selected ? "text-ink" : "text-ink-3"}`}>
-                  {count}<span className="sr-only"> {count === 1 ? "sample" : "samples"}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="min-w-0">
+      <div className="lg:hidden">
+        <label htmlFor={id} className="mb-1.5 block font-semibold">{title}</label>
+        <select id={id} value={chosen} disabled={!onChoose} onChange={(event) => onChoose?.(event.target.value)} className="input">
+          <option value="">{all}</option>
+          {options.map((option) => <option key={option.id} value={option.id}>{`${option.label} (${option.count})`}</option>)}
+        </select>
+      </div>
+      <div role="group" aria-label={title} className="hidden lg:block">
+        <p className="min-h-11 content-center font-semibold">{title}</p>
+        <ul className="-ml-3">
+          {options.map((option) => {
+            const selected = option.id === chosen;
+            return (
+              <li key={option.id}>
+                <button
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={!onChoose}
+                  onClick={() => onChoose?.(selected ? "" : option.id)}
+                  className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-left ${
+                    selected ? "bg-soft font-semibold text-ink forced-colors:outline" : "text-ink-2 hover:text-ink active:bg-sunken"
+                  }`}
+                >
+                  {option.label}
+                  <span className={`text-[0.9375rem] tabular-nums ${selected ? "text-ink" : "text-ink-3"}`}>
+                    {option.count}<span className="sr-only"> {option.count === 1 ? "sample" : "samples"}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
 
-export default function SampleGallery({ entries }: { entries: Entry[] }) {
-  const parameters = useSearchParams();
-  const pathname = usePathname();
+/** The filters and the list. Without `onChoose` it is the page before its scripts have started. */
+export function GalleryView({ entries, choice = everything, onChoose }: {
+  entries: Entry[];
+  choice?: Choice;
+  onChoose?: (choice: Choice) => void;
+}) {
   const list = useRef<HTMLDivElement>(null);
-  const all = optionsOf(entries, { shows: "", language: "" });
-  // An address from elsewhere may name something that is not here; it then filters nothing
-  const known = (options: CountedOption[], name: string) => {
-    const value = parameters.get(name) ?? "";
-    return options.some(({ id }) => id === value) ? value : "";
-  };
-  const choice: Choice = { shows: known(all.shows, "shows"), language: known(all.languages, "language") };
+  const count = useRef<HTMLParagraphElement>(null);
   const options = optionsOf(entries, choice);
   const shown = choose(entries, choice);
   const filtered = choice.shows !== "" || choice.language !== "";
 
-  const apply = (next: Choice) => {
-    const query = new URLSearchParams(Object.entries(next).filter(([, value]) => value)).toString();
-    window.history.replaceState(null, "", withBasePath(pathname) + (query ? `?${query}` : ""));
+  const apply = onChoose && ((change: Partial<Choice>) => {
+    onChoose({ ...choice, ...change });
     // The filters stay in view next to a long list, so a new list has to start at its top
     if (list.current && list.current.getBoundingClientRect().top < 0) list.current.scrollIntoView();
+  });
+  const showAll = () => {
+    apply?.(everything);
+    // The button goes away with the filters
+    count.current?.focus({ preventScroll: true });
   };
-  const showAll = () => apply({ shows: "", language: "" });
-  const labels = [
-    options.languages.find(({ id }) => id === choice.language)?.label,
-    options.shows.find(({ id }) => id === choice.shows)?.label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase()),
-  ].filter(Boolean);
+  const topic = options.shows.find(({ id }) => id === choice.shows)?.label;
+  const labels = [options.languages.find(({ id }) => id === choice.language)?.label, topic && inline(topic)].filter(Boolean);
 
   return (
-    <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="grid gap-x-16 gap-y-4 lg:grid-cols-[13rem_minmax(0,1fr)]">
       <div className="no-print">
-        <div className="space-y-5 lg:sticky lg:top-24 lg:space-y-7">
-          <Options title="What it shows" options={options.shows} chosen={choice.shows} onChoose={(shows) => apply({ ...choice, shows })} />
-          <Options title="Language" options={options.languages} chosen={choice.language} onChoose={(language) => apply({ ...choice, language })} />
+        {!onChoose && <noscript><p className="text-[0.9375rem] text-ink-2">Filters need JavaScript. This is the full list.</p></noscript>}
+        <div className="grid gap-x-3 gap-y-3 min-[15rem]:grid-cols-2 sm:max-w-[34rem] sm:gap-x-5 lg:sticky lg:top-24 lg:block lg:space-y-7 noscript:hidden">
+          <Options title="What it shows" all="Everything" options={options.shows} chosen={choice.shows} onChoose={apply && ((shows) => apply({ shows }))} />
+          <Options title="Language" all="Any" options={options.languages} chosen={choice.language} onChoose={apply && ((language) => apply({ language }))} />
         </div>
       </div>
       <div ref={list} className="min-w-0">
         <div className="flex min-h-11 items-center gap-x-5">
-          <p role="status">
+          <p ref={count} role="status" tabIndex={-1}>
             {filtered ? `${shown.length} of ${entries.length} samples` : `All ${entries.length} samples`}
           </p>
           {filtered && shown.length > 0 && <button type="button" onClick={showAll} className="link min-h-11 font-semibold">Show all</button>}
@@ -97,5 +115,34 @@ export default function SampleGallery({ entries }: { entries: Entry[] }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The same view with its filters in the address */
+export default function SampleGallery({ entries }: { entries: Entry[] }) {
+  const parameters = useSearchParams();
+  const pathname = usePathname();
+  const all = optionsOf(entries, everything);
+  // An address from elsewhere may name something that is not here; it then filters nothing
+  const known = (options: CountedOption[], name: string) => {
+    const value = parameters.get(name) ?? "";
+    return options.some(({ id }) => id === value) ? value : "";
+  };
+
+  const apply = (choice: Choice) => {
+    const query = new URLSearchParams(window.location.search);
+    for (const [name, value] of Object.entries(choice)) {
+      if (value) query.set(name, value);
+      else query.delete(name);
+    }
+    window.history.replaceState(null, "", withBasePath(pathname) + (query.size > 0 ? `?${query}` : ""));
+  };
+
+  return (
+    <GalleryView
+      entries={entries}
+      choice={{ shows: known(all.shows, "shows"), language: known(all.languages, "language") }}
+      onChoose={apply}
+    />
   );
 }

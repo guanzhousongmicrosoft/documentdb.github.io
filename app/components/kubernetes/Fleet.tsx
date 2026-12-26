@@ -17,15 +17,18 @@ export default function Fleet() {
   const drawing = useRef<HTMLDivElement>(null);
   const width = useWidth(drawing, 640);
   const [primary, setPrimary] = useState(1);
+  const [moved, setMoved] = useState(false);
+  // Until the visitor moves the primary, the command shows how to move it to the next cluster
+  const target = clusters[moved ? primary - 1 : 1];
   const command = `kubectl documentdb promote \\
   --documentdb ${NAME} \\
   --namespace ${NAMESPACE} \\
-  --target-cluster ${clusters[primary - 1]}`;
+  --target-cluster ${target}`;
 
   return (
     <figure>
       <div ref={drawing}>
-        <div role="group" aria-label="Primary cluster" className="grid grid-cols-3">
+        <div role="group" aria-label="Primary cluster" className="grid gap-y-6 min-[14rem]:grid-cols-3">
           {clusters.map((name, index) => {
             const id = index + 1;
             const isPrimary = id === primary;
@@ -35,7 +38,11 @@ export default function Fleet() {
                   type="button"
                   aria-pressed={isPrimary}
                   aria-label={isPrimary ? `${name}, the primary cluster` : `Promote ${name}`}
-                  onClick={() => setPrimary(id)}
+                  onClick={() => {
+                    if (isPrimary) return;
+                    setPrimary(id);
+                    setMoved(true);
+                  }}
                   className="relative grid w-full justify-items-center rounded-[14px] border-[1.5px] border-control px-2 pb-4 pt-7 text-center hover:not-aria-pressed:bg-sunken aria-pressed:cursor-default"
                 >
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-paper px-2 font-mono text-[0.9375rem] leading-6">{name}</span>
@@ -57,17 +64,22 @@ export default function Fleet() {
             );
           })}
         </div>
-        <div className="mt-1">
+        {/* Very large text on a phone puts the clusters below each other, where these lines would lead nowhere */}
+        <div className="mt-1 max-[14rem]:hidden">
           <CopyLines primary={primary} copies={[1, 2, 3].filter((id) => id !== primary)} width={width} />
         </div>
       </div>
-      <figcaption className="mb-3 mt-1 text-[0.9375rem] text-ink-2" role="status">
-        The primary runs on {clusters[primary - 1]}, and the other two follow it. This command puts it there.
+      <figcaption className="mb-3 mt-1 text-[0.9375rem] text-ink-2">
+        <span role="status">
+          {moved
+            ? `The primary moved to ${target}, and the other two follow it. This is the command that does it.`
+            : `The primary runs on ${clusters[0]}, and the other two follow it. This command moves it to ${target}.`}
+        </span>
       </figcaption>
       <CommandSnippet
         command={command}
-        label={`command that promotes ${clusters[primary - 1]}`}
-        marks={[{ start: command.length - clusters[primary - 1].length, end: command.length }]}
+        label={`command that promotes ${target}`}
+        marks={[{ start: command.length - target.length, end: command.length }]}
       />
     </figure>
   );

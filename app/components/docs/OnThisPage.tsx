@@ -5,7 +5,12 @@ import DisclosureNav from "./DisclosureNav";
 import type { PageHeading } from "./headings";
 
 /** The page's own contents, with the section being read marked */
-export default function OnThisPage({ headings, className }: { headings: PageHeading[]; className?: string }) {
+export default function OnThisPage({ headings, afterSection, className }: {
+  headings: PageHeading[];
+  /** On a page that also has the list of its section */
+  afterSection?: boolean;
+  className?: string;
+}) {
   const [current, setCurrent] = useState("");
 
   useEffect(() => {
@@ -26,8 +31,8 @@ export default function OnThisPage({ headings, className }: { headings: PageHead
   }, [headings]);
 
   return (
-    <DisclosureNav label="On this page" layout="page" current={current} className={className}>
-      <p className="flex min-h-8 items-center text-[0.9375rem] font-semibold max-xl:hidden" aria-hidden="true">On this page</p>
+    <DisclosureNav label="On this page" layout="page" afterSection={afterSection} current={current} className={className}>
+      <p className="flex min-h-8 items-center text-[0.9375rem] font-semibold max-xl:not-noscript:hidden" aria-hidden="true">On this page</p>
       <ul className="text-[0.9375rem] leading-snug">
         {headings.map(({ id, title, level }) => (
           <li key={id} className={level === 3 ? "pl-4" : ""}>

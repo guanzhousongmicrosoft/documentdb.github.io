@@ -1,4 +1,6 @@
-import { parseInstallSelection, type InstallMethod, type SelectionResult } from "../../lib/installSelection";
+import {
+  defaultInstallSelection, parseInstallSelection, type InstallMethod, type SelectionResult,
+} from "../../lib/installSelection";
 import type { ReleaseChannel } from "../../lib/releaseInfo";
 
 /** Where the visitor wants DocumentDB to run. The value is the `method` in the address. */
@@ -27,6 +29,10 @@ export function readAddress(search: string): Address {
     // Package choices in the address stay, so that going back to the server restores them
     params.set("method", "docker");
     return { place: named.id, channel, result: parseInstallSelection(params.toString()) };
+  }
+  if (methods.length === 1 && !named) {
+    const error = "This link names a place that is not in the list. Choose one above.";
+    return { place: "docker", channel, result: { selection: null, error, recovery: defaultInstallSelection } };
   }
   const result = parseInstallSelection(search);
   return { place: (result.error === null ? result.selection : result.recovery).method, channel, result };

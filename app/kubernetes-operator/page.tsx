@@ -174,9 +174,18 @@ export default function KubernetesOperatorPage() {
     <main>
       <div className="wrap pb-[clamp(4.5rem,3rem+6vw,8rem)] pt-10">
         <h1 className="t-display">DocumentDB on Kubernetes</h1>
-        <p className="t-lead mt-5 max-w-[64rem]">
-          Describe a cluster in a few lines of YAML. The operator creates it and keeps it running, on PostgreSQL underneath.
-        </p>
+        <div className="mt-5 grid items-end gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,31.5rem)] xl:gap-x-14">
+          <p className="t-lead max-w-[38rem]">
+            Describe a cluster in a few lines of YAML. The operator creates it and keeps it running, on PostgreSQL underneath.
+          </p>
+          <p className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <a href={`#${headingAnchor("Install it")}`} className="btn">Install the operator</a>
+            <NavAnchor
+              link={{ label: "Follow the quick start", href: documentdbKubernetesOperatorQuickStartUrl }}
+              className="link inline-flex min-h-11 items-center font-semibold"
+            />
+          </p>
+        </div>
         <div id="cluster" className="mt-10 scroll-mt-24">
           <LiveCluster />
         </div>

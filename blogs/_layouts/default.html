@@ -77,7 +77,8 @@
     {% endif %}
 
     <link rel="alternate" type="application/atom+xml" title="DocumentDB Blog" href="{{ '/blogs/feed.xml' | relative_url }}">
-    <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="256x256" type="image/x-icon">
+    <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="128x128" type="image/x-icon">
+    <link rel="apple-touch-icon" href="{{ '/apple-icon.png' | relative_url }}" sizes="180x180" type="image/png">
     <link rel="preload" href="{{ '/blogs/assets/fonts/bitter.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ '/blogs/assets/fonts/atkinson-hyperlegible-next.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ '/blogs/assets/blog.css' | relative_url }}">
@@ -105,8 +106,9 @@
         <div class="site-nav">
           {%- for item in site.data.nav.links -%}
             {%- if item.items -%}
+            {%- assign holds_current = item.items | where: "section", current_section | size -%}
             <details class="site-dropdown">
-              <summary>{{ item.label }}{% include nav-icon.html name='chevron' %}</summary>
+              <summary{% if holds_current > 0 %} data-current{% endif %}>{{ item.label }}{% if holds_current > 0 %}<span class="visually-hidden">, holds the current page</span>{% endif %}{% include nav-icon.html name='chevron' %}</summary>
               <div class="site-dropdown__panel">
                 {%- for link in item.items %}{% include nav-link.html link=link %}{% endfor -%}
               </div>
@@ -118,7 +120,7 @@
         </div>
         <form class="site-search" action="{{ '/search/' | relative_url }}" role="search">
           <button type="submit" aria-label="Search docs">{% include nav-icon.html name='search' %}</button>
-          <input name="q" type="search" placeholder="Search docs" aria-label="Search docs" aria-keyshortcuts="/ Meta+K Control+K" autocomplete="off">
+          <input name="q" type="search" placeholder="Search docs, errors" aria-label="Search docs, errors, operators" aria-keyshortcuts="/ Meta+K Control+K" autocomplete="off">
           <kbd aria-hidden="true">/</kbd>
         </form>
         <div class="site-nav__icons">

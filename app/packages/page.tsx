@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import CommandSnippet from "../components/CommandSnippet";
 import StaticInstallGuides from "../components/StaticInstallGuides";
 import Blueprint from "../components/install/Blueprint";
@@ -33,6 +33,7 @@ import {
 import { firstDocumentCommand } from "../lib/quickStart";
 import { highlightQuery } from "../lib/playground/print";
 import { useReleaseInfo, type ReleaseChannel } from "../lib/releaseInfo";
+import styles from "./packages.module.css";
 
 const dockerCommand = `docker run -dt --pull always --name documentdb \\
   -p 127.0.0.1:10260:10260 \\
@@ -58,6 +59,20 @@ const codeText = "[&_code]:font-mono [&_code]:text-[0.92em] [&_code]:text-ink [&
 type State = { place: Place; channel: ReleaseChannel; result: SelectionResult };
 const start: State = { place: "docker", channel: "latest", result: { selection: defaultInstallSelection, error: null } };
 
+/** Keeps the choices in the address, beside whatever else is there */
+function writeAddress({ place, channel, result }: State) {
+  if (!result.selection) return;
+  const url = new URL(window.location.href);
+  for (const key of [...installQueryKeys, "channel"]) url.searchParams.delete(key);
+  const method = place === "packages" ? "packages" : "docker";
+  for (const [key, value] of new URLSearchParams(installSelectionUrlQuery({ ...result.selection, method }))) {
+    url.searchParams.set(key, value);
+  }
+  url.searchParams.set("method", place);
+  if (channel === "stable") url.searchParams.set("channel", "stable");
+  window.history.replaceState(null, "", url);
+}
+
 function InstallLocation({ onChange }: { onChange: (search: string) => void }) {
   const search = useSearchParams().toString();
   useEffect(() => onChange(search), [onChange, search]);
@@ -69,7 +84,19 @@ export default function PackagesPage() {
   const stable = useReleaseInfo("stable");
   const [state, setState] = useState<State>(start);
   const setup = useDockerSetup();
-  const readSearch = useCallback((search: string) => setState(readAddress(search)), []);
+  const page = useRef<HTMLElement>(null);
+  const early = useRef<Place | null>(null);
+  const readSearch = useCallback((search: string) => {
+    const address = readAddress(search);
+    const place = early.current;
+    early.current = null;
+    if (!place) return setState(address);
+    // What the visitor chose while the page was loading is newer than the address
+    const { result } = address;
+    const chosen: State = { ...address, place, result: { selection: result.selection ?? result.recovery, error: null } };
+    setState(chosen);
+    writeAddress(chosen);
+  }, []);
 
   const { place, channel, result } = state;
   const { error } = result;
@@ -80,16 +107,13 @@ export default function PackagesPage() {
   function choose(next: Partial<State>) {
     const chosen = { ...state, ...next };
     setState(chosen);
-    if (!chosen.result.selection) return;
-    const url = new URL(window.location.href);
-    for (const key of [...installQueryKeys, "channel"]) url.searchParams.delete(key);
-    const method = chosen.place === "packages" ? "packages" : "docker";
-    for (const [key, value] of new URLSearchParams(installSelectionUrlQuery({ ...chosen.result.selection, method }))) {
-      url.searchParams.set(key, value);
-    }
-    url.searchParams.set("method", chosen.place);
-    if (chosen.channel === "stable") url.searchParams.set("channel", "stable");
-    window.history.replaceState(null, "", url);
+    writeAddress(chosen);
+  }
+
+  function leaveError() {
+    choose({ result: { selection, error: null } });
+    // The button goes away with the message, so the keyboard goes back to the place it has settled on
+    page.current!.querySelector<HTMLElement>('input[name="place"]:checked')?.focus();
   }
 
   function changePackages(key: "pg" | "arch", value: string) {
@@ -99,19 +123,22 @@ export default function PackagesPage() {
   }
 
   return (
-    <main className="pt-10 sm:pt-14">
+    <main ref={page} className={`pt-8 sm:pt-10 ${styles.page}`}>
       <Suspense fallback={null}>
         <InstallLocation onChange={readSearch} />
       </Suspense>
-      <div className="wrap pb-12">
-        <h1 className="t-title">Install DocumentDB</h1>
-        <div className="mt-8 grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
-          <PlaceList value={place} onChange={(next) => choose({ place: next, result: { selection, error: null } })} />
-          <Blueprint place={place} pg={packages.pg} samples={setup.shown.samples} />
-        </div>
+      <h1 className={`wrap t-title ${styles.title}`}>Install DocumentDB</h1>
+      <div className={`wrap mt-6 mb-8 ${styles.places}`}>
+        <PlaceList
+          value={place}
+          onChange={(next) => choose({ place: next, result: { selection, error: null } })}
+          onEarlyChoice={(next) => {
+            early.current = next;
+          }}
+        />
       </div>
 
-      <section aria-label="Steps" className="bg-sunken py-12">
+      <section aria-label="Steps" className="bg-sunken pt-8 pb-12">
         <noscript>
           <div className="wrap"><StaticInstallGuides dockerCommand={dockerCommand} /></div>
         </noscript>
@@ -119,9 +146,9 @@ export default function PackagesPage() {
           {error ? (
             <div role="alert" className="max-w-[42rem]">
               <h2 className="t-heading">These settings are not available</h2>
-              <p className="mt-2 text-pretty text-ink-2">{error} No installation commands are shown for this link.</p>
-              <button type="button" onClick={() => choose({ result: { selection, error: null } })} className="btn mt-6">
-                {place === "packages" ? "Use supported Linux package settings" : "Use default settings"}
+              <p className="mt-2 text-pretty text-ink-2">{error}</p>
+              <button type="button" onClick={leaveError} className="btn mt-6">
+                {place === "packages" ? "Use supported Linux package settings" : "Show the Docker steps"}
               </button>
             </div>
           ) : (
@@ -136,6 +163,11 @@ export default function PackagesPage() {
           )}
         </div>
       </section>
+
+      <div className={`wrap mt-12 lg:mt-6 lg:mb-8 ${styles.drawing}`}>
+        <h2 className="t-heading mb-5 lg:hidden">What you get</h2>
+        <Blueprint place={place} pg={packages.pg} samples={setup.shown.samples} />
+      </div>
 
       <div className="wrap chapter space-y-20 lg:space-y-28">
         <section aria-labelledby="upgrade" className={setupColumns}>
@@ -166,7 +198,7 @@ export default function PackagesPage() {
 
   function linuxSteps() {
     const { family, target, pg, arch } = packages;
-    const { release, status, error: releaseError } = channel === "latest" ? latest : stable;
+    const { release, status } = channel === "latest" ? latest : stable;
     // The commands install from the package repository, so only a confirmed gap in the release withholds them.
     const missing = status === "live" && !releaseHasPackages(release, packages);
     const installCommand = packages.family === "apt"
@@ -230,8 +262,8 @@ export default function PackagesPage() {
             <div className={`mt-4 max-w-[42rem] space-y-3 ${note}`}>
               {status === "fallback" && (
                 <p role="status">
-                  The current release could not be confirmed. {releaseError} The last one known
-                  is <a href={release.releaseUrl} className="link">{release.tagName}</a>. Compare it with
+                  These commands install the newest release in the channel. The last one this page knows
+                  is <a href={release.releaseUrl} className="link">{release.tagName}</a>. See
                   the <a href={releasesUrl} className="link">releases on GitHub</a>.
                 </p>
               )}

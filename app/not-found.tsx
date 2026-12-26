@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import MissingPage from "./components/search/MissingPage";
-import { searchPageCount } from "./lib/search/buildIndex";
+import PageNotFound from "./components/docs/PageNotFound";
 
 // Without this the route inherits the root layout's metadata, which hardcodes
 // robots index/follow - so the page emitted both that tag and the noindex
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main className="wrap min-h-[70vh] pb-24 pt-12 sm:pt-20">
-      <MissingPage count={searchPageCount()} />
+      <PageNotFound />
     </main>
   );
 }

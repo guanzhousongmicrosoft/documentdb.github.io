@@ -1,10 +1,38 @@
 import Link from "next/link";
 import { documentdbDiscordUrl } from "../../services/externalLinks";
 import NavAnchor from "../NavAnchor";
-import type { DocsPageLink, GuideGroup, ReferenceType } from "./library";
+import Breakable from "./Breakable";
+import { groupId, type DocsPageLink, type GuideGroup, type ReferenceCategory, type ReferenceType } from "./library";
 import { nameFont } from "./rows";
 
 const namesShown = 8;
+
+/** What most people look for in the groups that are too long to show. Other groups start with their first names. */
+const lookedUp: Record<string, string[]> = {
+  "/docs/reference/operators/accumulators": ["$sum", "$avg", "$min", "$max", "$first", "$last", "$count", "$topN"],
+  "/docs/reference/operators/aggregation": ["$match", "$group", "$project", "$sort", "$lookup", "$unwind", "$limit", "$vectorSearch"],
+  "/docs/reference/operators/arithmetic-expression": ["$add", "$subtract", "$multiply", "$divide", "$round", "$floor", "$ceil", "$abs"],
+  "/docs/reference/operators/array-expression": ["$filter", "$map", "$reduce", "$slice", "$arrayElemAt", "$concatArrays", "$isArray", "$sortArray"],
+  "/docs/reference/operators/array-update": ["$push", "$pull", "$addToSet", "$pop", "$each", "$[]", "$[identifier]", "$"],
+  "/docs/reference/operators/date-expression": ["$dateToString", "$dateFromString", "$dateAdd", "$dateDiff", "$dateTrunc", "$year", "$month", "$dayOfWeek"],
+  "/docs/reference/operators/geospatial": ["$near", "$nearSphere", "$geoWithin", "$geoIntersects", "$geometry", "$maxDistance", "$minDistance", "$box"],
+};
+
+function firstNames({ href, items }: ReferenceCategory) {
+  const wanted = (lookedUp[href] ?? []).flatMap((name) => items.find(({ title }) => title === name) ?? []);
+  return [...new Set([...wanted, ...items])].slice(0, namesShown);
+}
+
+/** One line for each guide, shorter than the summaries that search engines get */
+const guideLines: Record<string, string> = {
+  "/docs/getting-started": "One command, then a first query",
+  "/docs/getting-started/docker": "On Linux, macOS or Windows",
+  "/docs/getting-started/packages": "With apt or dnf, on Ubuntu or EL9",
+  "/docs/getting-started/vscode-quickstart": "Browse and query in the editor",
+  "/docs/getting-started/nodejs-setup": "Connect with the MongoDB driver",
+  "/docs/getting-started/python-setup": "Connect with PyMongo",
+  "/docs/getting-started/mongo-shell-quickstart": "Connect with mongosh",
+};
 
 const troubles: DocsPageLink[] = [
   { title: "The container does not start or connect", href: "/docs/getting-started/docker#troubleshooting-and-debugging" },
@@ -15,27 +43,38 @@ const troubles: DocsPageLink[] = [
   { title: "Ask on Discord", href: documentdbDiscordUrl },
 ];
 
-function Guides({ title, pages }: GuideGroup) {
+function Guides({ title, pages, className = "" }: GuideGroup & { className?: string }) {
   return (
-    <section className="mb-9 break-inside-avoid">
-      <h3 className="t-subheading">{title}</h3>
+    <section id={groupId(title)} className={className}>
+      <h2 className="t-subheading">{title}</h2>
       <ul className="mt-2">
         {pages.map(({ title: label, href }) => (
-          <li key={href}><NavAnchor link={{ label, href }} className="link inline-block py-1 leading-snug pointer-coarse:py-2.5" /></li>
+          <li key={href} className={guideLines[href] ? "mt-2 first:mt-0" : ""}>
+            <NavAnchor link={{ label, href }} className="link inline-block py-1 leading-snug pointer-coarse:py-2.5" />
+            {guideLines[href] ? <span className="block text-[0.9375rem] leading-snug text-ink-2 pointer-coarse:-mt-1.5">{guideLines[href]}</span> : null}
+          </li>
         ))}
       </ul>
     </section>
   );
 }
 
-/** Every page as an ordinary link, set like the index of a book */
+/** What most visits are for: the first steps, and help when one of them fails */
+export function FirstGuides({ start }: { start: GuideGroup }) {
+  return (
+    <div className="grid gap-x-10 gap-y-10 sm:grid-cols-2">
+      <Guides {...start} />
+      <Guides title="When something is wrong" pages={troubles} />
+    </div>
+  );
+}
+
+/** Every other page as an ordinary link, set like the index of a book */
 export default function DocsIndex({ guides, types }: { guides: GuideGroup[]; types: ReferenceType[] }) {
   return (
     <>
-      <h2 className="t-heading">Guides</h2>
-      <div className="mt-6 gap-x-10 sm:columns-2 lg:columns-4">
+      <div className="grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
         {guides.map((group) => <Guides key={group.title} {...group} />)}
-        <Guides title="When something is wrong" pages={troubles} />
       </div>
 
       {types.map(({ title, href, count, categories }) => (
@@ -49,10 +88,10 @@ export default function DocsIndex({ guides, types }: { guides: GuideGroup[]; typ
               <section key={category.href} className="mb-7 break-inside-avoid">
                 <h3 className="text-[1.0625rem] font-semibold"><Link href={category.href} prefetch={false} className="underline-offset-4 hover:text-accent hover:underline">{category.title}</Link></h3>
                 <p className="mt-0.5 text-[0.9375rem] leading-7 text-ink-3">
-                  {category.items.slice(0, namesShown).map((item, index) => (
+                  {firstNames(category).map((item, index) => (
                     <span key={item.href}>
                       {index ? ", " : ""}
-                      <Link href={item.href} prefetch={false} className={`text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline ${nameFont(item.title)}`}>{item.title}</Link>
+                      <Link href={item.href} prefetch={false} className={`text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline ${nameFont(item.title)}`}><Breakable>{item.title}</Breakable></Link>
                     </span>
                   ))}
                   {category.items.length > namesShown ? (

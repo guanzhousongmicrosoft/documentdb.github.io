@@ -10,7 +10,7 @@ import DocsPage from "../../../components/docs/DocsPage";
 import DocsShell from "../../../components/docs/DocsShell";
 import GuideNav from "../../../components/docs/GuideNav";
 import { headingsOf, type PageHeading } from "../../../components/docs/headings";
-import { editUrl, guideGroups, neighboursOf, sectionName } from "../../../components/docs/library";
+import { editUrl, guideCrumbs, guideGroups, neighboursOf } from "../../../components/docs/library";
 import TelemetryNote from "../../../components/TelemetryNote";
 import Markdown from "../../../components/Markdown";
 import MovedNotice from "../../../components/MovedNotice";
@@ -102,15 +102,50 @@ export async function generateMetadata({ params }: PageProps) {
     });
 }
 
-const startHeadings: PageHeading[] = ['Start DocumentDB', 'Run your first query']
-    .map((title) => ({ level: 2, title, id: headingAnchor(title) }));
+const heading = (title: string, id = headingAnchor(title)): PageHeading => ({ level: 2, title, id });
+const startHeadings = [heading('Start DocumentDB'), heading('Run your first query')];
+const nextHeading = heading('Where to go next', 'next-steps');
+const aboutHeading = heading('About DocumentDB');
+
+/**
+ * The start page follows a first visit: the two steps, a check, what to do when it
+ * fails, and where to go on. What DocumentDB is comes last. Sections of the source
+ * that would begin a second time are left out.
+ */
+function orderedStart(content: string) {
+    const [introduction, ...sections] = content.split(/^(?=## )/m);
+    const titled = (title: RegExp) => sections.filter((section) => title.test(section));
+    const first = titled(/^## (Verify your setup|Troubleshooting)/);
+    const replaced = titled(/^## (Start here|Getting Started Options|Explore key features|Next Steps)/i);
+    const rest = sections.filter((section) => !first.includes(section) && !replaced.includes(section));
+    return {
+        introduction,
+        check: first.join(''),
+        // One level down, under the heading "About DocumentDB"
+        about: rest.join('').replace(/^(?=##+ )/gm, '#'),
+    };
+}
+
+function NextPages() {
+    return (
+        <div className="prose my-13">
+            <h2 id={nextHeading.id}>{nextHeading.title}</h2>
+            <ul>
+                <li><Link href="/docs/documentdb-local#built-in-sample-data">Load the sample data</Link> and query it in <Link href="/docs/getting-started/mongo-shell-quickstart">the Mongo shell</Link></li>
+                <li><Link href="/docs/reference">Look up an operator or a command</Link></li>
+                <li><Link href="/samples">Start from a sample app</Link></li>
+                <li><Link href="/docs/postgres-api">Use DocumentDB from SQL</Link></li>
+            </ul>
+        </div>
+    );
+}
 
 function FirstSteps() {
     const [start, query] = startHeadings;
     return (
         <div className="my-13">
             <div className="prose">
-                <h2 id={start.id}>{start.title}</h2>
+                <h2 id={start.id}><span id="start-here" className="absolute" />{start.title}</h2>
                 <p>
                     Docker is the recommended way to evaluate DocumentDB and develop with it, on Linux, macOS, or Windows.
                     Replace the credential placeholders before you run this, with a username such as <code>admin</code>.
@@ -131,7 +166,8 @@ function FirstSteps() {
                     Use Linux packages when you need a host installation, or control over PostgreSQL, topology, services,
                     and configuration. <Link href="/packages?method=packages">Install with apt or dnf</Link> on{' '}
                     {aptTargetLabels.ubuntu24} or EL9, then run the setup wizard. The{' '}
-                    <Link href="/docs/getting-started/packages">Linux Packages Quick Start</Link> is the full walkthrough.
+                    <Link href="/docs/getting-started/packages">Linux Packages Quick Start</Link> is the full walkthrough. You can also{' '}
+                    <Link href="/docs/linux-packages#adopt-an-existing-postgre-sql-instance">use a PostgreSQL instance you already have</Link>.
                 </p>
                 <h2 id={query.id}>{query.title}</h2>
                 <p>
@@ -179,18 +215,17 @@ export default async function ArticlePage({ params }: PageProps) {
 
     const href = pagePath.slice(0, -1);
     const sourcePath = `/docs/${section}/${file}.md`;
-    // The steps go between the introduction and the first section of the text
-    const firstSection = isStart ? content.search(/^## /m) : -1;
-    const introduction = firstSection > 0 ? content.slice(0, firstSection) : content;
+    const startText = isStart ? orderedStart(content) : undefined;
+    let headings = isComingSoon ? [] : headingsOf(content);
+    if (startText) {
+        headings = [...startHeadings, ...headingsOf(startText.check), nextHeading, aboutHeading, ...headingsOf(startText.about)];
+    }
 
     return (
         <DocsShell navigation={<GuideNav current={href} />}>
             <DocsPage
-                crumbs={[
-                    { label: 'Documentation', href: '/docs' },
-                    ...(slug.length > 0 ? [{ label: sectionName(section), href: `/docs/${section}` }] : []),
-                ]}
-                headings={isComingSoon ? [] : [...(isStart ? startHeadings : []), ...headingsOf(content)]}
+                crumbs={guideCrumbs(href)}
+                headings={headings}
                 neighbours={isComingSoon ? undefined : neighboursOf(href, guideGroups().flatMap(({ pages }) => pages))}
                 edit={editUrl(`articles/${section}/${file}`)}
                 modified={modifiedTime}
@@ -210,9 +245,16 @@ export default async function ArticlePage({ params }: PageProps) {
                                 { name: pageTitle, path: pagePath },
                             ],
                         })} />
-                        <Markdown content={introduction} sourcePath={sourcePath} linkHeadings />
-                        {isStart && <FirstSteps />}
-                        {firstSection > 0 && <Markdown content={content.slice(firstSection)} sourcePath={sourcePath} linkHeadings />}
+                        <Markdown content={startText?.introduction ?? content} sourcePath={sourcePath} linkHeadings />
+                        {startText && (
+                            <>
+                                <FirstSteps />
+                                <Markdown content={startText.check} sourcePath={sourcePath} linkHeadings />
+                                <NextPages />
+                                <div className="prose"><h2 id={aboutHeading.id}>{aboutHeading.title}</h2></div>
+                                <Markdown content={startText.about} sourcePath={sourcePath} linkHeadings />
+                            </>
+                        )}
                     </>
                 )}
             </DocsPage>

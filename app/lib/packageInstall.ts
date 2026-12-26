@@ -12,8 +12,8 @@ export const aptTargetLabels: Record<AptDistro, string> = {
 };
 
 export const rpmTargetLabels: Record<RpmDistro, string> = {
-  rocky9: "Rocky Linux / AlmaLinux / CentOS Stream 9",
-  rhel9: "Red Hat Enterprise Linux 9 (registered)",
+  rocky9: "Rocky, Alma or CentOS Stream 9",
+  rhel9: "RHEL 9 (registered)",
 };
 
 export const aptTargetPgVersions: Record<AptDistro, AptPgVersion[]> = {

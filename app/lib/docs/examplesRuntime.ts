@@ -2,6 +2,7 @@ import { withBasePath } from "../../services/sitePath";
 import { parseStatements, type Doc } from "../playground/parse";
 import { Database, type Outcome } from "../playground/run";
 import { changesBetween, type Change } from "./examplesChanges";
+import { inServerOrder } from "./keyOrder";
 
 // Runs the examples of a documentation page in the browser. Loaded with the
 // first Run on a page, never before.
@@ -18,6 +19,10 @@ export type Answer = {
   field: boolean[];
   /** True for the first answer from the sample stores on this page */
   first: boolean;
+  /** True when a write came before this answer or with it, so that a reset makes it untrue */
+  written: boolean;
+  /** How often the data had been set back by then */
+  resets: number;
 };
 
 const FILES = ["/data/stores-sample.json", "/data/stores-docs.json"];
@@ -46,6 +51,7 @@ export function load(): Promise<Database> {
 /** One copy of the data for all examples of a page. Each block shows its answer from it. */
 class PageData {
   changed = false;
+  resets = 0;
   /** Collections that were filled without being asked for */
   private silent = new Set<string>();
   private introduced: string | null = null;
@@ -68,6 +74,7 @@ class PageData {
   reset() {
     this.database.reset();
     this.silent.clear();
+    this.resets += 1;
     this.setChanged(false);
   }
 
@@ -91,14 +98,19 @@ class PageData {
   answer(block: string, code: string, setup: string): Answer {
     this.prepare(code, setup);
     // Stored documents are replaced, not changed, so the old versions stay readable
-    const old = new Map(parseStatements(code).map(({ collection }) => [collection, this.database.documents(collection)]));
+    const statements = parseStatements(code);
+    const old = new Map(statements.map(({ collection }) => [collection, this.database.documents(collection)]));
     let outcomes: Outcome[] = [];
     try {
       outcomes = this.database.runAll(code);
     } finally {
       if (this.database.changed && !this.changed) this.setChanged(true);
     }
-    const outcome = outcomes[outcomes.length - 1];
+    const answer = outcomes[outcomes.length - 1];
+    const { calls, collection } = statements[statements.length - 1];
+    const outcome = answer.documents
+      ? { ...answer, documents: inServerOrder(answer.documents, calls, old.get(collection) ?? []) }
+      : answer;
     const documents = outcome.collection ? this.database.documents(outcome.collection) : [];
     const touched = new Set(outcome.matched);
     const answered = documents.map(({ _id }) => touched.has(String(_id)));
@@ -112,6 +124,8 @@ class PageData {
       changes: last ? changesBetween(last, after[0]) : [],
       field: answered,
       first: this.introduced === block,
+      written: this.changed,
+      resets: this.resets,
     };
   }
 }

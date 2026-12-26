@@ -1,12 +1,23 @@
+import { Fragment, type ReactNode } from "react";
 import NavAnchor from "../NavAnchor";
 import { details } from "./details";
-import { firstSentence, inSentence, type Entry } from "./gallery";
+import { firstSentence, inline, type Entry } from "./gallery";
 import SampleDocument from "./SampleDocument";
 
 function Row({ entry: { sample, name, shows, builtWith }, chosen }: { entry: Entry; chosen: string }) {
   const known = details[sample.id];
-  const facts = [
-    { term: "Shows", value: inSentence(shows.map(({ label }) => label)) },
+  const facts: { term: string; value: ReactNode }[] = [
+    {
+      term: "Shows",
+      value: shows.length > 0 && shows.map(({ id, label }, index) => (
+        <Fragment key={id}>
+          {index > 0 && ", "}
+          {id === chosen
+            ? <mark className="rounded-sm bg-soft px-1 font-semibold text-accent">{index > 0 ? inline(label) : label}</mark>
+            : index > 0 ? inline(label) : label}
+        </Fragment>
+      )),
+    },
     { term: "Built with", value: builtWith.join(", ") },
     { term: "Level", value: sample.difficulty },
   ].filter(({ value }) => value);
@@ -16,10 +27,10 @@ function Row({ entry: { sample, name, shows, builtWith }, chosen }: { entry: Ent
       <div className="min-w-0">
         <h2 className="t-heading">{name}</h2>
         <p className="mt-2.5 text-pretty">{known?.summary ?? firstSentence(sample.description)}</p>
-        <dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 text-[0.9375rem]">
+        <dl className="mt-5 grid gap-x-5 gap-y-1 text-[0.9375rem] min-[12rem]:grid-cols-[auto_minmax(0,1fr)]">
           {facts.map(({ term, value }) => (
             <div key={term} className="contents">
-              <dt className="text-ink-3">{term}</dt>
+              <dt className="text-ink-3 max-[12rem]:not-first:mt-2">{term}</dt>
               <dd className="text-ink-2">{value}</dd>
             </div>
           ))}
@@ -28,7 +39,7 @@ function Row({ entry: { sample, name, shows, builtWith }, chosen }: { entry: Ent
           Get the code<span className="sr-only"> for {name}</span>
         </NavAnchor>
       </div>
-      {known && <SampleDocument details={known} shows={chosen} />}
+      {known && <SampleDocument details={known} chosen={shows.find(({ id }) => id === chosen)} />}
     </li>
   );
 }

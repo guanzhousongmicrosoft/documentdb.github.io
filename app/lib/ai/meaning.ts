@@ -27,18 +27,28 @@ const IGNORED = new Set((
   + "something anything someone who which what where when how do does did can could will would should not no "
   + "store stores shop shops place find want wants need needs looking look things thing sells sell buy has have "
   + "from at by as new good best get make keep help up out under over into so if s t go going give use im "
-  + "supply supplies product products equipment accessory accessories goods device devices part parts item items gear"
+  + "supply supplies product products equipment accessory accessories goods device devices part parts item items gear "
+  + "please thanks thank hello hi hey there show tell really very just also maybe cheap nice next last"
 ).split(" "));
 
+// Short names that people type for something the vocabulary knows under a longer one
+const ALIASES: Record<string, string> = {
+  pc: "computer", pcs: "computers", ps4: "playstation", ps5: "playstation", mp3: "ipod", telly: "television", hifi: "stereo", earphones: "headphones",
+};
+
+/** Letters and digits stay together, as in "3d" and "ps5". A number or a letter alone names nothing. */
 export const splitWords = (text: string) =>
-  text.toLowerCase().replace(/['\u2019]s?\b/g, "").match(/[a-z]+/g) ?? [];
+  text.toLowerCase().replace(/['\u2019]s?\b/g, "").match(/[a-z0-9]+/g)?.filter((word) => /[a-z]/.test(word) && word.length > 1) ?? [];
+
+/** A word and its simple singular forms */
+const spellingsOf = (word: string) => [word, word.replace(/s$/, ""), word.replace(/ies$/, "y"), word.replace(/es$/, "")];
 
 /** The words that carry the subject, each as the vocabulary spells it, or null when it is unknown */
 export function subjectWords(text: string, index: Map<string, number>) {
   return splitWords(text)
     .filter((word) => !IGNORED.has(word))
     .map((word) => {
-      const spellings = [word, word.replace(/s$/, ""), word.replace(/ies$/, "y"), word.replace(/es$/, "")];
+      const spellings = [ALIASES[word] ?? [], ...spellingsOf(word)].flat();
       // The more common spelling was seen more often, so its vector is the better one
       const [known = null] = spellings.filter((spelling) => index.has(spelling)).sort((a, b) => index.get(a)! - index.get(b)!);
       return { word, known };
@@ -82,6 +92,58 @@ export function embedStore([name, , sells]: StoreText, words: Words): number[] {
   const kind = embed(kindOf(name), words);
   if (kind) add(sum, kind, NAME_SHARE);
   return toUnit(sum);
+}
+
+// How far the word for a kind of store moves toward the stores of that kind
+const KIND_SHARE = 0.5;
+// About the length and the weight of a vocabulary vector that names a thing
+const LEARNED = { length: 150, weight: 250 };
+
+/**
+ * The vocabulary comes from news texts, which seldom say "TV" or "handbag". So
+ * a word that it lacks gets the middle of the stores that use it, and the word
+ * for a kind of store moves some way toward those stores.
+ */
+export function learnFromStores(words: Words, stores: StoreText[], vectors: number[][]): Words {
+  const usedBy = (textOf: (store: StoreText) => string) => {
+    const uses = new Map<string, Set<number>>();
+    stores.forEach((store, at) => {
+      for (const word of splitWords(textOf(store))) {
+        if (!IGNORED.has(word)) uses.set(word, (uses.get(word) ?? new Set()).add(at));
+      }
+    });
+    return uses;
+  };
+  const middleOf = (members: Set<number>) => {
+    const sum = new Array<number>(words.dims).fill(0);
+    for (const at of members) add(sum, vectors[at]);
+    return toUnit(sum);
+  };
+  const kinds = usedBy(([name]) => kindOf(name));
+  const goods = usedBy(([, , sells]) => sells.join(" "));
+  const index = new Map(words.index);
+  const numbers = Array.from(words.vectors);
+  const weights = Array.from(words.weights);
+
+  for (const [word, members] of new Map([...goods, ...kinds])) {
+    const middle = middleOf(members);
+    if (!spellingsOf(word).some((spelling) => words.index.has(spelling))) {
+      index.set(word, index.size);
+      numbers.push(...middle.map((value) => value * LEARNED.length));
+      weights.push(LEARNED.weight);
+    }
+    if (kinds.has(word)) {
+      for (const spelling of new Set([...spellingsOf(word), `${word}s`])) {
+        if (!words.index.has(spelling)) continue;
+        const from = index.get(spelling)! * words.dims;
+        const length = Math.hypot(...numbers.slice(from, from + words.dims));
+        middle.forEach((value, at) => {
+          numbers[from + at] = numbers[from + at] * (1 - KIND_SHARE) + value * length * KIND_SHARE;
+        });
+      }
+    }
+  }
+  return { ...words, index, vectors: numbers, weights };
 }
 
 /** Exact search: compares the vector with every store, which takes no time for a thousand */

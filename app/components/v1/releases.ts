@@ -11,6 +11,8 @@ export type Release = {
   notes?: string;
   image?: string;
   installer?: { flag: string; note: string };
+  /** Where this page has the full steps for it */
+  steps?: string;
 };
 
 export const tracks = {
@@ -31,6 +33,7 @@ export const releases: Release[] = [
     notes: "/docs/getting-started/release-notes-1.0",
     image: "pg17-1.0.0",
     installer: { flag: "--version 1.0.0", note: "Installs exactly 1.0.0, which apt and dnf never upgrade." },
+    steps: "#run",
   },
   {
     id: "1.1",

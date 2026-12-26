@@ -24,12 +24,14 @@ const LONGEST_WHOLE_WORD = 32;
  * with a hyphen stay whole, and long addresses break where their parts meet.
  */
 function breakable(text: string) {
+  const isWhole = (part: string) => part.includes("-") && part.length <= LONGEST_WHOLE_WORD;
   return text.split(/(\s+)/).map((word, index) => {
-    if (word.includes("-") && word.length <= LONGEST_WHOLE_WORD) {
-      return <span key={index} className="inline-block max-w-full indent-0">{word}</span>;
-    }
-    return word.split(/(?<=[^/]\/|[?@]|[^&]&)(?![/&])/).map((piece, position) => (
-      <Fragment key={`${index}-${position}`}>{position > 0 && <wbr />}{piece}</Fragment>
+    const pieces = isWhole(word) ? [word] : word.split(/(?<=[^/]\/|[?@:]|[^&]&)(?![/&])/);
+    return pieces.map((piece, position) => (
+      <Fragment key={`${index}-${position}`}>
+        {position > 0 && <wbr />}
+        {isWhole(piece) ? <span className="inline-block max-w-full indent-0">{piece}</span> : piece}
+      </Fragment>
     ));
   });
 }
@@ -80,8 +82,9 @@ export default function CommandSnippet({
               <span
                 key={index}
                 className="block whitespace-pre-wrap [overflow-wrap:anywhere]"
-                // A wrapped line continues two characters in, so it does not read as a new one
-                style={{ paddingLeft: `${line.indent + 2}ch`, textIndent: `-${line.indent + 2}ch` }}
+                // A wrapped line continues two characters in, so it does not read as a new one.
+                // Very large text on a phone keeps some of the width for the words.
+                style={{ paddingLeft: `min(${line.indent + 2}ch, 50%)`, textIndent: `max(-${line.indent + 2}ch, -50%)` }}
               >
                 {line.parts.map((part, position) => (
                   <span

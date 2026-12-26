@@ -4,6 +4,7 @@ import type { Area } from "../components/ai/StoreMap";
 import NavAnchor from "../components/NavAnchor";
 import { samples } from "../data/samples";
 import { driftScript } from "../lib/ai/drift";
+import { holdScript } from "../lib/ai/hold";
 import type { StoreText } from "../lib/ai/meaning";
 import { MAP } from "../lib/ai/places";
 import storeMap from "../lib/ai/storeMap.json";
@@ -71,10 +72,10 @@ const firstSentence = (text: string) => /^.*?[.!?](?=\s+[A-Z]|$)/.exec(text)?.[0
 export default function AIPage() {
   return (
     <main>
-      <div className="wrap pb-20 pt-10 sm:pt-14 lg:pb-28">
-        <div className="grid items-end gap-x-14 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="wrap overflow-x-clip pb-20 pt-10 sm:pt-14 lg:pb-28">
+        <div className="grid items-end gap-x-14 gap-y-5 xl:grid-cols-[auto_minmax(0,1fr)]">
           <h1 className="t-display">Search by meaning</h1>
-          <p className="t-lead max-w-[35rem] lg:pb-1">
+          <p className="t-lead max-w-[35rem] xl:pb-1">
             DocumentDB keeps the embedding of a text in the same document as the text. One query finds what is
             closest to a question, even when no word matches.
           </p>
@@ -84,10 +85,9 @@ export default function AIPage() {
           areas={storeMap.areas as Area[]}
           questions={storeMap.questions as OfferedQuestion[]}
           stores={storeMap.stores as unknown as Record<string, StoreText>}
-          wordCount={storeMap.words}
         >
-          {/* Starts the opening before the bundles arrive */}
-          <script dangerouslySetInnerHTML={{ __html: driftScript(MAP.width, MAP.height) }} />
+          {/* Before the bundles arrive, this starts the opening and keeps what a visitor asks */}
+          <script dangerouslySetInnerHTML={{ __html: `${driftScript(MAP.width, MAP.height)};${holdScript}` }} />
         </MeaningSearch>
       </div>
 
@@ -100,7 +100,7 @@ export default function AIPage() {
             </p>
             <dl className="mt-9 border-t border-rule">
               {facts.map(({ term, detail }) => (
-                <div key={term} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 border-b border-rule py-3">
+                <div key={term} className="grid gap-x-4 border-b border-rule py-3 min-[15rem]:grid-cols-[6rem_minmax(0,1fr)]">
                   <dt className="font-semibold">{term}</dt>
                   <dd className="text-pretty text-ink-2">{detail}</dd>
                 </div>
@@ -125,7 +125,7 @@ export default function AIPage() {
       <section aria-labelledby="uses" className="chapter bg-sunken">
         <div className="wrap">
           <h2 id="uses" className="t-title">What people build with it</h2>
-          <div className="mt-10 grid gap-x-16 lg:mt-14 lg:grid-cols-2 xl:gap-x-24">
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 lg:mt-14 lg:grid-cols-2 xl:gap-x-24">
             {uses.map((use) => {
               const link = useLink(use);
               return (
@@ -155,7 +155,7 @@ export default function AIPage() {
             {vectorSamples.map((sample) => {
               const [name, about] = sample.title.split(/: (.*)/);
               return (
-                <li key={sample.id} className="group relative grid gap-x-10 gap-y-1 border-t border-rule py-5 lg:grid-cols-[minmax(0,21.5rem)_minmax(0,1fr)_6.5rem] lg:py-6">
+                <li key={sample.id} className="group relative grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-1 border-t border-rule py-5 lg:grid-cols-[minmax(0,21.5rem)_minmax(0,1fr)_6.5rem] lg:py-6">
                   <h3 className="t-subheading">
                     <NavAnchor link={{ label: name, href: sample.githubUrl }} className="link after:absolute after:inset-0" />
                   </h3>
@@ -190,7 +190,7 @@ function ExampleDocument() {
   const line = "block pl-[4ch] -indent-[2ch]";
   return (
     <pre
-      className="code min-w-0 rounded-2xl border border-rule bg-raised px-5 py-6 whitespace-pre-wrap sm:px-8 sm:py-8 xl:text-[1rem] sm:leading-[1.75]"
+      className="code min-w-0 rounded-2xl border border-rule bg-raised px-5 py-6 whitespace-pre-wrap [overflow-wrap:anywhere] sm:px-8 sm:py-8 xl:text-[1rem] sm:leading-[1.75]"
       aria-label="A document that holds a text, its source and its embedding"
     >
       <code>

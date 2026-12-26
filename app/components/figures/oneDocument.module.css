@@ -1,20 +1,3 @@
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3rem;
-}
-
-.intro {
-  max-width: 40rem;
-}
-
-@media (min-width: 80rem) {
-  .beside {
-    grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
-    column-gap: clamp(2.5rem, 5vw, 6rem);
-  }
-}
-
 .figure {
   container-type: inline-size;
   min-width: 0;
@@ -161,7 +144,8 @@
     grid-template-columns: auto auto;
     grid-template-areas: "stores stores" "staff promotions" "sales discounts";
     justify-content: space-between;
-    align-content: space-between;
+    align-content: center;
+    row-gap: 3.5rem;
     line-height: 1.5rem;
   }
   .table caption {

@@ -6,6 +6,9 @@ import {
 export const modelCommand = `ollama pull nomic-embed-text
 pip install pymongo ollama`;
 
+export const scriptFile = "notes.py";
+export const runCommand = `python ${scriptFile}`;
+
 /** Null stands for the static page, which shows placeholders */
 export function choicesFor(settings: { password: string; terminal: Terminal } | null): Choices {
   return { ...(settings ? { ...defaultChoices, ...settings } : staticChoices), samples: false };
@@ -17,7 +20,7 @@ export const storeStep = (choices: Choices) => `import ollama
 from pymongo import MongoClient
 
 client = MongoClient("${connectionString(choices).text}")
-db = client.demo
+db = client.notes_demo
 
 def embed(text):
     result = ollama.embed(model="nomic-embed-text", input=text)
@@ -28,6 +31,7 @@ notes = [
     "Our office is closed on public holidays.",
     "Keep each text chunk next to its embedding so retrieval returns the source.",
 ]
+db.notes.drop()  # start afresh on every run
 db.notes.insert_many([{"text": t, "embedding": embed(t)} for t in notes])
 
 db.command({
@@ -58,3 +62,9 @@ results = db.notes.aggregate([
 ])
 for note in results:
     print(f"{note['score']:.2f}  {note['text']}")`;
+
+/** What the script prints with nomic-embed-text, from a real run */
+export const answerLines = [
+  "0.75  DocumentDB is an open-source document database built on PostgreSQL.",
+  "0.48  Our office is closed on public holidays.",
+];

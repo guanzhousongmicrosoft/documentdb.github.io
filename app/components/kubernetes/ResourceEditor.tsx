@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   SERVICE_TYPES, SIZES, resourceLines, resourceText, startingSpec, type Spec,
 } from "../../lib/kubernetes/cluster";
@@ -51,11 +52,17 @@ export default function ResourceEditor({ spec, onChange }: { spec: Spec; onChang
     }
   }
 
+  function undo() {
+    flushSync(() => onChange(startingSpec));
+    // The button is gone now, so the keyboard goes on from the first choice it has reset
+    code.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
+
   return (
     <div className="rounded-[14px] bg-sunken forced-colors:border">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-        <h2 className="font-mono text-[0.9375rem] font-semibold">documentdb.yaml</h2>
-        <button type="button" onClick={copy} className="btn-quiet min-w-28 bg-raised noscript:hidden">
+        <h2 className="min-w-0 font-mono text-[0.9375rem] font-semibold [overflow-wrap:anywhere]">documentdb.yaml</h2>
+        <button type="button" onClick={copy} className="btn-quiet bg-raised min-[14rem]:min-w-28 noscript:hidden">
           <Icon name={feedback === "copied" ? "check" : "copy"} />
           {feedback === "copied" ? "Copied" : "Copy"}
           <span className="sr-only"> documentdb.yaml</span>
@@ -94,7 +101,7 @@ export default function ResourceEditor({ spec, onChange }: { spec: Spec; onChang
           {changes ? <a href="#cluster" className="link inline-flex min-h-11 items-center lg:hidden">See the cluster</a> : null}
         </div>
         {changes ? (
-          <button type="button" onClick={() => onChange(startingSpec)} className="inline-flex min-h-11 items-center gap-2 font-semibold text-accent hover:underline active:text-accent-press">
+          <button type="button" onClick={undo} className="inline-flex min-h-11 items-center gap-2 font-semibold text-accent hover:underline active:text-accent-press">
             <Icon name="reset" />
             Undo changes
           </button>

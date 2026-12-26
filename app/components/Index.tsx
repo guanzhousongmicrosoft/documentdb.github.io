@@ -27,7 +27,7 @@ export default function Index({ types }: { types: IndexType[] }) {
   );
 
   return (
-    <DisclosureNav label="In this section" layout="section" current={path}>
+    <DisclosureNav label="Query language" layout="section" current={path}>
       <div className={`${listEdge} lg:-mt-0.5`}>
         {link("Query language", "/docs/reference", "font-semibold")}
         {types.map((type) => (

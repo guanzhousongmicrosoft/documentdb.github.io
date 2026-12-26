@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import DocsPage from '../../../../../components/docs/DocsPage';
 import { headingsOf } from '../../../../../components/docs/headings';
-import { categoryTitle, editUrl, neighboursOf, referenceFile, referenceTypes } from '../../../../../components/docs/library';
+import { categoryTitle, editUrl, neighboursOf, referenceCrumbs, referenceFile, referenceTypes } from '../../../../../components/docs/library';
 import Markdown from '../../../../../components/Markdown';
 import { getAllReferenceParams, getReferenceByPath } from '../../../../../services/referenceService';
 import { getMetadata, getModifiedTime } from "../../../../../services/metadataService";
@@ -52,11 +52,10 @@ export default async function ReferencePage({ params }: { params: Promise<{ type
 
   return (
     <DocsPage
-      crumbs={[
-        { label: 'Query language', href: '/docs/reference' },
+      crumbs={referenceCrumbs(
         { label: section?.title ?? type, href: `/docs/reference/${type}` },
         { label: categoryTitle(category), href: `/docs/reference/${type}/${category}` },
-      ]}
+      )}
       headings={headingsOf(data.content)}
       neighbours={neighboursOf(`/docs/reference/${type}/${category}/${decodedName}`, siblings)}
       edit={editUrl(referenceFile(type, category, decodedName))}

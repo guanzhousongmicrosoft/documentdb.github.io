@@ -12,11 +12,18 @@ const PYTHON_PARTS =
   /(#[^\n]*)|([rbf]?"""[\s\S]*?"""|[rbf]?"(?:\\.|[^"\\\n])*"|[rbf]?'(?:\\.|[^'\\\n])*')|\b(import|from|as|def|class|return|for|in|if|elif|else|not|and|or|try|except|raise|with|while)\b|\b(True|False|None)\b|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)(?=\()/g;
 const PYTHON_KINDS: TokenKind[] = ["comment", "string", "operator", "constant", "number", "name"];
 
+// Programs that use the driver. Queries for the shell have no words of their own to color.
+const PROGRAM_PARTS =
+  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(?<![.$\w])(const|let|var|await|async|function|return|new|if|else|for|of|in|while|try|catch|finally|throw|import|export|from|class|typeof)\b(?!\s*:)|\b(true|false|null|undefined)\b|(-?\b\d+(?:\.\d+)?\b)|(\$[A-Za-z]+)|([A-Za-z_]\w*)(?=\s*\()|([A-Za-z_]\w*)(?=\s*:)/g;
+const PROGRAM_KINDS: TokenKind[] = ["comment", "string", "operator", "constant", "number", "operator", "name", "key"];
+const highlightJavaScript = (text: string) =>
+  (/\b(?:const|let|await|import|require)\b/.test(text) ? split(text, PROGRAM_PARTS, PROGRAM_KINDS) : highlightQuery(text));
+
 const plain = (text: string): Token[] => [{ kind: "mark", text }];
 
 const highlighters: Record<string, (text: string) => Token[]> = {
-  javascript: highlightQuery,
-  js: highlightQuery,
+  javascript: highlightJavaScript,
+  js: highlightJavaScript,
   json: (text) => split(text, JSON_PARTS, JSON_KINDS),
   bash: highlightCommand,
   sh: highlightCommand,

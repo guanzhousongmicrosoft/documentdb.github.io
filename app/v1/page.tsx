@@ -84,7 +84,7 @@ export default function ReleasePage() {
     <main>
       <div className="wrap pt-12 pb-16 sm:pt-16 lg:pb-24">
         <div className="grid items-end gap-x-14 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-          <h1 className="t-display">DocumentDB 1.0</h1>
+          <h1 className="t-display max-[11rem]:text-[13vw]">DocumentDB 1.0</h1>
           <p className="t-lead max-w-[36rem] xl:pb-1.5">
             The first generally available version focuses on security, stability and correctness.
             Released <time dateTime="2026-10-19">October 19, 2026</time>.
@@ -113,7 +113,10 @@ export default function ReleasePage() {
             <Way title="On a Linux server" intro={<>Ubuntu 24.04 and EL9, PostgreSQL 17 or 18, amd64 or arm64, from the APT and YUM repositories at documentdb.io. The installer is for a clean host.</>}
               more={link("Commands for apt and dnf", "/packages?method=packages&channel=stable")}
             >
-              <CommandSnippet command={installerCommand} label="the command that downloads and runs the installer" />
+              <p className="mb-2 font-semibold">1.0.0</p>
+              <CommandSnippet command={`${installerCommand} --version 1.0.0`} label="the command that installs 1.0.0 on Linux" />
+              <p className="mt-6 mb-2 font-semibold">The newest release</p>
+              <CommandSnippet command={installerCommand} label="the command that installs the newest release on Linux" />
               <p className={`mt-3 text-[0.9375rem] leading-normal ${text}`}>
                 This installs the newest release from the <code>latest</code> channel. Add{" "}
                 <code>--version 1.0.0</code> for exactly 1.0.0, which apt and dnf never upgrade, or{" "}

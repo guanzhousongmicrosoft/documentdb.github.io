@@ -2,10 +2,26 @@
 layout: default
 ---
 {%- assign section_path = '/' | append: page.section | append: '/' | relative_url -%}
+{%- comment -%}The topics of the other section first, because the include sets the same names for both{%- endcomment -%}
+{%- if page.section == 'announcements' %}{% assign other_section = 'blogs' %}{% else %}{% assign other_section = 'announcements' %}{% endif -%}
+{%- assign other_path = '/' | append: other_section | append: '/' | relative_url -%}
+{%- include topics.html section=other_section -%}
+{%- assign other_topics = section_topics -%}
 {%- include topics.html section=page.section -%}
 {%- comment -%}Wide tables scroll inside their own frame{%- endcomment -%}
 {%- assign body = content | replace: '<table>', '<div class="table-scroll"><table class="table">' | replace: '</table>', '</table></div>' -%}
 {%- assign parts = body | split: '<h2 id="' -%}
+{%- comment -%}Each picture leads to its file, because the words in a screenshot are too small on a phone{%- endcomment -%}
+{%- assign pictures = body | split: '<img ' -%}
+{%- capture body -%}
+{{ pictures[0] }}
+{%- for picture in pictures offset: 1 -%}
+{%- assign attributes = picture | split: '>' | first -%}
+{%- assign address = attributes | split: 'src="' | last | split: '"' | first -%}
+{%- assign tag_end = attributes | append: '>' -%}
+<a class="post-picture" href="{{ address }}"><img {{ attributes }}><span>Open the picture at full size</span></a>{{ picture | remove_first: tag_end }}
+{%- endfor -%}
+{%- endcapture -%}
 
 <article class="post">
   <header class="post-header">
@@ -58,35 +74,20 @@ layout: default
 {{ body }}
       </div>
 
-      {%- comment -%}What a post would look like in the database this site is about{%- endcomment %}
-      <section class="post-record" aria-labelledby="post-record">
-        <h2 class="t-subheading" id="post-record">This post as a document</h2>
-        <pre class="code"><span class="tok-mark">{</span>
-{%- capture end_field %}<span class="tok-mark">,</span></span>{% endcapture -%}
-{%- capture colon %}<span class="tok-mark">: </span>{% endcapture -%}
-<span class="post-record__field"><span class="tok-key">title</span>{{ colon }}<span class="tok-string">{{ page.title | jsonify | escape }}</span>{{ end_field }}
-{%- if page.author -%}
-<span class="post-record__field"><span class="tok-key">author</span>{{ colon }}<span class="tok-string">{{ page.author | jsonify | escape }}</span>{{ end_field }}
-{%- endif -%}
-<span class="post-record__field"><span class="tok-key">date</span>{{ colon }}<span class="tok-date">ISODate("{{ page.date | date: '%Y-%m-%d' }}")</span>{{ end_field }}
-{%- if page.tags.size > 0 -%}
-<span class="post-record__field"><span class="tok-key">tags</span>{{ colon }}<span class="tok-mark">[</span>
-{%- for tag in page.tags -%}
-  {%- if section_topics contains tag -%}
-  <a class="tok-string" href="{{ section_path }}?topic={{ tag | url_encode }}">"{{ tag | escape }}"</a>
-  {%- else -%}
-  <span class="tok-string">"{{ tag | escape }}"</span>
-  {%- endif -%}
-  {%- unless forloop.last %}<span class="tok-mark">, </span>{% endunless -%}
-{%- endfor -%}
-<span class="tok-mark">]</span></span>
-{%- endif -%}
-<span class="tok-mark">}</span></pre>
-        {%- assign linked_tags = page.tags | where_exp: "tag", "section_topics contains tag" %}
-        {%- if linked_tags.size > 0 %}
-        <p>Choose a linked tag to find the posts that share it.</p>
-        {%- endif %}
-      </section>
+      {%- capture topic_links -%}
+      {%- for tag in page.tags -%}
+        {%- assign topic_path = nil -%}
+        {%- if section_topics contains tag -%}{% assign topic_path = section_path %}
+        {%- elsif other_topics contains tag -%}{% assign topic_path = other_path %}{%- endif -%}
+        {%- if topic_path -%}<li><a class="link" href="{{ topic_path }}?topic={{ tag | url_encode }}">{{ tag | escape }}</a></li>{%- endif -%}
+      {%- endfor -%}
+      {%- endcapture -%}
+      {%- if topic_links != "" %}
+      <div class="post-topics">
+        <p id="post-topics">More posts about</p>
+        <ul aria-labelledby="post-topics">{{ topic_links }}</ul>
+      </div>
+      {%- endif %}
     </div>
   </div>
 
@@ -134,6 +135,61 @@ layout: default
     mark();
     links.forEach(function (link) {
       link.addEventListener("click", function () { link.closest("details").open = false; });
+    });
+  })();
+</script>
+{%- endif %}
+
+{%- if content contains 'highlighter-rouge' %}
+<template id="copy-code">
+  <button class="copy-code" type="button" aria-label="Copy the code" title="Copy the code"><span>{% include nav-icon.html name='copy' %}{% include nav-icon.html name='check' %}</span></button>
+</template>
+<p class="visually-hidden" id="copy-status" role="status"></p>
+<script>
+  // The same button as on the code of the documentation. Without JavaScript there is none.
+  (function () {
+    var button = document.getElementById("copy-code").content.firstElementChild;
+    var status = document.getElementById("copy-status");
+    var frames = document.querySelectorAll(".highlighter-rouge:not(code)");
+    function say(text) {
+      status.textContent = "";
+      window.requestAnimationFrame(function () { status.textContent = text; });
+    }
+    function reachable(code) {
+      // Code that scrolls needs a stop for the keyboard; the rest does not
+      if (code.scrollWidth > code.clientWidth) {
+        code.tabIndex = 0;
+        code.setAttribute("role", "group");
+        code.setAttribute("aria-label", "Code that scrolls sideways");
+      } else {
+        code.removeAttribute("tabindex");
+        code.removeAttribute("role");
+        code.removeAttribute("aria-label");
+      }
+    }
+    var sizes = window.ResizeObserver && new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) { reachable(entry.target); });
+    });
+    frames.forEach(function (frame) {
+      var code = frame.querySelector("pre");
+      var copy = button.cloneNode(true);
+      var timer;
+      frame.classList.add("has-copy");
+      frame.appendChild(copy);
+      copy.addEventListener("click", function () {
+        window.clearTimeout(timer);
+        Promise.resolve().then(function () {
+          return navigator.clipboard.writeText(code.textContent.replace(/\n$/, ""));
+        }).then(function () {
+          copy.dataset.copied = "";
+          say("Copied the code");
+          timer = window.setTimeout(function () { delete copy.dataset.copied; }, 2000);
+        }, function () {
+          window.getSelection().selectAllChildren(code);
+          say("Copying is blocked here. The code is selected instead.");
+        });
+      });
+      if (sizes) sizes.observe(code);
     });
   })();
 </script>

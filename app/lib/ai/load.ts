@@ -1,6 +1,6 @@
 // Fetches what a visitor's own question needs, once and only then
 import { withBasePath } from "../../services/sitePath";
-import { embedStore, readWords, type StoreText, type Words, type WordsFile } from "./meaning";
+import { embedStore, learnFromStores, readWords, type StoreText, type Words, type WordsFile } from "./meaning";
 
 const once = <T>(load: () => Promise<T>) => {
   let running: Promise<T> | null = null;
@@ -27,5 +27,6 @@ export type Meaning = { words: Words; stores: StoreText[]; vectors: number[][] }
 export const loadMeaning = once(async (): Promise<Meaning> => {
   const [file, stores] = await Promise.all([read<WordsFile>("/data/words.json"), loadStores()]);
   const words = readWords(file);
-  return { words, stores, vectors: stores.map((store) => embedStore(store, words)) };
+  const vectors = stores.map((store) => embedStore(store, words));
+  return { words: learnFromStores(words, stores, vectors), stores, vectors };
 });

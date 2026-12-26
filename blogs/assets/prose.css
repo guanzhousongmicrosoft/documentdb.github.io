@@ -33,7 +33,7 @@
 }
 .prose h1 {
   margin-block: 0 1.25rem;
-  font-size: clamp(min(2rem, 10vw), 1.4rem + 2.2vw, 3rem);
+  font-size: min(9.5vw, clamp(2rem, 1.4rem + 2.2vw, 3rem));
   line-height: 1.06;
   letter-spacing: -0.024em;
 }
@@ -157,8 +157,8 @@
 .note {
   margin-block: 1.75rem;
   padding: 1rem 1.25rem;
+  border: 1px solid var(--rule);
   border-radius: 0.75rem;
-  background: var(--sunken);
 }
 .note > :first-child,
 .note > .note-title + * {
@@ -166,9 +166,6 @@
 }
 .note > :last-child {
   margin-bottom: 0;
-}
-.note :is(code, kbd, samp) {
-  background: var(--paper);
 }
 .note > .note-title {
   margin-bottom: 0.25rem;

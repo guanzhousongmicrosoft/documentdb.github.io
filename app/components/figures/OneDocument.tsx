@@ -50,13 +50,8 @@ function Value({ field, selected, checked, tabStop }: { field: Field; selected?:
   );
 }
 
-type OneDocumentProps = {
-  /** Between the sections of an article: one column, under a heading one level down */
-  inArticle?: boolean;
-};
-
-export default function OneDocument({ inArticle = false }: OneDocumentProps) {
-  const Heading = inArticle ? "h3" : "h2";
+/** One store as five tables and as one document, between the sections of an article */
+export default function OneDocument() {
   const figure = useRef<HTMLElement>(null);
   const flight = useRef<ReturnType<typeof createFlight>>(null);
   const chosen = useRef(false);
@@ -187,10 +182,10 @@ export default function OneDocument({ inArticle = false }: OneDocumentProps) {
   }
 
   return (
-    <div className={`${styles.layout} ${inArticle ? "" : styles.beside}`}>
-      <div className={styles.intro}>
-        <Heading className={inArticle ? "t-heading" : "t-title"}>One store is one document</Heading>
-        <p className={inArticle ? "mt-3 text-pretty text-ink-2" : "t-lead mt-6"}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
+      <div className="max-w-[40rem]">
+        <h2 className="t-heading">One store is one document</h2>
+        <p className="mt-3 text-pretty text-ink-2">
           In tables, one store is spread over five of them and tied together with keys. In a document
           database it stays whole. You read it, change it and send it to your app in one piece, and
           the next store can have different fields.

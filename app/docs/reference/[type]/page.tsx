@@ -2,7 +2,7 @@ import { capitalCase } from "change-case";
 import { notFound } from "next/navigation";
 import pluralize from "pluralize";
 import DocsPage from "../../../components/docs/DocsPage";
-import { referenceTypes } from "../../../components/docs/library";
+import { referenceCrumbs, referenceTypes } from "../../../components/docs/library";
 import ReferenceList from "../../../components/docs/ReferenceList";
 import { getMetadata, sanitizeMarkdown } from "../../../services/metadataService";
 import { getTypeDescription } from "../../../services/referenceService";
@@ -29,10 +29,10 @@ export default async function ReferenceTypePage({ params }: PageProps) {
   const section = referenceTypes().find(({ slug }) => slug === type);
   if (!section) notFound();
   return (
-    <DocsPage crumbs={[{ label: "Documentation", href: "/docs" }, { label: "Query language", href: "/docs/reference" }]}>
+    <DocsPage crumbs={referenceCrumbs()}>
       <div className="prose mb-8">
         <h1>{section.title}</h1>
-        <p>{await sanitizeMarkdown(getTypeDescription(type))}</p>
+        <p>{section.title} by category, with their syntax, parameters and examples.</p>
       </div>
       <ReferenceList sections={[section]} filter />
     </DocsPage>

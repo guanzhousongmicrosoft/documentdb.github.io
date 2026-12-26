@@ -39,7 +39,6 @@
       "title": "Learn",
       "links": [
         { "label": "Why documents?", "href": "/why-document-databases" },
-        { "label": "Architecture", "href": "/docs/architecture" },
         { "label": "Which DocumentDB?", "href": "/blogs/posts/documentdb-name-disambiguation/" },
         { "label": "Choosing a version", "href": "/blogs/posts/versioning/" },
         { "label": "Blogs", "href": "/blogs/" }

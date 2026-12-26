@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { takeHeld } from "../../lib/ai/hold";
 import { loadMeaning, loadStores } from "../../lib/ai/load";
 import { askedWords, countByWord, embed, nearest, subjectWords, type Answer, type StoreText } from "../../lib/ai/meaning";
 import { unpackPlaces } from "../../lib/ai/places";
@@ -16,7 +17,6 @@ type Props = {
   questions: OfferedQuestion[];
   /** The stores that answer the offered questions, by position */
   stores: Record<string, StoreText>;
-  wordCount: number;
   children?: ReactNode;
 };
 
@@ -31,20 +31,28 @@ type Shown = {
 
 const LIMIT = 8;
 const NO_STORE: StoreText = ["A store", "", []];
-const columns = "grid gap-x-12 lg:grid-cols-[minmax(0,21.5rem)_minmax(0,1fr)] xl:gap-x-16";
+/** As many show on a phone, where the map comes below the list */
+const FIRST = 3;
+const columns = "grid gap-x-12 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,21.5rem)_minmax(0,1fr)] xl:gap-x-16";
 const quoted = (words: string[]) =>
   new Intl.ListFormat("en", { type: "disjunction" }).format(words.map((word) => `“${word}”`));
 
-export default function MeaningSearch({ places: packed, areas, questions, stores: offered, wordCount, children }: Props) {
+export default function MeaningSearch({ places: packed, areas, questions, stores: offered, children }: Props) {
   const id = useId();
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState<Shown>({ label: questions[0].text, origin: null, answers: questions[0].answers, unknown: [] });
   const [every, setEvery] = useState<StoreText[] | null>(null);
   const [pointed, setPointed] = useState<number | null>(null);
+  /** Why the last question has no answer. The answer to an earlier one stays, but is marked as such. */
   const [problem, setProblem] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [whole, setWhole] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Counts the answers after the first, which was there from the start and needs no message */
+  const [asks, setAsks] = useState(0);
   const latest = useRef(0);
   const field = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLDivElement>(null);
   const places = useMemo(() => unpackPlaces(packed), [packed]);
 
   const storeAt = (index: number) => every?.[index] ?? offered[index];
@@ -57,8 +65,10 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
     latest.current += 1;
     setBusy(false);
     setProblem(null);
+    setStale(false);
     setPointed(null);
     setShown(next);
+    setAsks((count) => count + 1);
   }
 
   function offer(question: OfferedQuestion) {
@@ -66,10 +76,16 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
     show({ label: question.text, origin: null, answers: question.answers, unknown: [] });
   }
 
+  function fail(message: string) {
+    setProblem(message);
+    setStale(true);
+  }
+
   /** Loads the vectors and hands them on, unless the visitor has asked for something else since */
   async function withMeaning(use: (meaning: Awaited<ReturnType<typeof loadMeaning>>) => void) {
     const request = ++latest.current;
     setProblem(null);
+    setStale(false);
     setBusy(true);
     try {
       const meaning = await loadMeaning();
@@ -77,15 +93,18 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
       setEvery(meaning.stores);
       use(meaning);
     } catch {
-      if (request === latest.current) setProblem("The word vectors did not load. Check your connection and ask again.");
+      if (request === latest.current) fail("The word vectors did not load. Check your connection and ask again.");
     } finally {
       if (request === latest.current) setBusy(false);
     }
   }
 
-  function ask(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    const question = draft.trim();
+    ask(draft.trim());
+  }
+
+  function ask(question: string) {
     if (!question) {
       setProblem("Type a few words first, for example “warm socks”.");
       field.current?.focus();
@@ -93,10 +112,10 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
     }
     void withMeaning(({ words, vectors }) => {
       const vector = embed(question, words);
-      const unknown = subjectWords(question, words.index).filter(({ known }) => known === null).map(({ word }) => word);
+      const unknown = [...new Set(subjectWords(question, words.index).filter(({ known }) => known === null).map(({ word }) => word))];
       if (!vector) {
-        setProblem(unknown.length
-          ? `This page knows ${wordCount.toLocaleString("en-US")} common English words, and ${quoted(unknown)} ${unknown.length > 1 ? "are" : "is"} not among them. Try another word for it.`
+        fail(unknown.length
+          ? `This page does not know ${quoted(unknown)}. Try another word.`
           : "Name the thing you are after, for example “warm socks”.");
         return;
       }
@@ -111,17 +130,36 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
     });
   }
 
+  // What was asked before this component started, held by the script in the page
+  useEffect(() => {
+    const waiting = takeHeld(search.current);
+    if (waiting === undefined) {
+      // Typed, but not asked yet
+      setDraft(field.current?.value ?? "");
+      return;
+    }
+    const question = questions.find(({ text }) => text === waiting);
+    if (question) offer(question);
+    else {
+      setDraft(waiting);
+      ask(waiting.trim());
+    }
+    // Once, at the start, so the functions of the first render will do
+  }, []);
+
   const found = shown.answers.map(({ store }) => storeAt(store) ?? NO_STORE);
   const asked = askedWords(shown.label);
   const byWord = countByWord(shown.label, found);
+  const others = found.filter((_, index) => shown.answers[index].store !== shown.origin);
   const stage = searchStage(shown.origin === null ? `embed(${JSON.stringify(shown.label)})` : 'store["embedding"]', LIMIT);
 
   return (
     <>
-      <div data-map="" suppressHydrationWarning className={`${columns} mt-9 gap-y-5 lg:mt-11 lg:gap-y-7`}>
-        <form onSubmit={ask} className="min-w-0 noscript:invisible" noValidate>
-          <label htmlFor={`${id}-field`} className="sr-only">What are you looking for?</label>
-          <div className="flex gap-2">
+      {/* The message has a row of its own beside the map, so that it moves the list and nothing else */}
+      <div ref={search} data-map="" suppressHydrationWarning className={`${columns} mt-9 lg:mt-11 lg:grid-rows-[auto_auto_1fr]`}>
+        <form onSubmit={submit} className="contents noscript:invisible" noValidate>
+          <div className="flex min-w-0 gap-2 self-start">
+            <label htmlFor={`${id}-field`} className="sr-only">What are you looking for?</label>
             <input
               ref={field}
               id={`${id}-field`}
@@ -137,19 +175,25 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
             />
             <button type="submit" className="btn min-h-12" aria-busy={busy}>Ask</button>
           </div>
-          <p id={`${id}-problem`} role="alert" className={problem ? "mt-2 text-[0.9375rem] leading-snug text-danger" : "sr-only"}>{problem}</p>
+          <p id={`${id}-problem`} role="alert" className={problem ? "mt-2.5 text-[0.9375rem] leading-snug text-pretty text-danger lg:col-start-1 lg:row-start-2" : "sr-only"}>{problem}</p>
         </form>
 
-        <div role="group" aria-label="Questions to try" className="-mx-3 flex min-w-0 noscript:invisible flex-wrap items-center gap-x-1 gap-y-0.5">
+        {/* One row on a phone, cut off at the edge of the screen to show that it scrolls */}
+        <div
+          role="group"
+          aria-label="Questions to try"
+          className="-mx-3 mt-3 flex min-w-0 items-center gap-x-1 gap-y-0.5 noscript:invisible max-sm:-mx-[clamp(1rem,4vw,2.5rem)] max-sm:overflow-x-auto max-sm:px-1 max-sm:py-1 max-sm:[scrollbar-width:none] sm:flex-wrap lg:col-start-2 lg:row-start-1 lg:mt-0.5 lg:self-start"
+        >
           {questions.map((question) => {
             const selected = shown.origin === null && shown.label === question.text;
             return (
               <button
                 key={question.text}
                 type="button"
+                data-question={question.text}
                 aria-pressed={selected}
                 onClick={() => offer(question)}
-                className={`min-h-11 rounded-lg px-3 text-left leading-snug ${selected ? "bg-soft font-semibold text-ink" : "text-accent hover:bg-sunken"}`}
+                className={`min-h-11 shrink-0 rounded-lg px-3 text-left leading-snug ${selected ? "bg-soft font-semibold text-ink forced-colors:outline" : "text-accent hover:bg-sunken forced-colors:underline"}`}
               >
                 {question.text}
               </button>
@@ -157,24 +201,34 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
           })}
         </div>
 
-        <div className="order-last mt-4 min-w-0 lg:order-none lg:mt-0">
-          <div className="flex items-baseline justify-between gap-x-4">
-            <h2 className="t-subheading">
-              {shown.origin === null ? "The nearest stores" : <>Stores like {shown.label}</>}
+        <div className="mt-5 min-w-0 lg:col-start-1 lg:row-start-3 lg:mt-7">
+          <p role="status" className="sr-only">
+            {/* A new key each time, so that the same words twice are announced twice */}
+            {asks > 0 && (
+              <span key={asks}>
+                {others.length} stores {shown.origin === null ? `near “${shown.label}”` : `like ${shown.label}`}. The nearest is {others[0][0]}.
+                {shown.unknown.length > 0 && ` This page does not know ${quoted(shown.unknown)}.`}
+              </span>
+            )}
+          </p>
+          {/* With very large text everything shows in full, on as many lines as it takes */}
+          <div className="flex flex-wrap items-end justify-between gap-x-4">
+            <h2 className="t-subheading min-w-0 grow basis-[11rem] [overflow-wrap:anywhere] min-[18rem]:line-clamp-2">
+              {shown.origin === null ? <>Nearest to “{shown.label}”</> : <>Stores like {shown.label}</>}
             </h2>
-            <span aria-hidden="true" className="text-[0.875rem] text-ink-2">Similarity</span>
+            <span aria-hidden="true" className="ml-auto text-[0.875rem] text-ink-2">Similarity</span>
           </div>
-          <p role="status" className="mt-1 text-[0.9375rem] leading-snug text-pretty text-ink-2">
+          <p className="mt-1 text-[0.9375rem] leading-snug text-pretty text-ink-2">
             {shown.origin !== null
               ? "Nearest to its own embedding, so it comes first."
               : <>A search for {asked.length > 3 ? "these words" : quoted(asked)} would find {byWord === 0 ? "none" : byWord === found.length ? "all" : byWord} of them.</>}
-            {shown.unknown.length > 0 && <> This page does not know {quoted(shown.unknown)} and left it out.</>}
+            {shown.unknown.length > 0 && <> This page does not know {quoted(shown.unknown)}, so the answer is without {shown.unknown.length > 1 ? "them" : "it"}.</>}
           </p>
           <ol className="mt-3 border-t border-rule" onPointerLeave={() => setPointed(null)}>
-            {shown.answers.map(({ store, score }) => {
+            {shown.answers.map(({ store, score }, index) => {
               const [name, place, sells] = storeAt(store) ?? NO_STORE;
               return (
-                <li key={store} className="border-b border-rule">
+                <li key={store} className={`border-b border-rule ${index >= FIRST && !whole ? "max-lg:not-noscript:hidden" : ""}`}>
                   <button
                     type="button"
                     onClick={() => findSimilar(store)}
@@ -184,11 +238,11 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
                     className="group grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-2 text-left leading-snug hover:bg-sunken"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate">
-                        <span className="font-semibold group-hover:text-accent">{name}</span>
+                      <span className="block text-pretty [overflow-wrap:anywhere]">
+                        <span className="font-semibold text-accent group-hover:underline group-hover:underline-offset-2">{name}</span>
                         {place && <span className="text-[0.9375rem] text-ink-2">, {place}</span>}
                       </span>
-                      <span className="block truncate text-[0.875rem] text-ink-2">{sells.slice(0, 4).join(", ")}</span>
+                      <span className="block text-[0.875rem] text-ink-2 min-[18rem]:truncate">{sells.slice(0, 4).join(", ")}</span>
                       <span className="sr-only">. Find stores like it. Similarity </span>
                     </span>
                     <span className="font-semibold tabular-nums">{score.toFixed(2)}</span>
@@ -197,9 +251,15 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
               );
             })}
           </ol>
+          <p className="mt-3 text-[0.9375rem] leading-snug text-ink-2 noscript:hidden">Choose a store to find others like it.</p>
+          {!whole && (
+            <button type="button" className="link min-h-11 font-semibold lg:hidden noscript:hidden" onClick={() => setWhole(true)}>
+              Show all {shown.answers.length}
+            </button>
+          )}
         </div>
 
-        <figure className="@container min-w-0" onPointerEnter={fetchNames}>
+        <figure className="@container mt-6 min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:mt-7" onPointerEnter={fetchNames}>
           <StoreMap
             places={places}
             areas={areas}
@@ -207,6 +267,7 @@ export default function MeaningSearch({ places: packed, areas, questions, stores
             label={shown.label}
             origin={shown.origin}
             pointed={pointed}
+            stale={stale}
             storeAt={storeAt}
             onPoint={fetchNames}
             onChoose={findSimilar}

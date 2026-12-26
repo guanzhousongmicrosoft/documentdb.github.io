@@ -43,9 +43,8 @@ export function describe(sample: Sample): Entry {
   };
 }
 
-/** "Vector search, AI agents, full-text search" */
-export const inSentence = (labels: string[]) => labels.map((label, index) =>
-  (index === 0 ? label : label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase()))).join(", ");
+/** A label inside a sentence: "full-text search", but "AI agents" */
+export const inline = (label: string) => label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
 
 export const firstSentence = (text: string) => /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
 

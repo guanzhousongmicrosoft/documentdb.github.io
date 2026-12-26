@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import {
-  canStop, canWrite, createCluster, describe, next, scale, startingSpec, stopPrimary, write, type Phase, type Spec,
+  canChange, canStop, clear, createCluster, describe, isFull, next, scale, startingSpec, stopPrimary, write,
+  type Phase, type Spec,
 } from "../../lib/kubernetes/cluster";
 import ClusterDrawing from "./ClusterDrawing";
 import ResourceEditor from "./ResourceEditor";
@@ -12,10 +13,10 @@ const PACE: Record<Exclude<Phase, "ready">, number> = {
   writing: 1000,
   copying: 900,
   creating: 2200,
-  stopped: 2000,
-  promoting: 1700,
-  promoted: 2300,
-  rejoining: 2000,
+  stopped: 1800,
+  promoting: 1100,
+  promoted: 1700,
+  rejoining: 1400,
   restarting: 2400,
 };
 
@@ -24,6 +25,7 @@ export default function LiveCluster() {
   const [spec, setSpec] = useState<Spec>(startingSpec);
   const [cluster, setCluster] = useState(() => createCluster(startingSpec.instances));
   const { headline, detail } = describe(cluster);
+  const full = isFull(cluster);
 
   useEffect(() => {
     if (cluster.phase === "ready") return;
@@ -51,17 +53,17 @@ export default function LiveCluster() {
                 type="button"
                 aria-disabled={!canStop(cluster)}
                 onClick={() => setCluster(stopPrimary)}
-                className="btn aria-disabled:cursor-default"
+                className="btn-quiet aria-disabled:cursor-default"
               >
                 Stop the primary
               </button>
               <button
                 type="button"
-                aria-disabled={!canWrite(cluster)}
-                onClick={() => setCluster(write)}
+                aria-disabled={!canChange(cluster)}
+                onClick={() => setCluster(full ? clear : write)}
                 className="btn-quiet aria-disabled:cursor-default"
               >
-                Add a document
+                {full ? "Clear documents" : "Add a document"}
               </button>
             </div>
           </div>

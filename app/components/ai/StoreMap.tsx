@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Answer, StoreText } from "../../lib/ai/meaning";
-import { MAP, dotsPath, labelled, placeQuestion, type Point } from "../../lib/ai/places";
+import { MAP, dotsPath, fitted, labelled, placeQuestion, type Point } from "../../lib/ai/places";
 import styles from "./meaning.module.css";
 
 export type Area = { name: string; x: number; y: number; wide: boolean };
@@ -17,6 +17,8 @@ type Props = {
   origin: number | null;
   /** The store pointed at in the list */
   pointed: number | null;
+  /** The answer belongs to an earlier question than the last one asked */
+  stale: boolean;
   storeAt: (index: number) => StoreText | undefined;
   onPoint: (store: number | null) => void;
   onChoose: (store: number) => void;
@@ -26,17 +28,20 @@ const percent = ({ x, y }: Point) => ({ left: `${(x / MAP.width) * 100}%`, top: 
 const REACH = 22;
 /** From the middle of the question's mark to its words, as in the style sheet */
 const MARK = 14;
+const PHONE = 600;
+/** As many dots may lie under the name of an area on a phone */
+const FEW = 3;
 const LINE_POINTS = Array.from({ length: 16 }, (_, index) => (index + 1) / 16);
 
 // useLayoutEffect warns during the static render, where it has nothing to do
 const useMeasured = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export default function StoreMap({ places, areas, answers, label, origin, pointed, storeAt, onPoint, onChoose }: Props) {
+export default function StoreMap({ places, areas, answers, label, origin, pointed, stale, storeAt, onPoint, onChoose }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<number | null>(null);
   const everyDot = useMemo(() => dotsPath(places), [places]);
   const start = useMemo(
-    () => (origin === null ? placeQuestion(label, answers, places) : labelled(label, places[origin], places)),
+    () => (origin === null ? placeQuestion(label, answers, places) : labelled(label, places[origin], places, answers.filter(({ store }) => store !== origin))),
     [answers, places, origin, label],
   );
   const lit = answers.filter(({ store }) => store !== origin);
@@ -48,10 +53,19 @@ export default function StoreMap({ places, areas, answers, label, origin, pointe
     const clear = () => {
       const box = element.getBoundingClientRect();
       // Where the question is going to be: it may still be on its way there
-      const { offsetWidth: width, offsetHeight: height } = element.querySelector<HTMLElement>("[data-asked]")!;
+      const words = element.querySelector<HTMLElement>("[data-asked]")!;
+      const size = { width: words.offsetWidth, height: words.offsetHeight };
+      const label = fitted(start, size, box, MARK, places, new Set(lit.map(({ store }) => places[store])));
+      words.dataset.side = label.side;
+      words.style.setProperty("--gap", `${label.gap}`);
+      words.style.setProperty("--shift", `${label.shift}px`);
       const mark = { x: box.left + (start.x / MAP.width) * box.width, y: box.top + (start.y / MAP.height) * box.height };
-      const near = start.side === "left" ? mark.x - MARK - width : mark.x - MARK;
-      const asked = { left: near, right: near + width + 2 * MARK, top: mark.y - height / 2, bottom: mark.y + height / 2 };
+      const asked = {
+        left: Math.min(box.left + label.box.left, mark.x - MARK),
+        right: Math.max(box.left + label.box.right, mark.x + MARK),
+        top: Math.min(box.top + label.box.top, mark.y - MARK),
+        bottom: Math.max(box.top + label.box.bottom, mark.y + MARK),
+      };
       // The answers, and points along the lines to them
       const busy = lit.flatMap(({ store }) => LINE_POINTS.map((share) => ({
         x: box.left + ((start.x + (places[store].x - start.x) * share) / MAP.width) * box.width,
@@ -61,7 +75,12 @@ export default function StoreMap({ places, areas, answers, label, origin, pointe
         const own = name.getBoundingClientRect();
         const underLabel = own.left < asked.right + 4 && own.right > asked.left - 4 && own.top < asked.bottom && own.bottom > asked.top;
         const crossed = busy.some(({ x, y }) => x > own.left - 4 && x < own.right + 4 && y > own.top - 1 && y < own.bottom + 1);
-        name.toggleAttribute("data-hidden", underLabel || crossed);
+        // A phone has less room between the groups, so there a name may lie on top of one
+        const covers = box.width < PHONE && places.filter(({ x, y }) => {
+          const [left, top] = [box.left + (x / MAP.width) * box.width, box.top + (y / MAP.height) * box.height];
+          return left > own.left && left < own.right && top > own.top && top < own.bottom;
+        }).length > FEW;
+        name.toggleAttribute("data-hidden", underLabel || crossed || covers);
       }
     };
     clear();
@@ -94,6 +113,7 @@ export default function StoreMap({ places, areas, answers, label, origin, pointe
   return (
     <div
       ref={frame}
+      data-stale={stale || undefined}
       className={`${styles.map} ${tip === null ? "" : "cursor-pointer"}`}
       onPointerMove={(event) => event.pointerType !== "touch" && point(nearestDot(event))}
       onPointerLeave={() => point(null)}
@@ -109,7 +129,7 @@ export default function StoreMap({ places, areas, answers, label, origin, pointe
         preserveAspectRatio="none"
         className="absolute inset-0 size-full overflow-visible"
         role="img"
-        aria-label={`A map of ${places.length.toLocaleString("en-US")} dots, one for each sample store. Stores that sell similar things are close together. The ${lit.length} nearest are listed beside it.`}
+        aria-label={`A map of ${places.length.toLocaleString("en-US")} dots, one for each sample store. Stores that sell similar things are close together. The ${lit.length} nearest are in the list.`}
       >
         <path id="store-dots" d={everyDot} className={styles.dots} suppressHydrationWarning />
         <g key={`${label}-${origin}`} className={styles.answer}>
@@ -125,9 +145,9 @@ export default function StoreMap({ places, areas, answers, label, origin, pointe
           </span>
         ))}
       </div>
-      <div aria-hidden="true" className={styles.asked} style={percent(start)}>
+      <div aria-hidden="true" className={styles.asked} style={{ ...percent(start), "--gap": start.gap } as CSSProperties}>
         <span className={styles.mark} />
-        <span data-asked="" className={`${styles.words} ${start.side === "left" ? styles.left : ""}`}>{label}</span>
+        <span data-asked="" data-side={start.side} className={styles.words}>{label}</span>
       </div>
       {store && tip !== null ? (
         <div

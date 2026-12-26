@@ -8,12 +8,11 @@ const shortTitle = (title: string) => (title === "Getting Started" ? "Overview" 
 
 /** The list beside an article: every guide, so the neighbouring sections are one step away */
 export default function GuideNav({ current }: { current: string }) {
-  const groups = [
-    ...guideGroups(),
-    { title: "Query language", pages: referenceTypes().map(({ title, href }) => ({ title, href })) },
-  ];
+  const [start, ...others] = guideGroups();
+  // Early in the list, because its end is out of sight on a laptop
+  const groups = [start, { title: "Query language", pages: referenceTypes().map(({ title, href }) => ({ title, href })) }, ...others];
   return (
-    <DisclosureNav label="In this section" layout="section" current={current}>
+    <DisclosureNav label="All guides" layout="section" current={current}>
       {groups.map((group, index) => (
         <div key={group.title} className={index ? "mt-5" : ""}>
           <p className="flex min-h-8 items-center text-[0.9375rem] font-semibold">{group.title}</p>

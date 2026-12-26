@@ -6,6 +6,12 @@ import type { DocsPageLink, Neighbours } from "./library";
 import OnThisPage from "./OnThisPage";
 
 const fewestHeadings = 3;
+/**
+ * Remembers a press on Run that comes before the scripts of the page. Example.tsx
+ * answers it when it starts. As inner HTML it runs with the first page only.
+ */
+const earlyPresses = '<script>addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-run]");if(b)b.early=true})</script>';
+
 const dateFormat = new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 function Neighbour({ label, page, className = "" }: { label: string; page: DocsPageLink; className?: string }) {
@@ -29,9 +35,10 @@ export default function DocsPage({ crumbs, headings = [], neighbours: { previous
 }) {
   return (
     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-x-12">
-      {headings.length >= fewestHeadings ? <OnThisPage headings={headings} className="xl:col-start-2" /> : null}
+      {headings.length >= fewestHeadings ? <OnThisPage headings={headings} afterSection className="xl:col-start-2" /> : null}
       <div className="min-w-0 pt-6 lg:pt-10 xl:col-start-1 xl:row-start-1">
         <Breadcrumb items={crumbs} />
+        <div hidden dangerouslySetInnerHTML={{ __html: earlyPresses }} />
         <article>{children}</article>
         {edit ? (
           <footer className="mt-16 max-w-[44rem] border-t border-rule pt-6 lg:mt-20">

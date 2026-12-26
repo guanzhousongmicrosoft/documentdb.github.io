@@ -17,8 +17,8 @@ export default async function ReferenceOverview() {
   return (
     <DocsPage crumbs={[{ label: "Documentation", href: "/docs" }]}>
       <div className="prose mb-8">
-        <h1>MongoDB Query Language</h1>
-        <p>{await sanitizeMarkdown(getReferenceDescription())}</p>
+        <h1>Query language</h1>
+        <p>Operators and commands by name, with their syntax, parameters and examples.</p>
       </div>
       <ReferenceList sections={referenceTypes()} filter />
     </DocsPage>

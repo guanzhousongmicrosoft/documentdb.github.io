@@ -6,11 +6,12 @@ const width = 184;
 const lid = width * LID;
 const columns = 21;
 
-type Layer = { name: string; text: string; wall: number; dots?: boolean };
+/** Whatever uses the database is a plain box, and its own layers are drums */
+type Layer = { name: string; text: string; wall?: number; dots?: boolean };
 
 // The same words as the story on the home page, from the app down to the disk
 const layers: Layer[] = [
-  { name: "Your app", text: "It keeps the MongoDB driver it already uses and points it at the gateway.", wall: 34 },
+  { name: "Your app", text: "It keeps the MongoDB driver it already uses and points it at the gateway." },
   { name: "Gateway", text: "It listens for MongoDB drivers on port 10260 and turns every request into a call to the extension.", wall: 34 },
   {
     name: "DocumentDB extension",
@@ -35,15 +36,30 @@ function WallDots({ wall }: { wall: number }) {
   );
 }
 
+function Shape({ wall, dots }: Pick<Layer, "wall" | "dots">) {
+  if (!wall) {
+    return (
+      <svg viewBox={`-1 -1 ${width + 2} 78`} className="relative w-full" aria-hidden="true">
+        <rect x={1} y={1} width={width - 2} height={74} rx={12} strokeWidth={2} className="fill-paper stroke-ink" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox={`-1 -1 ${width + 2} ${wall + lid + 2}`} className="relative w-full" aria-hidden="true">
+      <Drum x={width / 2} y={0} width={width} wall={wall} />
+      {dots ? <WallDots wall={wall} /> : null}
+    </svg>
+  );
+}
+
 function Layers() {
   return (
     <ol className="mt-10">
       {layers.map(({ name, text, wall, dots }) => (
-        <li key={name} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-5 sm:min-h-[7.25rem] sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-x-10">
-          <svg viewBox={`-1 -1 ${width + 2} ${wall + lid + 2}`} className="w-full" aria-hidden="true">
-            <Drum x={width / 2} y={0} width={width} wall={wall} />
-            {dots ? <WallDots wall={wall} /> : null}
-          </svg>
+        <li key={name} className="group relative grid grid-cols-[min(6.5rem,28vw)_minmax(0,1fr)] items-center gap-x-[min(1.25rem,5vw)] sm:min-h-[7.25rem] sm:grid-cols-[min(11.5rem,28vw)_minmax(0,1fr)] sm:gap-x-10">
+          {/* The line runs behind the shapes, from the middle of the first to the middle of the last */}
+          <span aria-hidden="true" className="absolute inset-y-0 left-[min(3.25rem,14vw)] w-[1.75px] -translate-x-1/2 bg-ink group-first:top-1/2 group-last:bottom-1/2 sm:left-[min(5.75rem,14vw)] forced-colors:bg-[CanvasText]" />
+          <Shape wall={wall} dots={dots} />
           <div className="py-3">
             <h2 className="t-subheading">{name}</h2>
             <p className="mt-1 text-pretty text-[0.9375rem] leading-normal text-ink-2 sm:text-[1.0625rem]">{text}</p>

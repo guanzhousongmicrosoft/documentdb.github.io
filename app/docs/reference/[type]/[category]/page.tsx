@@ -2,7 +2,7 @@ import { capitalCase } from "change-case";
 import { notFound } from "next/navigation";
 import pluralize from "pluralize";
 import DocsPage from "../../../../components/docs/DocsPage";
-import { categoryHeading, referenceTypes } from "../../../../components/docs/library";
+import { categoryHeading, referenceCrumbs, referenceTypes } from "../../../../components/docs/library";
 import ReferenceList from "../../../../components/docs/ReferenceList";
 import { getMetadata, sanitizeMarkdown } from "../../../../services/metadataService";
 import { getAllTypeCategoryCombinations, getCategoryDescription } from "../../../../services/referenceService";
@@ -31,11 +31,7 @@ export default async function ReferenceCategoryPage({ params }: PageProps) {
   const description = await sanitizeMarkdown(getCategoryDescription(type, category));
   return (
     <DocsPage
-      crumbs={[
-        { label: "Documentation", href: "/docs" },
-        { label: "Query language", href: "/docs/reference" },
-        { label: section.title, href: section.href },
-      ]}
+      crumbs={referenceCrumbs({ label: section.title, href: section.href })}
     >
       <div className="prose">
         <h1>{categoryHeading(category, type)}</h1>

@@ -64,16 +64,20 @@ export function Step({ title, text, prominent = false, children }: { title: stri
   );
 }
 
-type ChoicesFormProps = {
-  /** What the sample stores are, in the words of the page */
-  samplesNote: ReactNode;
+type FormProps = {
   choices: Choices;
   ready: boolean;
   onChange: (change: Partial<Choices>) => void;
   onFocusChange: (choice: Choice | null) => void;
 };
 
-export function ChoicesForm({ samplesNote, choices, ready, onChange, onFocusChange }: ChoicesFormProps) {
+/** Everything but the terminal, which is less a setting than a fact about the reader */
+export function ChoiceFields({ samplesNote, inPairs = false, choices, ready, onChange, onFocusChange }: FormProps & {
+  /** What the sample stores are, in the words of the page */
+  samplesNote: ReactNode;
+  /** Two fields next to each other where there is room */
+  inPairs?: boolean;
+}) {
   const id = useId();
   const nameProblem = ready ? userProblem(choices.user) : null;
   const secretProblem = ready ? passwordProblem(choices.password, choices.terminal) : null;
@@ -83,11 +87,8 @@ export function ChoicesForm({ samplesNote, choices, ready, onChange, onFocusChan
   );
 
   return (
-    <fieldset disabled={!ready} className="min-w-0 noscript:hidden lg:[@media(min-height:44rem)]:sticky lg:[@media(min-height:44rem)]:top-24">
-      <legend className="t-heading">Your settings</legend>
-      <p className="mt-1.5 text-pretty text-ink-2">The commands work as they are. Change something here, and they follow.</p>
-
-      <div className="mt-7">
+    <div className={`grid gap-x-10 ${inPairs ? "gap-y-6 md:grid-cols-2" : "gap-y-5"}`}>
+      <div>
         <label htmlFor={`${id}-user`} className="mb-1.5 block font-semibold">User name</label>
         <input
           id={`${id}-user`}
@@ -104,7 +105,7 @@ export function ChoicesForm({ samplesNote, choices, ready, onChange, onFocusChan
         <div id={`${id}-user-note`}>{fieldNote(nameProblem, "")}</div>
       </div>
 
-      <div className="mt-5">
+      <div>
         <label htmlFor={`${id}-password`} className="mb-1.5 block font-semibold">Password</label>
         <div className="flex flex-wrap gap-2" {...pointsAt("password")}>
           <input
@@ -129,7 +130,7 @@ export function ChoicesForm({ samplesNote, choices, ready, onChange, onFocusChan
         <div id={`${id}-password-note`}>{fieldNote(secretProblem, "Made in your browser. It is not sent anywhere.")}</div>
       </div>
 
-      <div className="mt-6 space-y-4">
+      <div className={`grid gap-x-10 gap-y-4 ${inPairs ? "md:col-span-2 md:grid-cols-subgrid md:items-start" : "mt-1"}`}>
         <Checkbox
           label="Load the sample stores"
           checked={choices.samples}
@@ -149,23 +150,42 @@ export function ChoicesForm({ samplesNote, choices, ready, onChange, onFocusChan
           the {link("privacy statement", documentdbLocalPrivacyUrl)}.
         </Checkbox>
       </div>
+    </div>
+  );
+}
 
-      <div className="mt-6" role="group" aria-labelledby={`${id}-terminal`}>
-        <p id={`${id}-terminal`} className="mb-1.5 font-semibold">Terminal</p>
-        <div className="segments grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] bg-rule dark:bg-paper">
-          {TERMINALS.map((terminal) => (
-            <button
-              key={terminal.id}
-              type="button"
-              className="segment min-h-11 px-2"
-              aria-pressed={choices.terminal === terminal.id}
-              onClick={() => onChange({ terminal: terminal.id })}
-            >
-              {terminal.label}
-            </button>
-          ))}
-        </div>
+/** Commands continue on the next line in a different way in each kind of terminal */
+export function TerminalChoice({ choices, ready, onChange }: FormProps) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="noscript:hidden">
+      <p id={id} className="mb-1.5 font-semibold">Terminal</p>
+      <div className="segments grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] bg-rule dark:bg-paper">
+        {TERMINALS.map((terminal) => (
+          <button
+            key={terminal.id}
+            type="button"
+            className="segment min-h-11 px-2"
+            aria-pressed={choices.terminal === terminal.id}
+            disabled={!ready}
+            onClick={() => onChange({ terminal: terminal.id })}
+          >
+            {terminal.label}
+          </button>
+        ))}
       </div>
+    </div>
+  );
+}
+
+/** All of it in one column, for a page that has the settings open beside the steps */
+export function ChoicesForm({ samplesNote, ...form }: FormProps & { samplesNote: ReactNode }) {
+  return (
+    <fieldset disabled={!form.ready} className="min-w-0 noscript:hidden lg:[@media(min-height:50rem)]:sticky lg:[@media(min-height:50rem)]:top-24">
+      <legend className="t-heading">Your settings</legend>
+      <p className="mt-1.5 mb-7 text-pretty text-ink-2">The commands work as they are. Change something here, and they follow.</p>
+      <ChoiceFields {...form} samplesNote={samplesNote} />
+      <div className="mt-6"><TerminalChoice {...form} /></div>
     </fieldset>
   );
 }

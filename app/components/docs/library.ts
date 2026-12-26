@@ -7,7 +7,12 @@ import { getReferencesGroupedByTypeAndCategory, type ReferencePage } from "../..
 
 export type DocsPageLink = { title: string; href: string };
 export type GuideGroup = { title: string; pages: DocsPageLink[] };
-export type ReferenceCategory = { slug: string; title: string; href: string; items: (DocsPageLink & { description: string })[] };
+export type ReferenceItem = DocsPageLink & {
+  description: string;
+  /** Its page exists to say that DocumentDB does not have it */
+  unsupported?: boolean;
+};
+export type ReferenceCategory = { slug: string; title: string; href: string; items: ReferenceItem[] };
 export type ReferenceType = { slug: string; title: string; href: string; count: number; categories: ReferenceCategory[] };
 
 const sectionNames: Record<string, string> = {
@@ -18,7 +23,7 @@ const sectionNames: Record<string, string> = {
   "postgres-api": "PostgreSQL API",
   architecture: "Architecture",
 };
-export const sectionName = (section: string) => sectionNames[section] ?? sentenceCase(section);
+const sectionName = (section: string) => sectionNames[section] ?? sentenceCase(section);
 
 /** Every guide in reading order. A section that arrives with the content and has no place yet gets its own group. */
 export const guideGroups = cache((): GuideGroup[] => {
@@ -36,6 +41,22 @@ export const guideGroups = cache((): GuideGroup[] => {
   ].filter((group) => group.pages.length > 0);
 });
 
+export const groupId = (title: string) => title.toLowerCase().replace(/\s+/g, "-");
+
+/** The way to a guide: the documentation, then the group that lists it, also in the sidebar */
+export function guideCrumbs(href: string): { label: string; href: string }[] {
+  const group = guideGroups().find(({ pages }) => pages.some((page) => page.href === href));
+  const overview = group?.pages.find((page) => ["/docs/getting-started", "/docs/postgres-api"].includes(page.href))?.href;
+  return [
+    { label: "Documentation", href: "/docs" },
+    ...(group && overview !== href ? [{ label: group.title, href: overview ?? `/docs#${groupId(group.title)}` }] : []),
+  ];
+}
+
+/** The way to a page of the reference. Each part is left out by the page it names. */
+export const referenceCrumbs = (...inner: { label: string; href: string }[]) =>
+  [{ label: "Documentation", href: "/docs" }, { label: "Query language", href: "/docs/reference" }, ...inner];
+
 export const categoryTitle = (category: string) => sentenceCase(category).replace(/^Documentdb/, "DocumentDB");
 
 /** "Aggregation operators", but not "Window operators operators" */
@@ -43,6 +64,17 @@ export function categoryHeading(category: string, type: string) {
   const title = categoryTitle(category);
   return /operators$|accumulators$/i.test(title) ? title : `${title} ${type}`;
 }
+
+// A bare first word is a name only when the sentence calls it one: "Move an unsharded collection" starts with its verb
+const opening = /^(?:The (?=`?[$\w[\]]+`? )|(?=`?\$)|(?=\w+ (?:operators?|stage|commands?) ))`?[$\w[\]]+`?(?: (?:query|accumulator|window|positional|all positional))*(?: operators?| opertor| stage| commands?| command)?(?: in (?:the|an) aggregation (?:pipeline|framework)| in DocumentDB)? /i;
+
+/** A list of names needs no "The $match stage in the aggregation pipeline is used to" before every entry */
+export function shortDescription(description: string): string {
+  const rest = description.replace(opening, "").replace(/^is used to |^is (?=used )/, "");
+  return rest[0].toUpperCase() + rest.slice(1).replace(/(?<![.!?])$/, ".");
+}
+
+const unsupported = / DocumentDB does not support it\.?$/i;
 
 const byName = (a: ReferencePage, b: ReferencePage) => a.name.localeCompare(b.name);
 
@@ -61,7 +93,9 @@ export const referenceTypes = cache((): ReferenceType[] =>
         href: `/docs/reference/${type}/${category}`,
         items: [...items].sort(byName).map(({ name, description, reference }) => ({
           title: name,
-          description: plainText(description),
+          // The list says so in front of the description
+          description: shortDescription(plainText(description).replace(unsupported, "")),
+          ...(unsupported.test(description) ? { unsupported: true } : {}),
           href: `/docs/reference/${type}/${category}/${reference.split("/").at(-1)}`,
         })),
       })),

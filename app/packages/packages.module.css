@@ -1,0 +1,34 @@
+/* The drawing follows the steps on a small screen, so that the command comes
+   first. On a wide one it stands beside the choices, inside the same frame as .wrap. */
+@media (min-width: 64rem) {
+  .page {
+    --gutter: clamp(1rem, 4vw, 2.5rem);
+    --edge: max(var(--gutter), calc(50% - 42rem + var(--gutter)));
+    display: grid;
+    grid-template-columns: var(--edge) 23rem minmax(0, 1fr) var(--edge);
+  }
+  .page > * {
+    grid-column: 1 / -1;
+  }
+  .title,
+  .places,
+  .drawing {
+    padding: 0;
+  }
+  .title {
+    grid-area: 1 / 2 / auto / 4;
+  }
+  .places {
+    grid-area: 2 / 2;
+  }
+  .drawing {
+    grid-area: 2 / 3;
+    padding-left: 4rem;
+  }
+  @media (scripting: none) {
+    .drawing {
+      grid-column: 2 / 4;
+      padding-left: 0;
+    }
+  }
+}

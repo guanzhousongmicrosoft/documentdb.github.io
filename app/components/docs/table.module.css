@@ -1,0 +1,120 @@
+/* Tables of the documentation. Cells that do not fit side by side go below each
+   other, with the name of their column as a label, so nothing scrolls sideways. */
+.frame {
+  container-type: inline-size;
+}
+.table code {
+  overflow-wrap: break-word;
+}
+
+/* A table with too many columns for any screen is a list at every width */
+.list thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.list code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.list,
+.list tbody {
+  display: block;
+}
+.list tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 2rem;
+  padding-block: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+.list tr:first-child {
+  border-top: 1px solid var(--control);
+}
+.list td {
+  position: relative;
+  padding: 0 0 0 8.5rem;
+  border: 0;
+}
+.list td[data-label]:not(:first-child, :last-child)::before {
+  position: absolute;
+  left: 0;
+  content: attr(data-label);
+  content: attr(data-label) / "";
+  font-size: 0.9375rem;
+  color: var(--ink-3);
+}
+.list td:empty {
+  display: none;
+}
+.list td:first-child,
+.list td:last-child {
+  padding: 0;
+}
+.list td:first-child {
+  font-weight: 700;
+}
+.list td:last-child {
+  order: 1;
+}
+@container (min-width: 38rem) {
+  .list tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .list td:first-child,
+  .list td:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 37.99rem) {
+  .stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack,
+  .stack tbody,
+  .stack tr {
+    display: block;
+  }
+  .stack tr {
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .stack tr:first-child {
+    border-top: 1px solid var(--control);
+  }
+  .stack td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .stack td:not(:first-child) {
+    margin-top: 0.375rem;
+  }
+  .stack td:first-child:not(:nth-last-child(2)) {
+    font-weight: 700;
+  }
+  .stack td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    margin-right: 0.75rem;
+    font-size: 0.9375rem;
+    color: var(--ink-3);
+  }
+  .stack td[data-label]:last-child::before {
+    display: block;
+  }
+  .stack td:empty {
+    display: none;
+  }
+}

@@ -111,12 +111,21 @@ export function stopPrimary(cluster: Cluster): Cluster {
   return { ...settled, phase: "stopped", instances: change(settled, settled.primary, { state: "stopped" }) };
 }
 
-export const canWrite = (cluster: Cluster) => canStop(cluster) && cluster.documents < MAX_DOCUMENTS;
+export const isFull = ({ documents }: Cluster) => documents === MAX_DOCUMENTS;
+/** Clients can change data as soon as there is a primary, also while the old one is still coming back */
+export const canChange = (cluster: Cluster) => canStop(cluster) || ["promoted", "rejoining"].includes(cluster.phase);
+export const canWrite = (cluster: Cluster) => canChange(cluster) && !isFull(cluster);
 
 export function write(cluster: Cluster): Cluster {
   if (!canWrite(cluster)) return cluster;
-  const settled = settle(cluster);
-  return { ...settled, phase: "writing", documents: settled.documents + 1 };
+  // During a failover the old primary goes on returning, and it copies this document with the rest
+  const current = cluster.phase === "promoted" ? next(cluster) : cluster.phase === "rejoining" ? cluster : settle(cluster);
+  return { ...current, phase: "writing", documents: current.documents + 1 };
+}
+
+/** Removes the visitor's documents, which makes room for new ones */
+export function clear(cluster: Cluster): Cluster {
+  return canChange(cluster) ? complete({ ...settle(cluster), documents: 0 }) : cluster;
 }
 
 /** Removes replicas from the end, or adds them where there is room. The primary always stays. */
@@ -146,7 +155,6 @@ export function describe(cluster: Cluster): { headline: string; detail: string }
   const detail = ((): string => {
     switch (phase) {
       case "ready":
-        if (documents === MAX_DOCUMENTS) return `Clients reach ${main}. The drawing has no room for more documents.`;
         if (total === 1) return `Clients reach ${main}. No replica can take over if it stops.`;
         return `Clients reach ${main}, the primary. ${total === 2 ? "The replica" : "Either replica"} can take over.`;
       case "writing":
