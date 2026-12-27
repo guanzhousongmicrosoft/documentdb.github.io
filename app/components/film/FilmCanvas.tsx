@@ -6,7 +6,7 @@ import type { ShapeName } from "../../lib/film/shapes";
 import "./film.css";
 
 type Anchor = { shape: ShapeName; at: number; room: Layout["room"] };
-type Part = { element: HTMLElement; caption: HTMLElement | null; top: number; height: number; first: number; last: number; reach: number };
+type Part = { element: HTMLElement; caption: HTMLElement | null; top: number; height: number; first: number; last: number };
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const ease = (from: number, to: number, value: number) => {
@@ -46,7 +46,9 @@ export default function FilmCanvas() {
     let anchors: Anchor[] = [];
     let parts: Part[] = [];
     let view = { width: 0, height: 0 };
-    let ratio = Math.min(devicePixelRatio, 2);
+    // Height of a pinned scene. On a phone the browser's own bars come and go without changing it.
+    let pin = 1;
+    let ratio = 0;
     let shown: number | null = null;
     let intro = still.matches || scrollY > innerHeight / 2 ? 1 : 0;
     let seconds = 0;
@@ -57,7 +59,12 @@ export default function FilmCanvas() {
     const pointer = { x: 0, y: 0, atX: 0, atY: 0, spin: 0, speed: 0, held: false };
 
     function measure() {
-      view = { width: innerWidth, height: innerHeight };
+      const size = { width: target.clientWidth, height: target.clientHeight };
+      const changed = size.width !== view.width || size.height !== view.height;
+      view = size;
+      pin = document.querySelector<HTMLElement>(".film-pin")?.offsetHeight ?? view.height;
+      // About as many pixels as a chip in a laptop fills without dropping frames
+      ratio ||= Math.min(devicePixelRatio, 2, Math.max(1, Math.sqrt(5e6 / (view.width * view.height))));
       const wide = view.width >= 900;
       const bar = (toolbar?.offsetHeight ?? 0) / view.height;
       anchors = [];
@@ -65,14 +72,14 @@ export default function FilmCanvas() {
         const shapes = element.dataset.shapes!.split(" ") as ShapeName[];
         const top = element.getBoundingClientRect().top + scrollY;
         const height = element.offsetHeight;
-        const travel = Math.max(0, height - view.height);
+        const travel = Math.max(0, height - pin);
         const first = anchors.length;
         // The opening lies below the announcement too
         const room = roomFor(element.dataset.side, wide, first ? bar : Math.max(bar, (top - 4) / view.height));
         shapes.forEach((shape, i) => anchors.push({ shape, room, at: Math.max(0, top + (shapes.length === 1 ? travel / 2 : (travel * (i + 0.5)) / shapes.length)) }));
-        return { element, caption: element.querySelector<HTMLElement>("[data-caption]"), top, height, first, last: anchors.length - 1, reach: (height + view.height) / 2 };
+        return { element, caption: element.querySelector<HTMLElement>("[data-caption]"), top, height, first, last: anchors.length - 1 };
       });
-      film?.resize(view.width, view.height, ratio);
+      if (changed) film?.resize(view.width, view.height, ratio);
       dirty = true;
     }
 
@@ -88,24 +95,25 @@ export default function FilmCanvas() {
     /** The words come and go with the scrolling itself, so they never lag behind the finger */
     function captions() {
       let visible = false;
+      // Read before anything is written, or the browser lays the page out twice
+      const bottom = scrollY + (toolbar?.getBoundingClientRect().bottom ?? 0);
       for (const part of parts) {
         const y = scrollY - part.top;
         const inView = y > -view.height && y < part.height;
         visible ||= inView;
         if (!inView) continue;
-        const progress = clamp((y + view.height) / (part.height + view.height));
+        const progress = clamp((y + pin) / (part.height + pin));
         part.element.style.setProperty("--p", progress.toFixed(4));
         if (!part.caption || still.matches) continue;
         // The first caption is there from the start, and only leaves
-        const travel = Math.max(1, part.height - view.height);
-        const [enter, leave] = [y / view.height, (y - travel) / view.height];
+        const travel = Math.max(1, part.height - pin);
+        const [enter, leave] = [y / pin, (y - travel) / pin];
         const seen = Math.min(part.first === 0 ? 1 : ease(-0.42, 0.02, enter), 1 - ease(0.02, 0.4, leave));
         part.caption.style.opacity = seen.toFixed(3);
         part.caption.style.transform = `translate3d(0, ${((1 - seen) * (leave > 0 ? -3.5 : 3.5)).toFixed(3)}rem, 0)`;
       }
       // The toolbar wears the colors of what lies under it
-      const bottom = scrollY + (toolbar?.getBoundingClientRect().bottom ?? 0);
-      const under = parts.some(({ top, height }) => bottom >= top - 1 && bottom < top + height + 24);
+      const under = parts.some(({ top, height }) => bottom >= top - 1 && bottom < top + height - 1);
       if (root.dataset.film !== (under ? "on" : "off")) root.dataset.film = under ? "on" : "off";
       return visible;
     }
@@ -125,7 +133,7 @@ export default function FilmCanvas() {
       if (shown === null || still.matches) shown = goal;
       else {
         if (Math.abs(goal - shown) > 1.7) shown = goal - Math.sign(goal - shown) * 1.2;
-        shown += (goal - shown) * (1 - Math.exp(-step * 7));
+        shown += (goal - shown) * (1 - Math.exp(-step * 9));
         if (Math.abs(goal - shown) < 0.0004) shown = goal;
       }
       if (!paused.current && !still.matches && !tired) seconds += step;
@@ -153,8 +161,8 @@ export default function FilmCanvas() {
       dirty = false;
 
       // A slow graphics chip gets fewer pixels, not fewer frames
-      if (took > 0 && took < 400) slow = took > 26 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 24 && ratio > 0.7) {
+      if (took > 0 && took < 400) slow = took > 22 ? slow + 1 : Math.max(0, slow - 0.5);
+      if (slow > 14 && ratio > 0.7) {
         slow = 0;
         ratio = Math.max(0.7, ratio * 0.75);
         // A new size empties the canvas
@@ -200,15 +208,16 @@ export default function FilmCanvas() {
     function focus(event: FocusEvent) {
       const part = parts.find(({ element }) => element.contains(event.target as Node));
       if (!part || !(event.target as Element).matches(":focus-visible")) return;
-      const middle = part.top + Math.max(0, part.height - view.height) / 2;
+      const middle = part.top + Math.max(0, part.height - pin) / 2;
       if (Math.abs(scrollY - middle) > view.height * 0.4) scrollTo({ top: part.first === 0 ? 0 : middle, behavior: "instant" });
     }
 
+    const resized = () => { measure(); request(); };
     measure();
     captions();
-    const sizes = new ResizeObserver(() => { measure(); request(); });
+    const sizes = new ResizeObserver(resized);
     sizes.observe(document.body);
-    addEventListener("resize", measure);
+    addEventListener("resize", resized);
     addEventListener("scroll", request, { passive: true });
     addEventListener("pointermove", point, { passive: true });
     addEventListener("pointermove", drag, { passive: true });
@@ -237,7 +246,7 @@ export default function FilmCanvas() {
       gone = true;
       cancelAnimationFrame(frame);
       sizes.disconnect();
-      removeEventListener("resize", measure);
+      removeEventListener("resize", resized);
       removeEventListener("scroll", request);
       removeEventListener("pointermove", point);
       removeEventListener("pointermove", drag);

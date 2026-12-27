@@ -18,27 +18,36 @@ export default function Laptop({ children }: { children: React.ReactNode }) {
     const target = section.current!;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let frame = 0;
+    let [start, height] = [0, 0];
+    // Measured when sizes change, so that scrolling itself never waits for the layout
+    const measure = () => {
+      start = target.getBoundingClientRect().top + scrollY;
+      height = target.offsetHeight;
+      request();
+    };
     const update = () => {
       frame = 0;
-      const { top, height } = target.getBoundingClientRect();
+      const top = start - scrollY;
       if (top > innerHeight || top + height < 0) return;
       const progress = Math.min(1, Math.max(0, -top / (height - innerHeight)));
       target.style.setProperty("--p", progress.toFixed(4));
       setTyped(Math.round(Math.min(1, Math.max(0, (progress - 0.42) / 0.4)) * command.length));
     };
     const request = () => { frame ||= requestAnimationFrame(update); };
-    update();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(document.body);
     addEventListener("scroll", request, { passive: true });
-    addEventListener("resize", request);
+    addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(frame);
       removeEventListener("scroll", request);
-      removeEventListener("resize", request);
+      sizes.disconnect();
+      removeEventListener("resize", measure);
     };
   }, []);
 
   return (
-    <div ref={section} className="laptop-run">
+    <div ref={section} data-stops="0 0.9" className="laptop-run">
       <div className="laptop-pin">
         <div className="laptop-title">{children}</div>
         <div className="laptop" aria-hidden="true">

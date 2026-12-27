@@ -3,15 +3,17 @@ import type { CSSProperties, ReactNode } from "react";
 import type { ShapeName } from "../../lib/film/shapes";
 import { withBasePath } from "../../services/sitePath";
 import FilmCanvas from "./FilmCanvas";
+import ScrollGuide from "./ScrollGuide";
 
 /** Shapes that have a picture in public/images/film */
 type Still = "database" | "vectors" | "cluster" | "version";
 
 /** The film and its first part. The shape comes together when the page opens, and can be turned by hand. */
-export default function Opening({ shapes, screens = 1.25, children }: { shapes: [Still, ...ShapeName[]]; screens?: number; children: ReactNode }) {
+export default function Opening({ shapes, screens = 1.15, children }: { shapes: [Still, ...ShapeName[]]; screens?: number; children: ReactNode }) {
   return (
     <>
       <FilmCanvas />
+      <ScrollGuide />
       <section data-shapes={shapes.join(" ")} data-side="left" className="film-beat film-opening" style={{ "--screens": screens } as CSSProperties}>
         <div className="film-pin">
           {/* Only for browsers without scripts or 3D */}

@@ -24,7 +24,9 @@ html:has(.film-page) .toolbar {
 
 .film {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  /* With the browser's bars away, so that they can come and go without a new drawing size */
+  height: 100lvh;
   z-index: 0;
   background: #000;
 }
@@ -46,13 +48,13 @@ body:has(.film-page) {
 .film-page {
   position: relative;
 }
-.film-page > :not(.film, .film-switch) {
+.film-page > :not(.film, .film-switch, .film-steps) {
   position: relative;
   z-index: 1;
 }
 /* What is not film covers it. In a layer, so that a section can have its own ground. */
 @layer components {
-  .film-page > :not(.film, .film-switch, .film-beat) {
+  .film-page > :not(.film, .film-switch, .film-steps, .film-beat) {
     background: var(--paper);
   }
   /* A centered column covers the full width too */
@@ -106,7 +108,7 @@ body:has(.film-page) :is(footer, aside[aria-label="Announcement"]) {
 }
 /* The opening starts below the announcement and the toolbar, so its end lies below the window */
 .film-opening .film-words {
-  padding-bottom: 9.5rem;
+  padding-bottom: 11rem;
 }
 @media (width >= 56.25rem) {
   .film-words {
@@ -195,9 +197,52 @@ body:has(.film-page) :is(footer, aside[aria-label="Announcement"]) {
   text-wrap: balance;
 }
 
-.film-switch {
+/* A screen up or down, always in the same place. The film's own button stands beside it. */
+.film-steps {
   position: fixed;
   right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  border-radius: 1.375rem;
+  background: rgb(50 52 58 / 0.82);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: #fff;
+}
+.film-steps button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 1.375rem;
+}
+.film-steps button:hover:not([aria-disabled="true"]) {
+  background: rgb(255 255 255 / 0.14);
+}
+.film-steps button:active:not([aria-disabled="true"]) {
+  background: rgb(255 255 255 / 0.24);
+}
+.film-steps button[aria-disabled="true"] {
+  cursor: default;
+  color: rgb(255 255 255 / 0.36);
+}
+.film-steps svg {
+  width: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (scripting: none) {
+  .film-steps {
+    display: none;
+  }
+}
+.film-switch {
+  position: fixed;
+  right: calc(max(1rem, env(safe-area-inset-right)) + 6rem);
   bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 5;
   display: none;
@@ -206,13 +251,22 @@ body:has(.film-page) :is(footer, aside[aria-label="Announcement"]) {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgb(50 52 58 / 0.78);
+  background: rgb(50 52 58 / 0.82);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   color: #fff;
 }
 html[data-film="on"] .film-switch {
   display: flex;
+}
+@media (width >= 56.25rem) {
+  .film-steps {
+    flex-direction: column;
+  }
+  .film-switch {
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 6rem);
+  }
 }
 
 /* The opening */
@@ -317,7 +371,7 @@ html[data-still] .film-still {
   --p: 0;
   --open: clamp(0, calc((var(--p) - 0.02) / 0.26), 1);
   --near: clamp(0, calc((var(--p) - 0.26) / 0.24), 1);
-  height: 420svh;
+  height: 300svh;
 }
 .laptop-pin {
   position: sticky;

@@ -173,7 +173,7 @@ function Title({ children }: { children: string }) {
 export default function KubernetesOperatorPage() {
   return (
     <main className="film-page">
-      <Opening shapes={["cluster", "failover"]} screens={1.9}>
+      <Opening shapes={["cluster", "failover"]} screens={1.7}>
         <h1 className="film-title">DocumentDB on Kubernetes</h1>
         <p className="film-text">
           Describe a cluster in a few lines of YAML. The operator creates it and keeps it running, on PostgreSQL underneath.

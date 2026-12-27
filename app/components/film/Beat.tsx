@@ -14,7 +14,7 @@ type BeatProps = {
 };
 
 /** One part of the film: words that stay in place while the shape behind them changes */
-export default function Beat({ shapes, side = "left", screens = 1.7, id, labelledBy, children }: BeatProps) {
+export default function Beat({ shapes, side = "left", screens = 1.25, id, labelledBy, children }: BeatProps) {
   return (
     <section id={id} aria-labelledby={labelledBy} data-shapes={shapes.join(" ")} data-side={side} className="film-beat" style={{ "--screens": screens } as CSSProperties}>
       <div className="film-pin">

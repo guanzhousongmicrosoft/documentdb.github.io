@@ -87,7 +87,7 @@ export default function Home() {
         </div>
       </Opening>
 
-      <Beat shapes={["orbit"]} side="around" screens={2}>
+      <Beat shapes={["orbit"]} side="around" screens={1.7}>
         <p className="film-statement">
           <LitText>MIT licensed, built on PostgreSQL, and governed by the Linux Foundation. Not Amazon DocumentDB or an Azure service.</LitText>
         </p>
@@ -99,7 +99,7 @@ export default function Home() {
         <p className="film-text">From CRUD to vector search, all on PostgreSQL.</p>
       </Beat>
       {features.map(({ title, text, shapes, link: more }, i) => (
-        <Beat key={title} shapes={shapes} side={sideOf(i)} screens={shapes.length > 1 ? 2.2 : 1.7}>
+        <Beat key={title} shapes={shapes} side={sideOf(i)} screens={shapes.length > 1 ? 1.6 : undefined}>
           <h3 className="film-heading">{title}</h3>
           <p className="film-text">{text}</p>
           {more && <p className="mt-4 text-[1.125rem]"><NavAnchor link={more} className={after} /></p>}
@@ -111,7 +111,7 @@ export default function Home() {
           <h2 id="run" className="film-heading">Run DocumentDB locally.</h2>
           <p className="film-text">One command, with Docker.</p>
         </Laptop>
-        <div className="wrap pt-20 pb-28 lg:pb-40">
+        <div data-cover className="wrap pt-20 pb-28 lg:pb-40">
           <Reveal>
             <RunLocally />
             <TelemetryNote metrics={false} />
@@ -134,12 +134,12 @@ export default function Home() {
         </div>
       </section>
 
-      <Beat shapes={["version"]} side="below" screens={1.6} labelledBy="new">
+      <Beat shapes={["version"]} side="below" labelledBy="new">
         <h2 id="new" className="film-heading">What&apos;s new in 1.0.</h2>
         <p className="film-text">Long-term support, VS Code, and Kubernetes.</p>
       </Beat>
       <div className="py-24 lg:py-36">
-        <Reveal>
+        <Reveal cover="center">
           <Highlights items={news.map(({ title, text, link: more }, i) => ({
             title: /[.?!]$/.test(title) ? title : `${title}.`, text, picture: pictures[i],
             link: <NavAnchor link={more!} className="link">Read more<span className="sr-only">: {title}</span></NavAnchor>,
