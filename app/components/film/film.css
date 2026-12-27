@@ -217,8 +217,11 @@ body:has(.film-page) :is(footer, aside[aria-label="Announcement"]) {
   place-items: center;
   border-radius: 1.375rem;
 }
-.film-steps button:hover:not([aria-disabled="true"]) {
-  background: rgb(255 255 255 / 0.14);
+/* A finger leaves no hover behind */
+@media (hover: hover) {
+  .film-steps button:hover:not([aria-disabled="true"]) {
+    background: rgb(255 255 255 / 0.14);
+  }
 }
 .film-steps button:active:not([aria-disabled="true"]) {
   background: rgb(255 255 255 / 0.24);
